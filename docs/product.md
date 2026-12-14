@@ -1,0 +1,159 @@
+# Product
+
+**Status:** v1.0 (2026-12-13), reviewed with the owner. Living document: update as decisions are made.
+
+## 1. Goal
+
+**Now:** a budgeting app I actually use every day, instead of my Google Sheet. It must be faster to keep up to date, accurate enough to trust, and pleasant enough that I want to open it.
+
+**Later:** a personal finance platform covering bank sync, net worth, credit cards and investments. The architecture leaves room for these, but they are **not** part of the current goal.
+
+**Constraints**
+- One user. Self-hosted on my Windows PC with Docker. Reachable only over Tailscale; available only while the PC is on.
+- No cloud AI services. Automation is deterministic and runs locally.
+- My data is portable: full export at any time.
+- Small, understandable codebase. Changes stay minimal and targeted.
+
+**What success looks like**
+- I stop updating the sheet.
+- Logging a purchase takes under 10 seconds.
+- Month-end totals match my statements.
+- I can easily review my spending by category each month (and my budgets, once F-BUD-01 exists).
+
+**v1 account scope:** **one credit card and one checking account**, both tracked by their transactions. Checking brings in payroll income, rent and card payments. Savings and investment accounts are added later. The data model supports all of them from day one (Asset/Liability classes, R01–R08), so adding them is setup, not a redesign.
+
+---
+
+## 2. Feature list (MoSCoW)
+
+MoSCoW applies to the **budgeting release**. Every feature has a stable ID; tests, commits and the decision log refer to it. Don't renumber IDs. To retire a feature, strike it through.
+
+### Must (budgeting v1)
+| ID | Feature |
+|---|---|
+| F-ACC-01 | Accounts: name, type (checking/savings/credit card/cash/Venmo…), Asset/Liability class, institution, currency, "counts as saving" flag (R10), "manual only" flag (R31), archive at zero balance |
+| F-CAT-01 | Categories, managed in Settings: add, rename, pick an icon, kind (Income/Expense/Transfer/Equity), fixed/flexible flag on Expense categories (R05), archive the ones you don't use (hidden from pickers, history kept), merge (R17) |
+| F-PAY-01 | Payees: create, rename, merge, default category |
+| F-RUL-01 | Categorization rules: ordered, deterministic, match on description → payee and/or category; never override manual choices |
+| F-TXN-01 | Transactions: create, edit, delete (soft); drag to reorder within a day (R30) |
+| F-TXN-03 | Transfers between accounts (linked pairs) |
+| F-TXN-04 | Search by payee/description; filter by date, account, category, kind, status; sort by date and amount; efficient loading of long histories |
+| F-TXN-05 | Transaction detail panel, including change history |
+| F-ADD-01 | Quick add: keyboard-first, today's date by default, last-used account remembered, payee autocomplete fills the category |
+| F-IMP-01 | CSV import: upload, preview, column mapping saved per institution, sign conversion |
+| F-IMP-02 | Duplicate detection with review; uncertain matches are never discarded automatically |
+| F-IMP-03 | Undo an import batch |
+| F-IMP-04 | Merge provisional manual entries with imported records (R22) |
+| F-IMP-05 | Transfer-match suggestions (R23) |
+| F-INB-01 | Review inbox: newly imported transactions to confirm or fix |
+| F-DSH-01 | Dashboard: income, expenses, left over, saved and savings rate (R10) for a selected period (this month, last month, this year, last year, custom) |
+| F-DSH-02 | Dashboard: spending by category, income vs. expenses over time |
+| F-DSH-03 | Drill-down: click any number or chart segment to see its transactions |
+| F-DSH-04 | Dashboard: comparisons with your "usual", fair mid-month (R29); fixed vs. flexible split (R05) |
+| F-DSH-05 | Dashboard: account balances (checking, card owed), so you don't need the bank app to see where you stand |
+| F-PLT-01 | Login (single user) |
+| F-PLT-02 | HTTPS over Tailscale; installable on the iPhone home screen (PWA, online-only) |
+| F-PLT-03 | Encrypted nightly backups, with a tested restore |
+| F-PLT-04 | Export all data to CSV and JSON |
+| F-PLT-05 | Change log of every edit (what, when, source) |
+| F-PLT-06 | Responsive layouts: desktop and phone |
+
+### Should (budgeting v1.x, right after v1)
+**Build order:** F-ACC-02 savings account first (D91), then F-BUD-01 budgets → F-RCR-01/02 recurring → F-CMP-01 comparisons → the rest (D48).
+
+| ID | Feature |
+|---|---|
+| F-ACC-02 | Savings account on Accounts: its own balance, CSV import, "counts as saving" on by default. **First thing after v1** (D91) |
+| F-RCR-01 | Recurring transactions and transfers: schedules (rent, paycheck, savings transfer, subscriptions), upcoming list, auto-match when the real transaction arrives |
+| F-RCR-02 | Recurring and subscription detection: suggests schedules from history |
+| F-BUD-01 | Monthly category budgets: a limit per category, spent vs. remaining on the dashboard. Added once v1 has a few months of real data to base limits on |
+| F-CMP-01 | Spending compared with your own average/median, not just last month |
+| F-TAG-01 | Tags across categories (e.g. "Japan trip 2027") |
+| F-TXN-02 | Split screen: divide one transaction across several categories (the data model supports splits from v1; only the screen waits) |
+| F-REC-01 | Reconciliation: cleared/reconciled status, statement matching, balance adjustment |
+
+### Could (budgeting, nice to have)
+| ID | Feature |
+|---|---|
+| F-RPT-01 | Reports tab: year view (category × month grid) for monitoring trends, year-in-review |
+| F-ATT-01 | Receipt attachments |
+| F-NTF-01 | Bill reminders and notifications |
+| F-ADD-02 | Type-a-sentence Quick add (`12 uber yesterday`, `+60 alex checking`): fixed local rules, no AI; switchable with the form in Settings; groundwork for voice entry (X-VOICE) |
+| F-ALR-01 | Spending alerts: a dismissible callout at the top of Home when spending runs high (rules to be worked out later) |
+| F-GOL-01 | Savings goals |
+| F-SHR-01 | Shared expenses: mark a bill as shared, enter my share, and track what each friend owes me until they pay me back |
+| F-SHR-02 | What I owe: track who covered something for me (a meal, a gift) until I pay them back |
+
+### Won't (for now)
+- Multi-user or sharing
+- Cloud AI services
+- Native iOS app
+- Public internet exposure
+- Raspberry Pi hosting
+- Tax preparation
+- Moving money or paying bills
+
+### Future backlog (outside the current goal; kept so no idea is lost)
+| ID | Idea | Notes |
+|---|---|---|
+| X-SYNC | Bank sync (Plaid or SimpleFIN), near-real-time | Becomes one more ingestion adapter feeding the Review inbox. Compare providers' terms against my banks first. |
+| X-NW | Net worth tracking | Accounts already have Asset/Liability classes; adds balance snapshots and a report. |
+| X-CC | Credit card tracking | Statement balance, due date, utilization. |
+| X-INV | Investment and retirement accounts | Holdings, lots, prices, performance. A separate module. |
+| X-VOICE | Voice entry: transcription + language parsing | "Spent 12 at Chipotle" → a draft transaction. Must run locally (on-device dictation or a local speech model + a deterministic parser). |
+| X-OFF | Offline quick-add | Outbox of entries made while the PC is unreachable. |
+| X-FX | Multi-currency with exchange rates | Original-currency fields already exist (R18). |
+| X-PI | Raspberry Pi hosting | Same Docker setup on a low-power server. |
+
+---
+
+## 3. Milestones
+
+Each milestone ends with something usable or verifiable.
+
+| # | Milestone | Done when |
+|---|---|---|
+| M0 | Foundation docs | `product.md` and `ledger-rules.md` reviewed and marked v1.0 |
+| M1 | Design (**done 2026-12-14**, D98) | Design tokens chosen; mockups of every core screen (desktop + phone) approved |
+| M2 | Scaffolding + platform | Repo layout, Docker Compose, API + frontend skeletons, login, HTTPS via Tailscale works on the iPhone, backup + restore tested |
+| M3 | Ledger core | Accounts, categories, payees, transactions (split-ready lines), transfers, change log; the test ledger (ledger-rules §4) passes |
+| M4 | Transaction UI | Quick add, transaction list, search/filter, detail panel; adding a transaction takes under 10 seconds |
+| M5 | Import | CSV mapping profiles, dedupe review, Review inbox, provisional merge, transfer matching, batch undo |
+| M6 | Dashboard | All F-DSH features; one month's totals match my real statements (checked by eye) |
+| M7 | v1 in daily use | Installed on the iPhone, export works, used daily for 2 weeks, sheet retired |
+
+---
+
+## 4. Screen specs
+
+Each screen has one job, a key figure and one primary action. Mockups are approved before any screen is coded (see `design.md`).
+
+| Screen | Job | Key figure | Primary action | Empty state |
+|---|---|---|---|---|
+| **Review inbox** | Confirm or fix newly imported transactions | Count waiting for review | Confirm (with keyboard shortcuts for bulk) | "All caught up" + date of last import |
+| **Quick add** | Log a transaction in seconds | — | Save (Enter) | Today's date, last account, cursor in the payee field |
+| **Transactions** | Find, inspect and edit any transaction | Total of the filtered list | Add transaction | "No transactions yet": import a CSV or add one |
+| **Dashboard** | See how this period is going | **Flexible spending** for the period (total shown just below, D70) | Change period | Guidance to add accounts and import |
+| **Accounts** | See each account's balance and open its transactions | Balance per account | Import a statement (CSV) | "Add your first account" |
+| **Import** | Bring in a CSV safely | Rows to import / duplicates found | Import confirmed rows | Drop zone + supported formats |
+| **Settings** | Manage categories, payees, rules, export, backups | — | Context-dependent | Sensible default categories pre-loaded |
+| **Login** | Get in quickly on trusted devices | — | Sign in | — |
+
+---
+
+## 5. Starting categories (draft, owner to trim)
+
+A flat list: no groups (D44). Categories can be added, renamed, archived or merged at any time (R17).
+
+| Kind | Categories |
+|---|---|
+| **Expense** | Rent · Groceries · Restaurants · Shopping · Leisure · Travel · Gifts · Transportation · Subscriptions · Health · Fees & interest · Cash spending · Misc · Paybacks |
+| **Income** | Paycheck · Rewards · Interest · Other income |
+| **Transfer** | Transfer (card payments, moves between accounts) |
+| **Equity** *(hidden, app use only)* | Opening balance · Balance adjustment |
+
+Notes:
+- *Investments* from the old sheet is not an expense. It becomes a transfer once investment accounts are tracked (R08).
+- *Leisure* combines the sheet's *Entertainment* and *Recreation* (D46).
+- *Paybacks* collects money friends send back (Zelle, Venmo cash-outs, cash deposits). It reduces total spending (R06).
+- **Fixed** by default: Rent, Subscriptions. Every other Expense category starts as flexible (R05); you can change it in Settings.

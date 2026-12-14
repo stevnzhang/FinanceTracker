@@ -1,0 +1,193 @@
+# Ledger Rules
+
+**Status:** v1.0 (2026-12-13), reviewed with the owner. Changes after this follow the maintenance rule: rule + decision + test in the same change.
+**Purpose:** This is the source of truth for how money behaves in this app. Code, tests and reports follow these rules. If code and this document disagree, one of them is a bug.
+
+Rules have stable numbers. Don't renumber them. Mark a retired rule **Retired** and add new rules at the end. Tests reference rules by number (e.g. `R07_TransfersExcludedFromIncome`).
+
+---
+
+## 1. Glossary
+
+| Term | Meaning |
+|---|---|
+| **Account** | A place money lives or is owed: checking, savings, credit card, Venmo, 401k. Its class is **Asset** or **Liability**. |
+| **Transaction-tracked account** | An account whose balance is the sum of its transactions (checking, credit card). |
+| **Balance-tracked account** | An account whose balance comes from periodic **balance snapshots** rather than transactions (401k, house, loan). *(Future: net worth module.)* |
+| **Transaction** | One movement of money in one account on one date. It has one or more lines. |
+| **Line** | A slice of a transaction: one category and one amount. A split transaction has several lines. |
+| **Payee** | Who the money went to or came from, as a clean, reusable record ("Trader Joe's", "Employer", "Alex"). Many raw bank descriptions map to one payee. |
+| **Category** | What the money was for, from one flat list. Each has a **kind**. (Optional groups may be added later if the list grows.) |
+| **Kind** | How a category counts in reports: **Income**, **Expense**, **Transfer** or **Equity**. |
+| **Fixed / flexible** | A flag on Expense categories. Fixed = costs your day-to-day choices don't change (rent, subscriptions). Everything else is flexible (R05). |
+| **Counts as saving** | A flag on accounts (savings, brokerage, retirement). Money moved into them is *saved* (R10). |
+| **Usual** | What you normally spend: the average of the previous 6 complete months, compared fairly mid-month (R29). |
+| **Transfer** | Money moving between two of your own accounts. It is recorded as two linked transactions that cancel out. |
+| **Equity** | Bookkeeping-only entries (opening balances, balance adjustments). They are never income or spending. |
+| **Source data** | What an import or sync delivered, exactly as received. It is never modified. |
+| **Provisional** | A manually entered transaction still waiting for a matching imported record. |
+| **Pending / Posted** | Bank status: pending can still change; posted is final. |
+| **Cleared / Reconciled** | Your status: cleared = confirmed against the bank; reconciled = locked after matching a statement. |
+| **Import batch** | All records brought in by one CSV import or sync run, so they can be reviewed or undone together. |
+| **Rule (categorization)** | An ordered, deterministic "if description matches X, then payee/category Y" instruction. |
+
+---
+
+## 2. Rules
+
+### Structure
+- **R01 — One ledger per account, with linked transfers.** Each account has its own list of transactions. This is not double-entry bookkeeping. The same approach is used by Actual Budget and YNAB.
+- **R02 — Transactions have lines.** A transaction belongs to exactly one account and has at least one line. The lines must sum exactly to the transaction amount.
+- **R03 — Signs are from the account's point of view.** Positive means money came in or debt went down. Negative means money went out or debt went up. Every source (CSV, bank sync, manual) is converted to this convention on import.
+- **R04 — Payees are records.** A raw description maps to a payee, and a payee can carry a default category.
+
+### Classification
+- **R05 — Categories are a flat list with a kind.** Each category (e.g. *Groceries*) has a kind: Income, Expense, Transfer or Equity. **Reports use only the kind**, never the sign of the amount, and transactions have no separate "type" field. An Expense category can be marked **fixed** (rent, subscriptions: costs that don't change with day-to-day choices); every other Expense category is **flexible**. The flag only splits reports (fixed vs. flexible spending); it never changes totals.
+- **R06 — Spending nets.** Spending in a category = −(sum of its lines). Refunds and returns go into the original category and reduce its spending. **Paybacks from friends** (Zelle, a Venmo cash-out, a cash deposit) go into one general **Paybacks** category (Expense kind, flexible, R05): they reduce total spending, not a specific category. A payback is counted when the money reaches a tracked account (R11). A category can net positive in a period; it is shown as-is.
+- **R07 — Transfers.** A transfer is two transactions, one in each account. They share a `TransferGroupId`, are equal and opposite, and are excluded from income and expense. **A credit card payment is a transfer.**
+- **R08 — Contributions are saving.** Money sent to a balance-tracked or untracked account (401k, IRA, brokerage) is a transfer, not an expense. It counts as saved.
+- **R09 — Payment apps are not categories.** Venmo and Zelle are accounts (if they hold a balance) or just the channel money moved through. Their money is categorized by what it was for.
+- **R10 — Income, left over and savings rate.** Income means net pay, i.e. what was deposited. **Left over** = income − expenses (net cash flow). **Saved** = net transfers into accounts marked *counts as saving* (savings, brokerage, retirement; see R08) in the period. **Savings rate** = saved / income. Left over and saved are different numbers: money left in checking is not saved. If income is 0, the savings rate is shown as "—". *(D56: this definition may be refined later.)*
+- **R11 — Cash.** An ATM withdrawal is an expense in *Cash spending*. Cash you receive is recorded only when you deposit it.
+
+### Time and state
+- **R12 — Transaction date.** The date is when the transaction happened, stored as a calendar date with no time or time zone (`DateOnly` / `date`). Months are assigned by this date.
+- **R13 — Pending.** Pending transactions appear in lists but are excluded from reports and balances. When a pending transaction posts, the posted version replaces it.
+- **R14 — Cleared → Reconciled.** Matching a statement balance reconciles the transactions it covers. Reconciled transactions are locked; editing one requires an explicit unlock.
+
+### Data integrity
+- **R15 — Source data is immutable.** The original description, amount, date and raw record are kept exactly as received. Your edits are stored in separate fields.
+- **R16 — Category priority.** Manual choice > rule > payee default > source suggestion. Rules are evaluated in a fixed order, the first match wins, and a rule never overwrites a manual choice.
+- **R17 — Archive, don't delete.** Categories and payees are archived or merged, never deleted. Merging moves all their lines to the surviving record.
+- **R18 — Currency.** Every account has a currency (USD for now). A transaction's amount is always in its account's currency. Two optional fields, `OriginalAmount` and `OriginalCurrency`, record a foreign purchase. An exchange-rate table is added only when a non-USD account or manual foreign entry needs it.
+- **R19 — Record conventions.** Every record has a client-generated UUID, `CreatedAt`, `UpdatedAt` and a soft delete (`DeletedAt`). Imported records also carry their import batch ID. Every change is written to the change log in the same database transaction (see architecture).
+- **R20 — Opening balance.** Each transaction-tracked account starts with one *Opening balance* transaction (Equity kind). Equity is excluded from income, expenses and savings rate.
+- **R21 — Balance adjustment.** If a statement still doesn't match after review, an explicit *Balance adjustment* transaction (Equity kind) closes the gap. Balances are never silently edited.
+- **R22 — Provisional entries merge.** A manual entry is provisional until an imported record matches it: same account, same amount, date within ±5 days. The match **merges** them into one transaction. It keeps your payee, category and notes, plus the imported source data and date. It never creates a duplicate. If more than one record could match, the app asks you.
+- **R23 — Transfer matching.** An outgoing and an incoming record in two different accounts, with equal and opposite amounts and dates within ±5 days, is *suggested* as a transfer. You confirm before they are linked.
+- **R24 — Card items.** Interest and fees → *Fees & interest* (Expense). Interest earned → *Interest* (Income). Cashback and rewards → *Rewards* (Income).
+- **R25 — Transfer or categorized, never both.** A transaction is either a transfer or a categorized transaction. A transfer is never split with category lines.
+- **R26 — Closing an account.** An account can be archived only when its balance is zero. Its history stays in reports.
+- **R27 — Precision.** Amounts are stored as `numeric(19,4)` in PostgreSQL and `decimal` in C#. They are never floating point and are rounded only for display. Entered and imported amounts must fit the currency's minor units (2 decimal places for USD). **Typing an amount:** digits past the cents are cut off, never rounded (6.555 → 6.55); a decimal is completed to cents when you leave the field (6.5 → 6.50); a whole-dollar amount can be typed without cents (6 is saved as 6.00). Amounts are always *displayed* with cents ($6.00).
+- **R28 — "Today".** Manual entries use your configured time zone to decide today's date.
+- **R29 — "Usual" (fair comparisons).** *Usual* for a month or category = the average of the **previous 6 complete months** (fewer if less history exists; none → no comparison is shown). For the **current, unfinished month**, compare against the usual spending **up to the same day of the month** (day clamped to the month's length), never against full months. Example: on Jan 28, January's spending so far is compared with the average of what was spent from the 1st to the 28th in each of the previous 6 months.
+- **R30 — Order within a day.** Transactions are ordered by date. Within the same date, you can drag them into any order (like rows in a spreadsheet); new ones go to the end of their day. The order is saved and decides the running balance within that day. Moving a transaction to another day means changing its date, which is an ordinary edit. Display sorting (by amount, payee…) never changes the saved order.
+- **R31 — Manual-only accounts.** An account can be marked *manual only* (no imports). Entries in it are final, never provisional (R22 doesn't apply). Money moved between it and a tracked account is a normal transfer (R07). v1 has no such account (D77); the flag exists for later (e.g. tracking cash).
+- **R32 — Unconfirmed imports count right away.** An imported transaction waiting in the Inbox already counts in every total (Home, reports, balances), using its suggested category. One with no category counts as *Uncategorized* spending until you pick one. Confirming changes nothing about the money; it only marks the transaction as reviewed.
+- **R33 — Learning from fixes.** If you change a category while reviewing in the Inbox, the app saves a rule: this payee → that category. The rule applies to future imports and to other unconfirmed transactions from the same payee. It never changes confirmed transactions or a manual choice (R16). The transaction itself is then saved like any other.
+
+---
+
+## 3. Worked examples
+
+Notation: amounts follow R03, so `−` means money left the account or debt went up. Each example lists every transaction it creates.
+
+**Starting accounts:** Checking (Asset), Savings (Asset, counts as saving), Visa card (Liability).
+
+### E01 — Opening balances (R20)
+| Date | Account | Payee | Line: category (kind) | Amount |
+|---|---|---|---|---|
+| 2026-12-31 | Checking | — | Opening balance (Equity) | +2,000.00 |
+| 2026-12-31 | Savings | — | Opening balance (Equity) | +5,000.00 |
+| 2026-12-31 | Visa | — | Opening balance (Equity) | −150.00 |
+
+Opening net worth = 2,000 + 5,000 − 150 = **6,850.00**. Not counted as income.
+
+### E02 — Paycheck (R10)
+| Date | Account | Payee | Line | Amount |
+|---|---|---|---|---|
+| 2027-01-05 | Checking | Employer | Paycheck (Income) | +3,000.00 |
+| 2027-01-20 | Checking | Employer | Paycheck (Income) | +3,000.00 |
+
+### E03 — Rent, a recurring payment
+| Date | Account | Payee | Line | Amount |
+|---|---|---|---|---|
+| 2027-01-02 | Checking | Landlord | Rent (Expense) | −1,800.00 |
+
+*(Once recurring schedules exist, F-RCR in the product doc: "Rent, monthly on the 1st, −1,800, Checking" shows up as upcoming. This posting matches it because it's within the date window.)*
+
+### E04 — Dinner, paid back by a friend (R06, R09)
+You paid the whole bill; Alex paid you back half.
+| Date | Account | Payee | Line | Amount |
+|---|---|---|---|---|
+| 2027-01-10 | Visa | Bistro | Restaurants | −120.00 |
+| 2027-01-11 | Checking | Alex | Paybacks | +60.00 |
+
+Restaurants shows the full **120.00**; *Paybacks* shows **−60.00**, so total spending counts your real share (60.00). Income is unaffected. Alex paid by Zelle; a Venmo payback would be counted the same way when cashed out to Checking.
+
+### E05 — Purchase with a partial refund (R06)
+| Date | Account | Payee | Line | Amount |
+|---|---|---|---|---|
+| 2027-01-12 | Visa | Clothing Store | Shopping | −80.00 |
+| 2027-01-20 | Visa | Clothing Store | Shopping | +30.00 |
+
+Shopping spending = **50.00**. The refund is not income.
+
+### E06 — Provisional manual entry merged with an import (R22)
+1. 2027-01-05: you quick-add on your phone: Visa, payee *Blue Bottle Coffee*, *Restaurants*, −6.50. Status: **provisional**.
+2. 2027-01-07: CSV import brings `SQ *BLUE BOTTLE COFFEE 0423`, dated 2027-01-05, −6.50, on Visa.
+3. Same account and amount, dates within ±5 days → **merged** into one transaction. It keeps your payee and category, and attaches the import's source data and batch ID.
+
+Result: **one** transaction of 6.50 in Restaurants.
+
+### E07 — Savings transfer (R07)
+| Date | Account | Line | Amount | TransferGroupId |
+|---|---|---|---|---|
+| 2027-01-16 | Checking | Transfer | −500.00 | T1 |
+| 2027-01-16 | Savings | Transfer | +500.00 | T1 |
+
+The two legs sum to 0. Not income or spending.
+
+### E08 — ATM withdrawal (R11)
+| Date | Account | Payee | Line | Amount |
+|---|---|---|---|---|
+| 2027-01-18 | Checking | ATM | Cash spending (Expense) | −40.00 |
+
+### E09 — Foreign card purchase (R18)
+| Date | Account | Payee | Line | Amount | OriginalAmount |
+|---|---|---|---|---|---|
+| 2027-01-22 | Visa | Tokyo Ramen | Travel (Expense) | −25.40 | −3,700 JPY |
+
+Reports use −25.40 USD, what the card charged. The yen amount is kept for reference only.
+
+### E10 — Credit card payment (R07)
+| Date | Account | Line | Amount | TransferGroupId |
+|---|---|---|---|---|
+| 2027-01-25 | Checking | Transfer | −200.00 | T2 |
+| 2027-01-25 | Visa | Transfer | +200.00 | T2 |
+
+The purchases were already counted when they hit the card. The payment only moves money between accounts, so nothing is double-counted.
+
+---
+
+## 4. Expected results for the test ledger (January 2027, examples E01–E10)
+
+These numbers are the first automated test fixture. They were hand-checked.
+
+**Income:** 3,000.00 + 3,000.00 = **6,000.00**
+
+**Expenses by category**
+| Category | Calculation | Spending |
+|---|---|---|
+| Rent | 1,800.00 | 1,800.00 |
+| Restaurants | 120.00 + 6.50 | 126.50 |
+| Paybacks | −60.00 | −60.00 |
+| Shopping | 80.00 − 30.00 | 50.00 |
+| Cash spending | 40.00 | 40.00 |
+| Travel | 25.40 | 25.40 |
+| **Total** | | **1,981.90** |
+
+**Left over (net cash flow):** 6,000.00 − 1,981.90 = **4,018.10**
+**Saved:** transfer T1 into Savings (counts as saving) = **500.00**
+**Savings rate:** 500.00 / 6,000.00 = **8.33 %** (0.083333…)
+**Excluded from income and expenses:** transfers T1 (500.00) and T2 (200.00), and the opening balances.
+
+**Balances on 2027-01-31**
+| Account | Calculation | Balance |
+|---|---|---|
+| Checking | 2,000 − 1,800 + 3,000 + 60 − 500 − 40 − 200 + 3,000 | 5,520.00 |
+| Savings | 5,000 + 500 | 5,500.00 |
+| Visa | −150 − 120 − 80 + 30 − 25.40 − 6.50 + 200 | −151.90 |
+
+**Net worth:** 5,520.00 + 5,500.00 − 151.90 = **10,868.10**
+**Cross-check:** opening net worth 6,850.00 + net cash flow 4,018.10 = 10,868.10 ✓ (transfers don't change net worth).
