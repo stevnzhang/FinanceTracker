@@ -22,6 +22,288 @@ namespace FinanceTracker.Api.Platform.Database.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("FinanceTracker.Api.Modules.Ledger.Domain.Account", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("ArchivedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Class")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<bool>("CountsAsSaving")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character(3)")
+                        .IsFixedLength();
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Institution")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<bool>("ManualOnly")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<string>("TrackedBy")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Accounts", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Accounts_Class", "\"Class\" IN ('Asset', 'Liability')");
+
+                            t.HasCheckConstraint("CK_Accounts_Currency", "\"Currency\" ~ '^[A-Z]{3}$'");
+
+                            t.HasCheckConstraint("CK_Accounts_TrackedBy", "\"TrackedBy\" IN ('Transactions', 'Balance')");
+
+                            t.HasCheckConstraint("CK_Accounts_Type", "\"Type\" IN ('Checking', 'Savings', 'CreditCard', 'Cash', 'PaymentApp', 'Brokerage', 'Retirement', 'Loan', 'Other')");
+                        });
+                });
+
+            modelBuilder.Entity("FinanceTracker.Api.Modules.Ledger.Domain.Category", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("ArchivedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Icon")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<bool>("IsFixed")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<Guid?>("MergedIntoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<string>("Role")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MergedIntoId");
+
+                    b.HasIndex("Role")
+                        .IsUnique()
+                        .HasFilter("\"Role\" IS NOT NULL");
+
+                    b.ToTable("Categories", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Categories_BuiltInKinds", "(\"Role\" IS NULL) = (\"Kind\" IN ('Income', 'Expense'))");
+
+                            t.HasCheckConstraint("CK_Categories_FixedIsExpense", "NOT \"IsFixed\" OR \"Kind\" = 'Expense'");
+
+                            t.HasCheckConstraint("CK_Categories_Kind", "\"Kind\" IN ('Income', 'Expense', 'Transfer', 'Equity')");
+
+                            t.HasCheckConstraint("CK_Categories_Role", "\"Role\" IS NULL OR \"Role\" IN ('Transfer', 'OpeningBalance', 'BalanceAdjustment')");
+                        });
+                });
+
+            modelBuilder.Entity("FinanceTracker.Api.Modules.Ledger.Domain.Payee", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("ArchivedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("DefaultCategoryId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("MergedIntoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DefaultCategoryId");
+
+                    b.HasIndex("MergedIntoId");
+
+                    b.ToTable("Payees", (string)null);
+                });
+
+            modelBuilder.Entity("FinanceTracker.Api.Modules.Ledger.Domain.Transaction", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<int>("DayOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<decimal?>("OriginalAmount")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)");
+
+                    b.Property<string>("OriginalCurrency")
+                        .HasMaxLength(3)
+                        .HasColumnType("character(3)")
+                        .IsFixedLength();
+
+                    b.Property<Guid?>("PayeeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("TransferAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("TransferGroupId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PayeeId");
+
+                    b.HasIndex("TransferAccountId");
+
+                    b.HasIndex("TransferGroupId");
+
+                    b.HasIndex("AccountId", "Date");
+
+                    b.HasIndex("Date", "DayOrder");
+
+                    b.ToTable("Transactions", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Transactions_AmountInCents", "\"Amount\" = round(\"Amount\", 2)");
+
+                            t.HasCheckConstraint("CK_Transactions_OriginalAmount", "(\"OriginalAmount\" IS NULL) = (\"OriginalCurrency\" IS NULL)");
+
+                            t.HasCheckConstraint("CK_Transactions_OriginalCurrency", "\"OriginalCurrency\" ~ '^[A-Z]{3}$'");
+
+                            t.HasCheckConstraint("CK_Transactions_Transfer", "(\"TransferGroupId\" IS NULL) = (\"TransferAccountId\" IS NULL)");
+
+                            t.HasCheckConstraint("CK_Transactions_TransferHasNoPayee", "\"TransferGroupId\" IS NULL OR \"PayeeId\" IS NULL");
+
+                            t.HasCheckConstraint("CK_Transactions_TransferToAnotherAccount", "\"TransferAccountId\" <> \"AccountId\"");
+                        });
+                });
+
+            modelBuilder.Entity("FinanceTracker.Api.Modules.Ledger.Domain.TransactionLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)");
+
+                    b.Property<Guid?>("CategoryId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("TransactionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CategoryId");
+
+                    b.HasIndex("TransactionId");
+
+                    b.ToTable("TransactionLines", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_TransactionLines_AmountInCents", "\"Amount\" = round(\"Amount\", 2)");
+                        });
+                });
+
             modelBuilder.Entity("FinanceTracker.Api.Platform.Auth.Owner", b =>
                 {
                     b.Property<int>("Id")
@@ -89,6 +371,65 @@ namespace FinanceTracker.Api.Platform.Database.Migrations
                         {
                             t.HasCheckConstraint("CK_ChangeLog_Source", "\"Source\" IN ('Manual', 'Rule', 'Sync') OR \"Source\" LIKE 'Import:%'");
                         });
+                });
+
+            modelBuilder.Entity("FinanceTracker.Api.Modules.Ledger.Domain.Category", b =>
+                {
+                    b.HasOne("FinanceTracker.Api.Modules.Ledger.Domain.Category", null)
+                        .WithMany()
+                        .HasForeignKey("MergedIntoId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("FinanceTracker.Api.Modules.Ledger.Domain.Payee", b =>
+                {
+                    b.HasOne("FinanceTracker.Api.Modules.Ledger.Domain.Category", null)
+                        .WithMany()
+                        .HasForeignKey("DefaultCategoryId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("FinanceTracker.Api.Modules.Ledger.Domain.Payee", null)
+                        .WithMany()
+                        .HasForeignKey("MergedIntoId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("FinanceTracker.Api.Modules.Ledger.Domain.Transaction", b =>
+                {
+                    b.HasOne("FinanceTracker.Api.Modules.Ledger.Domain.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("FinanceTracker.Api.Modules.Ledger.Domain.Payee", null)
+                        .WithMany()
+                        .HasForeignKey("PayeeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("FinanceTracker.Api.Modules.Ledger.Domain.Account", null)
+                        .WithMany()
+                        .HasForeignKey("TransferAccountId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("FinanceTracker.Api.Modules.Ledger.Domain.TransactionLine", b =>
+                {
+                    b.HasOne("FinanceTracker.Api.Modules.Ledger.Domain.Category", null)
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("FinanceTracker.Api.Modules.Ledger.Domain.Transaction", null)
+                        .WithMany("AllLines")
+                        .HasForeignKey("TransactionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("FinanceTracker.Api.Modules.Ledger.Domain.Transaction", b =>
+                {
+                    b.Navigation("AllLines");
                 });
 #pragma warning restore 612, 618
         }

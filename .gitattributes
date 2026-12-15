@@ -6,8 +6,9 @@
 Dockerfile text eol=lf
 *.dockerfile text eol=lf
 
-# Generated on every backend build with LF
+# Generated with LF on every build or npm run api
 backend/openapi/*.json text eol=lf
+frontend/src/api/*.ts text eol=lf
 
 # Binary files: never touch
 *.png binary

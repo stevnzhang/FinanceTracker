@@ -1,0 +1,305 @@
+using System.Text.RegularExpressions;
+using FinanceTracker.Api.Platform.Database;
+
+namespace FinanceTracker.Api.Modules.Ledger.Domain;
+
+/// <summary>One line as entered; a transaction you enter always has a category, only imports waiting for review may have none</summary>
+public sealed record LineInput(Guid CategoryId, decimal Amount);
+
+/// <summary>A foreign purchase's amount in its own currency, kept for reference only</summary>
+public sealed record OriginalAmount(decimal Amount, string Currency)
+{
+    /// <summary>Both parts or neither</summary>
+    public static OriginalAmount? From(decimal? amount, string? currency) => (amount, string.IsNullOrWhiteSpace(currency)) switch
+    {
+        (null, true) => null,
+        (null, false) => throw new LedgerRuleException("originalAmount", "Enter the amount in that currency"),
+        (_, true) => throw new LedgerRuleException("originalCurrency", "Enter the currency of that amount"),
+        ({ } value, false) => new OriginalAmount(value, currency!.Trim().ToUpperInvariant()),
+    };
+}
+
+/// <summary>What a client sends for an ordinary, categorized transaction</summary>
+public sealed record TransactionDetails(
+    Account Account, DateOnly Date, decimal Amount, Payee? Payee, string? Notes, OriginalAmount? Original, IReadOnlyList<LineInput> Lines);
+
+/// <summary>A slice of a transaction: one category and one amount</summary>
+public sealed class TransactionLine : Record
+{
+    public Guid TransactionId { get; private set; }
+    public int Position { get; private set; }
+    public Guid? CategoryId { get; private set; }
+    public decimal Amount { get; private set; }
+
+    private TransactionLine() { }
+
+    internal TransactionLine(Guid transactionId, int position)
+    {
+        Id = Guid.CreateVersion7();
+        TransactionId = transactionId;
+        Position = position;
+    }
+
+    internal void Set(Guid? categoryId, decimal amount)
+    {
+        CategoryId = categoryId;
+        Amount = amount;
+    }
+
+    /// <summary>Used when its category is merged into another</summary>
+    public void MoveToCategory(Category into) => CategoryId = into.Id;
+}
+
+/// <summary>One movement of money in one account on one date, made of lines that add up to its amount</summary>
+public sealed partial class Transaction : Record
+{
+    public const int MaxNotesLength = 500;
+    public const int MaxLines = 50;
+
+    public Guid AccountId { get; private set; }
+    public DateOnly Date { get; private set; }
+    public decimal Amount { get; private set; }
+    public Guid? PayeeId { get; private set; }
+    public string? Notes { get; private set; }
+    public decimal? OriginalAmount { get; private set; }
+    public string? OriginalCurrency { get; private set; }
+
+    /// <summary>Position within its day across all accounts, which also decides each account's running balance within that day</summary>
+    public int DayOrder { get; private set; }
+
+    public Guid? TransferGroupId { get; private set; }
+
+    /// <summary>For a transfer, the account on the other side</summary>
+    public Guid? TransferAccountId { get; private set; }
+
+    private readonly List<TransactionLine> _lines = [];
+
+    /// <summary>The lines loaded or added, including any removed in this change</summary>
+    public IReadOnlyCollection<TransactionLine> AllLines => _lines;
+
+    public IEnumerable<TransactionLine> Lines => _lines.Where(l => l.DeletedAt is null).OrderBy(l => l.Position);
+
+    public bool IsTransfer => TransferGroupId is not null;
+
+    private Transaction() { }
+
+    public static Transaction CreateCategorized(
+        Guid id, TransactionDetails details, IReadOnlyDictionary<Guid, Category> categories, int nextDayOrder)
+    {
+        var transaction = new Transaction { Id = id };
+        transaction.ApplyCategorized(details, categories, nextDayOrder, now: default);
+        return transaction;
+    }
+
+    /// <summary>Archived categories and payees the transaction already had may stay, but new picks must be active</summary>
+    public void UpdateCategorized(
+        Account currentAccount, TransactionDetails details, IReadOnlyDictionary<Guid, Category> categories, int nextDayOrder, DateTimeOffset now)
+    {
+        CheckCurrentAccount(currentAccount);
+        if (IsTransfer)
+            throw new LedgerRuleException("id", "This is a transfer; change it as a transfer");
+        if (IsOpeningBalance(categories))
+            throw new LedgerRuleException("id", "This is the account's opening balance; change it from the account");
+
+        ApplyCategorized(details, categories, nextDayOrder, now);
+    }
+
+    /// <summary>The entry an account starts with; it is never income</summary>
+    public static Transaction CreateOpeningBalance(
+        Guid id, Account account, OpeningBalance opening, Category openingCategory, int nextDayOrder)
+    {
+        if (openingCategory.Role != CategoryRole.OpeningBalance)
+            throw new InvalidOperationException("An opening balance uses the built-in Opening balance category");
+
+        var transaction = new Transaction { Id = id };
+        transaction.Place(account, opening.Date, nextDayOrder);
+        transaction.Amount = opening.Amount;
+        transaction.SetSingleLine(openingCategory.Id);
+        return transaction;
+    }
+
+    public void UpdateOpeningBalance(Account account, OpeningBalance opening, int nextDayOrder)
+    {
+        if (opening.Amount == Amount && opening.Date == Date)
+            return;
+
+        Place(account, opening.Date, nextDayOrder);
+        Amount = opening.Amount;
+        SetSingleLine(Lines.Single().CategoryId!.Value);
+    }
+
+    public bool IsOpeningBalance(IReadOnlyDictionary<Guid, Category> categories) =>
+        Lines.Any(l => l.CategoryId is { } id && categories.TryGetValue(id, out var category) && category.Role == CategoryRole.OpeningBalance);
+
+    internal static Transaction NewTransferLeg(Guid groupId) => new() { Id = Guid.CreateVersion7(), TransferGroupId = groupId };
+
+    internal void SetTransferLeg(Account account, Account other, DateOnly date, decimal amount, string? notes, Category transfer, int nextDayOrder)
+    {
+        if (transfer.Role != CategoryRole.Transfer)
+            throw new InvalidOperationException("A transfer uses the built-in Transfer category");
+
+        Place(account, date, nextDayOrder);
+        TransferAccountId = other.Id;
+        Amount = amount;
+        Notes = CleanNotes(notes);
+        SetSingleLine(transfer.Id);
+    }
+
+    /// <summary>Soft-deletes a categorized transaction; transfers and opening balances are removed their own way</summary>
+    public void Delete(Account account, IReadOnlyDictionary<Guid, Category> categories, DateTimeOffset now)
+    {
+        if (IsTransfer)
+            throw new LedgerRuleException("id", "This is a transfer; delete it as a transfer");
+        if (IsOpeningBalance(categories))
+            throw new LedgerRuleException("id", "This is the account's opening balance; change it from the account");
+        DeleteFrom(account, now);
+    }
+
+    /// <summary>Soft-deletes one leg of a transfer being deleted</summary>
+    public void DeleteLeg(Account account, DateTimeOffset now)
+    {
+        if (!IsTransfer)
+            throw new InvalidOperationException("Not a transfer leg");
+        DeleteFrom(account, now);
+    }
+
+    /// <summary>Removes the opening balance of an account that switches to balance tracking</summary>
+    public void DeleteOpeningBalance(DateTimeOffset now) => Remove(now);
+
+    private void DeleteFrom(Account account, DateTimeOffset now)
+    {
+        CheckCurrentAccount(account);
+        Remove(now);
+    }
+
+    /// <summary>Transactions in an archived account stay as they are until it is restored</summary>
+    internal void CheckCurrentAccount(Account account)
+    {
+        if (account.Id != AccountId)
+            throw new InvalidOperationException("Wrong account for this transaction");
+        if (account.ArchivedAt is not null)
+            throw new LedgerRuleException("id", "This account is archived; restore it first");
+    }
+
+    internal void Remove(DateTimeOffset now)
+    {
+        DeletedAt ??= now;
+        foreach (var line in _lines)
+            line.DeletedAt ??= now;
+    }
+
+    /// <summary>Used when its payee is merged into another</summary>
+    public void MoveToPayee(Payee into) => PayeeId = into.Id;
+
+    /// <summary>Moves a transaction to just before or just after another one on the same day; the rest of the day keeps its order</summary>
+    public static void Move(IReadOnlyCollection<Transaction> day, Transaction moving, Guid? beforeId, Guid? afterId)
+    {
+        if ((beforeId is null) == (afterId is null))
+            throw new LedgerRuleException("beforeId", "Send the transaction to go before or the one to go after, not both");
+        var field = beforeId is null ? "afterId" : "beforeId";
+        var targetId = beforeId ?? afterId!.Value;
+        if (targetId == moving.Id)
+            throw new LedgerRuleException(field, "Pick a different transaction");
+
+        var ordered = day.OrderBy(t => t.DayOrder).ThenBy(t => t.CreatedAt).ToList();
+        var target = ordered.SingleOrDefault(t => t.Id == targetId)
+            ?? throw new LedgerRuleException(field, "That transaction isn't on the same day");
+        ordered.Remove(moving);
+        ordered.Insert(ordered.IndexOf(target) + (beforeId is null ? 1 : 0), moving);
+        for (var i = 0; i < ordered.Count; i++)
+            ordered[i].DayOrder = i;
+    }
+
+    // One order per day across all accounts; a transaction keeps its place unless it moves to another date, where it goes to the end
+    private void Place(Account account, DateOnly date, int nextDayOrder)
+    {
+        if (account.TrackedBy != TrackedBy.Transactions)
+            throw new LedgerRuleException("accountId", "This account is tracked by its balance, so it has no transactions");
+        if (account.ArchivedAt is not null)
+            throw new LedgerRuleException("accountId", "This account is archived; restore it first");
+
+        if (AccountId == Guid.Empty || date != Date)
+            DayOrder = nextDayOrder;
+        AccountId = account.Id;
+        Date = date;
+    }
+
+    private void ApplyCategorized(TransactionDetails details, IReadOnlyDictionary<Guid, Category> categories, int nextDayOrder, DateTimeOffset now)
+    {
+        var (payee, original) = (details.Payee, details.Original);
+        if (payee is not null && payee.IsArchived && payee.Id != PayeeId)
+            throw new LedgerRuleException("payeeId", "Pick an active payee");
+        if (original is not null && !CurrencyPattern().IsMatch(original.Currency ?? ""))
+            throw new LedgerRuleException("originalCurrency", "Use a 3-letter currency code, like JPY");
+        if (original is not null && decimal.Round(original.Amount, 4) != original.Amount)
+            throw new LedgerRuleException("originalAmount", "Use at most 4 decimal places");
+
+        var amount = Money.Cents(details.Amount, "amount");
+        CheckLines(details.Lines, amount, categories);
+
+        Place(details.Account, details.Date, nextDayOrder);
+        Amount = amount;
+        PayeeId = payee?.Id;
+        Notes = CleanNotes(details.Notes);
+        OriginalAmount = original?.Amount;
+        OriginalCurrency = original?.Currency;
+        SetLines(details.Lines, now);
+    }
+
+    private void CheckLines(IReadOnlyList<LineInput> lines, decimal amount, IReadOnlyDictionary<Guid, Category> categories)
+    {
+        if (lines is null || lines.Count == 0)
+            throw new LedgerRuleException("lines", "Add at least one line");
+        if (lines.Count > MaxLines)
+            throw new LedgerRuleException("lines", $"Use at most {MaxLines} lines");
+
+        var alreadyUsed = Lines.Select(l => l.CategoryId).ToHashSet();
+        foreach (var line in lines)
+        {
+            Money.Cents(line.Amount, "lines");
+            if (!categories.TryGetValue(line.CategoryId, out var category))
+                throw new LedgerRuleException("lines", "Pick a category for every line");
+            if (category.IsBuiltIn)
+                throw new LedgerRuleException("lines", "Transfers and opening balances are made their own way, not picked as a category");
+            if (category.IsArchived && !alreadyUsed.Contains(line.CategoryId))
+                throw new LedgerRuleException("lines", "Pick an active category");
+        }
+        if (lines.Sum(l => l.Amount) != amount)
+            throw new LedgerRuleException("lines", "The lines must add up to the amount");
+    }
+
+    // Existing lines are updated in place so the change log shows what changed; extra ones are added, leftover ones removed
+    private void SetLines(IReadOnlyList<LineInput> lines, DateTimeOffset now)
+    {
+        var current = Lines.ToList();
+        for (var i = 0; i < lines.Count; i++)
+        {
+            var line = i < current.Count ? current[i] : AddLine();
+            line.Set(lines[i].CategoryId, lines[i].Amount);
+        }
+        foreach (var leftover in current.Skip(lines.Count))
+            leftover.DeletedAt = now;
+    }
+
+    private void SetSingleLine(Guid categoryId) => (Lines.SingleOrDefault() ?? AddLine()).Set(categoryId, Amount);
+
+    private TransactionLine AddLine()
+    {
+        var line = new TransactionLine(Id, _lines.Count == 0 ? 0 : _lines.Max(l => l.Position) + 1);
+        _lines.Add(line);
+        return line;
+    }
+
+    private static string? CleanNotes(string? notes)
+    {
+        var cleaned = notes?.Trim();
+        if (string.IsNullOrEmpty(cleaned))
+            return null;
+        if (cleaned.Length > MaxNotesLength)
+            throw new LedgerRuleException("notes", $"Use at most {MaxNotesLength} characters");
+        return cleaned;
+    }
+
+    [GeneratedRegex("^[A-Z]{3}$")]
+    private static partial Regex CurrencyPattern();
+}

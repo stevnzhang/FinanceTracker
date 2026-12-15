@@ -1,0 +1,99 @@
+using FinanceTracker.Api.Modules.Ledger.Domain;
+using FinanceTracker.Api.Platform.Database;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.EntityFrameworkCore;
+
+namespace FinanceTracker.Api.Modules.Ledger.Features.ManagePayees;
+
+public sealed record PayeeResponse(Guid Id, string Name, Guid? DefaultCategoryId, bool Archived, Guid? MergedIntoId)
+{
+    public static PayeeResponse From(Payee p) => new(p.Id, p.Name, p.DefaultCategoryId, p.IsArchived, p.MergedIntoId);
+}
+
+public sealed record CreatePayeeRequest(Guid Id, string Name, Guid? DefaultCategoryId);
+
+public sealed record UpdatePayeeRequest(string Name, Guid? DefaultCategoryId);
+
+public sealed record MergePayeeRequest(Guid IntoId);
+
+public static class PayeeEndpoints
+{
+    public static void MapPayeeEndpoints(this IEndpointRouteBuilder api)
+    {
+        var payees = api.MapGroup("/payees").WithTags("Payees");
+        payees.MapGet("", ListPayees).WithName("ListPayees");
+        payees.MapPost("", CreatePayee).WithName("CreatePayee");
+        payees.MapPut("/{id:guid}", UpdatePayee).WithName("UpdatePayee");
+        payees.MapPost("/{id:guid}/archive", ArchivePayee).WithName("ArchivePayee");
+        payees.MapPost("/{id:guid}/restore", RestorePayee).WithName("RestorePayee");
+        payees.MapPost("/{id:guid}/merge", MergePayee).WithName("MergePayee");
+    }
+
+    private static async Task<Ok<List<PayeeResponse>>> ListPayees(AppDbContext db, bool includeArchived = false)
+    {
+        var payees = await db.Set<Payee>().Where(p => includeArchived || p.ArchivedAt == null).ToListAsync();
+        return TypedResults.Ok(payees.OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase).Select(PayeeResponse.From).ToList());
+    }
+
+    /// <summary>Safe to retry: sending the same id again returns the payee already created</summary>
+    private static async Task<Results<Created<PayeeResponse>, Ok<PayeeResponse>>> CreatePayee(CreatePayeeRequest request, AppDbContext db)
+    {
+        if (await ClientIds.FindExistingAsync(db.Set<Payee>(), request.Id) is { } existing)
+            return TypedResults.Ok(PayeeResponse.From(existing));
+
+        var payee = Payee.Create(request.Id, request.Name, await FindCategoryAsync(db, request.DefaultCategoryId));
+        db.Add(payee);
+        await db.SaveChangesAsync();
+        return TypedResults.Created($"/api/payees/{payee.Id}", PayeeResponse.From(payee));
+    }
+
+    private static async Task<Results<Ok<PayeeResponse>, NotFound>> UpdatePayee(Guid id, UpdatePayeeRequest request, AppDbContext db)
+    {
+        if (await db.Set<Payee>().FindAsync(id) is not { } payee)
+            return TypedResults.NotFound();
+
+        payee.Update(request.Name, await FindCategoryAsync(db, request.DefaultCategoryId));
+        await db.SaveChangesAsync();
+        return TypedResults.Ok(PayeeResponse.From(payee));
+    }
+
+    private static async Task<Results<Ok<PayeeResponse>, NotFound>> ArchivePayee(Guid id, AppDbContext db, TimeProvider clock)
+    {
+        if (await db.Set<Payee>().FindAsync(id) is not { } payee)
+            return TypedResults.NotFound();
+
+        payee.Archive(clock.GetUtcNow());
+        await db.SaveChangesAsync();
+        return TypedResults.Ok(PayeeResponse.From(payee));
+    }
+
+    private static async Task<Results<Ok<PayeeResponse>, NotFound>> RestorePayee(Guid id, AppDbContext db)
+    {
+        if (await db.Set<Payee>().FindAsync(id) is not { } payee)
+            return TypedResults.NotFound();
+
+        payee.Restore();
+        await db.SaveChangesAsync();
+        return TypedResults.Ok(PayeeResponse.From(payee));
+    }
+
+    /// <summary>Moves this payee's transactions to the target, which keeps its own usual category if it has one; returns the target</summary>
+    private static async Task<Results<Ok<PayeeResponse>, NotFound>> MergePayee(Guid id, MergePayeeRequest request, AppDbContext db, TimeProvider clock)
+    {
+        if (await db.Set<Payee>().FindAsync(id) is not { } payee)
+            return TypedResults.NotFound();
+        var target = await db.Set<Payee>().FindAsync(request.IntoId)
+            ?? throw new LedgerRuleException("intoId", "That payee doesn't exist");
+
+        payee.MergeInto(target, clock.GetUtcNow());
+        foreach (var transaction in await db.Set<Transaction>().Where(t => t.PayeeId == id).ToListAsync())
+            transaction.MoveToPayee(target);
+        await db.SaveChangesAsync();
+        return TypedResults.Ok(PayeeResponse.From(target));
+    }
+
+    private static async Task<Category?> FindCategoryAsync(AppDbContext db, Guid? id) =>
+        id is null
+            ? null
+            : await db.Set<Category>().FindAsync(id) ?? throw new LedgerRuleException("defaultCategoryId", "That category doesn't exist");
+}

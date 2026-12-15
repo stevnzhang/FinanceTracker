@@ -1,3 +1,4 @@
+using System.Net.Http.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Testcontainers.PostgreSql;
@@ -18,11 +19,39 @@ public sealed class ApiFixture : IAsyncLifetime
         App = new WebApplicationFactory<Program>().WithWebHostBuilder(host =>
             host.UseSetting("ConnectionStrings:Default", ConnectionString));
         App.CreateClient().Dispose(); // starts the app, which runs the migrations
+        await using var db = CreateDb();
+        FinanceTracker.Tests.Ledger.LedgerApi.MiscCategoryId =
+            await db.Set<FinanceTracker.Api.Modules.Ledger.Domain.Category>().Where(c => c.Name == "Misc").Select(c => c.Id).SingleAsync();
     }
 
     /// <summary>A client like one browser with its own cookies, over HTTPS so Secure cookies are sent</summary>
     public HttpClient CreateBrowser() =>
         App.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
+
+    /// <summary>A browser that is already signed in</summary>
+    public Task<HttpClient> CreateSignedInBrowserAsync() => SignInAsync(App, ConnectionString);
+
+    /// <summary>The app on a new database of its own, signed in, for totals no other test can touch</summary>
+    public async Task<(WebApplicationFactory<Program> App, HttpClient Browser)> CreateIsolatedAppAsync()
+    {
+        var connectionString = await CreateDatabaseAsync();
+        var app = new WebApplicationFactory<Program>().WithWebHostBuilder(host =>
+            host.UseSetting("ConnectionStrings:Default", connectionString));
+        app.CreateClient().Dispose(); // starts the app, which runs the migrations
+        return (app, await SignInAsync(app, connectionString));
+    }
+
+    private async Task<HttpClient> SignInAsync(WebApplicationFactory<Program> app, string connectionString)
+    {
+        const string password = "test ledger password";
+        await using (var db = CreateDb(connectionString))
+            await FinanceTracker.Api.Platform.Auth.PasswordReset.SetPasswordAsync(db, password, TimeProvider.System);
+
+        var browser = app.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
+        var signIn = await browser.PostAsJsonAsync("/api/auth/sign-in", new { password, keepSignedIn = false });
+        signIn.EnsureSuccessStatusCode();
+        return browser;
+    }
 
     /// <summary>A database context for arranging and checking test state</summary>
     public FinanceTracker.Api.Platform.Database.AppDbContext CreateDb(string? connectionString = null) =>

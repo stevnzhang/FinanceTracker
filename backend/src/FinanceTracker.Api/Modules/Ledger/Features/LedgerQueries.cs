@@ -1,0 +1,33 @@
+using FinanceTracker.Api.Modules.Ledger.Domain;
+using FinanceTracker.Api.Platform.Database;
+using Microsoft.EntityFrameworkCore;
+
+namespace FinanceTracker.Api.Modules.Ledger.Features;
+
+/// <summary>Lookups that several ledger features share</summary>
+internal static class LedgerQueries
+{
+    /// <summary>The whole category list, which stays small</summary>
+    public static Task<Dictionary<Guid, Category>> CategoriesAsync(AppDbContext db) =>
+        db.Set<Category>().ToDictionaryAsync(c => c.Id);
+
+    public static Task<Category> BuiltInCategoryAsync(AppDbContext db, CategoryRole role) =>
+        db.Set<Category>().SingleAsync(c => c.Role == role);
+
+    /// <summary>The place at the end of a day, across all accounts</summary>
+    public static async Task<int> NextDayOrderAsync(AppDbContext db, DateOnly date) =>
+        (await db.Set<Transaction>().Where(t => t.Date == date).MaxAsync(t => (int?)t.DayOrder) ?? -1) + 1;
+
+    public static Task<Transaction?> FindTransactionAsync(AppDbContext db, Guid id) =>
+        db.Set<Transaction>().Include(t => t.AllLines).SingleOrDefaultAsync(t => t.Id == id);
+
+    /// <summary>The opening balance of each listed account that has one</summary>
+    public static async Task<Dictionary<Guid, Transaction>> OpeningBalancesAsync(AppDbContext db, IReadOnlyCollection<Guid> accountIds)
+    {
+        var opening = await BuiltInCategoryAsync(db, CategoryRole.OpeningBalance);
+        return await db.Set<Transaction>()
+            .Include(t => t.AllLines)
+            .Where(t => accountIds.Contains(t.AccountId) && t.AllLines.Any(l => l.CategoryId == opening.Id))
+            .ToDictionaryAsync(t => t.AccountId);
+    }
+}

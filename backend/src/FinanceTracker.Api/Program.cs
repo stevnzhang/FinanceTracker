@@ -1,3 +1,5 @@
+using FinanceTracker.Api.Modules.Ledger;
+using FinanceTracker.Api.Modules.Reporting;
 using FinanceTracker.Api.Platform.Auth;
 using FinanceTracker.Api.Platform.Backups;
 using FinanceTracker.Api.Platform.Database;
@@ -10,9 +12,12 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
 builder.Services.AddSingleton(TimeProvider.System);
-// Numbers only as JSON numbers so the API types are exact
+// Numbers only as JSON numbers so the API types are exact; enums as their names
 builder.Services.ConfigureHttpJsonOptions(options =>
-    options.SerializerOptions.NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.Strict);
+{
+    options.SerializerOptions.NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.Strict;
+    options.SerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter());
+});
 builder.Services.AddOpenApi();
 builder.AddOwnerSignIn();
 builder.AddBackups();
@@ -47,6 +52,8 @@ if (app.Environment.IsDevelopment())
 
 app.MapHealthEndpoint();
 app.MapAuthEndpoints();
+app.MapLedgerEndpoints();
+app.MapReportingEndpoints();
 app.MapFrontend();
 
 app.Run();

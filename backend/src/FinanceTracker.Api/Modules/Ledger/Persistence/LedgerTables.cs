@@ -1,0 +1,100 @@
+using FinanceTracker.Api.Modules.Ledger.Domain;
+using FinanceTracker.Api.Platform.Database;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace FinanceTracker.Api.Modules.Ledger.Persistence;
+
+// Names are unique per table, ignoring case; those indexes are added in the migration since EF can't express lower(Name)
+
+internal sealed class AccountTable : IEntityTypeConfiguration<Account>
+{
+    public void Configure(EntityTypeBuilder<Account> account)
+    {
+        account.ToTable("Accounts", table =>
+            table.HasCheckConstraint("CK_Accounts_Currency", "\"Currency\" ~ '^[A-Z]{3}$'"));
+        account.ConfigureRecord();
+        account.Property(a => a.Name).HasMaxLength(Names.MaxLength);
+        account.Property(a => a.Institution).HasMaxLength(Names.MaxLength);
+        account.Property(a => a.Currency).HasMaxLength(3).IsFixedLength();
+        account.StoreAsName(a => a.Type, nameof(Account.Type));
+        account.StoreAsName(a => a.Class, nameof(Account.Class));
+        account.StoreAsName(a => a.TrackedBy, nameof(Account.TrackedBy));
+    }
+}
+
+internal sealed class CategoryTable : IEntityTypeConfiguration<Category>
+{
+    public void Configure(EntityTypeBuilder<Category> category)
+    {
+        category.ToTable("Categories", table =>
+        {
+            table.HasCheckConstraint("CK_Categories_FixedIsExpense", "NOT \"IsFixed\" OR \"Kind\" = 'Expense'");
+            table.HasCheckConstraint("CK_Categories_BuiltInKinds", "(\"Role\" IS NULL) = (\"Kind\" IN ('Income', 'Expense'))");
+        });
+        category.ConfigureRecord();
+        category.Property(c => c.Name).HasMaxLength(Names.MaxLength);
+        category.Property(c => c.Icon).HasMaxLength(40);
+        category.StoreAsName(c => c.Kind, nameof(Category.Kind));
+        category.StoreAsName(c => c.Role, nameof(Category.Role));
+        category.HasIndex(c => c.Role).IsUnique().HasFilter("\"Role\" IS NOT NULL");
+        category.HasOne<Category>().WithMany().HasForeignKey(c => c.MergedIntoId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class PayeeTable : IEntityTypeConfiguration<Payee>
+{
+    public void Configure(EntityTypeBuilder<Payee> payee)
+    {
+        payee.ToTable("Payees");
+        payee.ConfigureRecord();
+        payee.Property(p => p.Name).HasMaxLength(Names.MaxLength);
+        payee.HasOne<Category>().WithMany().HasForeignKey(p => p.DefaultCategoryId).OnDelete(DeleteBehavior.Restrict);
+        payee.HasOne<Payee>().WithMany().HasForeignKey(p => p.MergedIntoId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+// Lines adding up to the amount and transfer legs cancelling out are checked by deferred triggers added in the migration
+
+internal sealed class TransactionTable : IEntityTypeConfiguration<Transaction>
+{
+    public void Configure(EntityTypeBuilder<Transaction> transaction)
+    {
+        transaction.ToTable("Transactions", table =>
+        {
+            table.HasCheckConstraint("CK_Transactions_AmountInCents", "\"Amount\" = round(\"Amount\", 2)");
+            table.HasCheckConstraint("CK_Transactions_OriginalAmount", "(\"OriginalAmount\" IS NULL) = (\"OriginalCurrency\" IS NULL)");
+            table.HasCheckConstraint("CK_Transactions_OriginalCurrency", "\"OriginalCurrency\" ~ '^[A-Z]{3}$'");
+            table.HasCheckConstraint("CK_Transactions_Transfer", "(\"TransferGroupId\" IS NULL) = (\"TransferAccountId\" IS NULL)");
+            table.HasCheckConstraint("CK_Transactions_TransferToAnotherAccount", "\"TransferAccountId\" <> \"AccountId\"");
+            table.HasCheckConstraint("CK_Transactions_TransferHasNoPayee", "\"TransferGroupId\" IS NULL OR \"PayeeId\" IS NULL");
+        });
+        transaction.ConfigureRecord();
+        transaction.Property(t => t.Amount).HasPrecision(19, 4);
+        transaction.Property(t => t.OriginalAmount).HasPrecision(19, 4);
+        transaction.Property(t => t.OriginalCurrency).HasMaxLength(3).IsFixedLength();
+        transaction.Property(t => t.Notes).HasMaxLength(Transaction.MaxNotesLength);
+        transaction.HasOne<Account>().WithMany().HasForeignKey(t => t.AccountId).OnDelete(DeleteBehavior.Restrict);
+        transaction.HasOne<Account>().WithMany().HasForeignKey(t => t.TransferAccountId).OnDelete(DeleteBehavior.Restrict);
+        transaction.HasOne<Payee>().WithMany().HasForeignKey(t => t.PayeeId).OnDelete(DeleteBehavior.Restrict);
+        transaction.HasMany(t => t.AllLines).WithOne().HasForeignKey(l => l.TransactionId).OnDelete(DeleteBehavior.Restrict);
+        transaction.Navigation(t => t.AllLines).HasField("_lines");
+        transaction.HasIndex(t => new { t.Date, t.DayOrder });
+        transaction.HasIndex(t => new { t.AccountId, t.Date });
+        transaction.HasIndex(t => t.TransferGroupId);
+        transaction.Ignore(t => t.Lines);
+        transaction.Ignore(t => t.IsTransfer);
+    }
+}
+
+internal sealed class TransactionLineTable : IEntityTypeConfiguration<TransactionLine>
+{
+    public void Configure(EntityTypeBuilder<TransactionLine> line)
+    {
+        line.ToTable("TransactionLines", table =>
+            table.HasCheckConstraint("CK_TransactionLines_AmountInCents", "\"Amount\" = round(\"Amount\", 2)"));
+        line.ConfigureRecord();
+        line.Property(l => l.Amount).HasPrecision(19, 4);
+        line.HasOne<Category>().WithMany().HasForeignKey(l => l.CategoryId).OnDelete(DeleteBehavior.Restrict);
+    }
+}

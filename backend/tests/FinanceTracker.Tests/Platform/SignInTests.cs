@@ -1,7 +1,11 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.RegularExpressions;
 using FinanceTracker.Api.Platform.Auth;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace FinanceTracker.Tests.Platform;
 
@@ -114,6 +118,31 @@ public class SignInTests(ApiFixture fixture) : IAsyncLifetime
         var response = await browser.PostAsync("/api/auth/sign-out-everywhere", null);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Every_api_endpoint_refuses_a_signed_out_browser_unless_marked_public()
+    {
+        using var browser = fixture.CreateBrowser();
+        var endpoints = fixture.App.Services.GetRequiredService<EndpointDataSource>().Endpoints
+            .OfType<RouteEndpoint>()
+            .Where(e => e.RoutePattern.RawText?.StartsWith("/api/") == true && e.Metadata.GetMetadata<IAllowAnonymous>() is null)
+            .ToList();
+        Assert.NotEmpty(endpoints);
+
+        foreach (var endpoint in endpoints)
+        {
+            var url = Regex.Replace(endpoint.RoutePattern.RawText!, @"\{[^}]+\}", Guid.NewGuid().ToString()).TrimEnd('/');
+            foreach (var method in endpoint.Metadata.GetMetadata<HttpMethodMetadata>()!.HttpMethods)
+            {
+                // Endpoints that read JSON only match requests that send JSON
+                var response = await browser.SendAsync(new HttpRequestMessage(new HttpMethod(method), url)
+                {
+                    Content = method is "POST" or "PUT" ? JsonContent.Create(new { }) : null,
+                });
+                Assert.True(response.StatusCode == HttpStatusCode.Unauthorized, $"{method} {url} answered {(int)response.StatusCode}");
+            }
+        }
     }
 
     [Fact]

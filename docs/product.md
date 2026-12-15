@@ -97,7 +97,8 @@ MoSCoW applies to the **budgeting release**. Every feature has a stable ID; test
 | ID | Idea | Notes |
 |---|---|---|
 | X-SYNC | Bank sync (Plaid or SimpleFIN), near-real-time | Becomes one more ingestion adapter feeding the Review inbox. Compare providers' terms against my banks first. |
-| X-NW | Net worth tracking | Accounts already have Asset/Liability classes; adds balance snapshots and a report. |
+| X-NW | Net worth tracking | Accounts already have Asset/Liability classes; adds balance snapshots and a report. Net worth already adds up every account (R35); snapshots let balance-tracked accounts (401k, savings before it's tracked) count, entered by hand or from bank sync. |
+| X-ASSET | Assets such as a house or a car | Owned things with a value, with appreciation or depreciation over time. Part of net worth. |
 | X-CC | Credit card tracking | Statement balance, due date, utilization. |
 | X-INV | Investment and retirement accounts | Holdings, lots, prices, performance. A separate module. |
 | X-VOICE | Voice entry: transcription + language parsing | "Spent 12 at Chipotle" → a draft transaction. Must run locally (on-device dictation or a local speech model + a deterministic parser). |
@@ -115,8 +116,8 @@ Each milestone ends with something usable or verifiable.
 |---|---|---|
 | M0 | Foundation docs | `product.md` and `ledger-rules.md` reviewed and marked v1.0 |
 | M1 | Design (**done 2026-12-14**, D98) | Design tokens chosen; mockups of every core screen (desktop + phone) approved |
-| M2 | Scaffolding + platform | Repo layout, Docker Compose, API + frontend skeletons, login, HTTPS via Tailscale works on the iPhone, backup + restore tested |
-| M3 | Ledger core | Accounts, categories, payees, transactions (split-ready lines), transfers, change log; the test ledger (ledger-rules §4) passes |
+| M2 | Scaffolding + platform (**done 2026-12-14**, D109) | Repo layout, Docker Compose, API + frontend skeletons, login, HTTPS via Tailscale works on the iPhone, backup + restore tested |
+| M3 | Ledger core (**done 2026-12-14**, D118) | Accounts, categories, payees, transactions (split-ready lines), transfers, change log; the test ledger (ledger-rules §4) passes |
 | M4 | Transaction UI | Quick add, transaction list, search/filter, detail panel; adding a transaction takes under 10 seconds |
 | M5 | Import | CSV mapping profiles, dedupe review, Review inbox, provisional merge, transfer matching, batch undo |
 | M6 | Dashboard | All F-DSH features; one month's totals match my real statements (checked by eye) |

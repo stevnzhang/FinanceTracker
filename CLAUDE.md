@@ -37,11 +37,11 @@ A single-user, self-hosted budgeting app (ASP.NET Core + PostgreSQL + React/Type
 2. **Commit only when I ask.** Leave changes uncommitted otherwise.
 3. **Never rewrite history or discard work without asking:** no `--force`, `reset --hard`, `rebase`, `commit --amend`, `checkout -- <file>`, `clean`, or deleting branches.
 4. Never commit secrets, `.env` files, backups or data exports.
-5. **Line endings are CRLF (Windows).** Write every text file with CRLF. `.gitattributes` enforces it; the exceptions are files that run inside Linux containers (`*.sh`, `Dockerfile`) and the generated OpenAPI document, which stay LF. Add new exceptions to `.gitattributes`, not by hand.
+5. **Line endings are CRLF (Windows).** Write every text file with CRLF. `.gitattributes` enforces it; the exceptions are files that run inside Linux containers (`*.sh`, `Dockerfile`) and the generated OpenAPI document and API types, which stay LF. Add new exceptions to `.gitattributes`, not by hand.
 
 ## Security
 - Never log amounts, descriptions or tokens.
-- Never expose PostgreSQL outside Docker or enable Tailscale Funnel.
+- Never expose the app's PostgreSQL outside Docker or enable Tailscale Funnel. The only exception is the test database, which listens on 127.0.0.1 only (D113).
 - Never use real financial data in tests or examples; use the test ledger in `docs/ledger-rules.md`.
 
 ## Commands

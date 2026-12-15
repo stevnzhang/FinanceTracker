@@ -70,8 +70,12 @@ Run these from the repo folder:
    - `TZ`: my time zone, e.g. `America/New_York`.
 3. **Start:** `docker compose up -d --build`
 4. **Set the password:** `docker compose exec app reset-password`
-5. **HTTPS for my devices:** `tailscale serve --bg http://127.0.0.1:8080` (once; it survives restarts). Check with `tailscale serve status`; stop with `tailscale serve --https=443 off`.
-6. **iPhone:** install Tailscale, turn on VPN On Demand, open the app's Tailscale address in Safari, sign in, then Share › Add to Home Screen.
+5. **Development connection** (once, so `dotnet run` finds the test database; the password is `POSTGRES_PASSWORD` from `.env`, stored outside the repo):
+   ```powershell
+   dotnet user-secrets set "ConnectionStrings:Default" "Host=localhost;Port=5433;Database=financetracker;Username=financetracker;Password=<POSTGRES_PASSWORD>" --project backend/src/FinanceTracker.Api
+   ```
+6. **HTTPS for my devices:** `tailscale serve --bg http://127.0.0.1:8080` (once; it survives restarts). Check with `tailscale serve status`; stop with `tailscale serve --https=443 off`.
+7. **iPhone:** install Tailscale, turn on VPN On Demand, open the app's Tailscale address in Safari, sign in, then Share › Add to Home Screen.
 
 ---
 
@@ -88,6 +92,20 @@ Backend, from `backend/`. Docker Desktop must be running: the tests start their 
 | Set the dev password | `dotnet run --project src/FinanceTracker.Api -- reset-password` |
 
 Migrations are forward-only and applied when the app starts.
+
+**Test database:** `dotnet run` and `npm run dev` use a separate test database, never the app's own. Try anything there; the app at http://127.0.0.1:8080 is unaffected.
+
+| What | Command (from the repo folder) |
+|---|---|
+| Start it | `docker compose --profile test up -d testdb` |
+| Replace its data with a fresh copy of the app's database | `.\scripts\copy-to-test-db.ps1` |
+| Stop it (data is kept) | `docker compose --profile test stop testdb` |
+| Run the backend against it | `dotnet run --project backend/src/FinanceTracker.Api` |
+
+- Copying wipes the test database first, so anything you tried there is gone. It's safe to run anytime.
+- New migrations are applied to the test database when `dotnet run` starts, before they ever reach the app's database.
+- It's reachable only from this PC (port 5433), never from the network or Tailscale.
+- Once the app holds real money, so does a copy. It stays on this PC like the app's database; never use it in automated tests or examples.
 
 Frontend, from `frontend/`:
 

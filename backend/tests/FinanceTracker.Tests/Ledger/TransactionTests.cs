@@ -1,0 +1,277 @@
+using System.Net;
+using System.Net.Http.Json;
+using FinanceTracker.Api.Modules.Ledger.Domain;
+using FinanceTracker.Api.Modules.Ledger.Features.ManageAccounts;
+using FinanceTracker.Api.Modules.Ledger.Features.ManageCategories;
+using FinanceTracker.Api.Modules.Ledger.Features.ManageTransactions;
+using FinanceTracker.Tests.Platform;
+
+namespace FinanceTracker.Tests.Ledger;
+
+[Collection("Api")]
+public class TransactionTests(ApiFixture fixture)
+{
+    [Fact]
+    public async Task R02_A_split_transaction_keeps_its_lines_in_order()
+    {
+        using var api = await fixture.CreateSignedInBrowserAsync();
+        var account = await api.CreateAccountAsync();
+        var (groceries, shopping) = (await api.CategoryAsync("Groceries"), await api.CategoryAsync("Shopping"));
+
+        var created = await api.CreateTransactionAsync(LedgerApi.NewTransaction(account.Id, -50.00m) with
+        {
+            Lines = [new LineInput(groceries.Id, -30.00m), new LineInput(shopping.Id, -20.00m)],
+        });
+
+        Assert.Equal(-50.00m, created.Amount);
+        Assert.Equal([(groceries.Id, -30.00m), (shopping.Id, -20.00m)], created.Lines.Select(l => (l.CategoryId!.Value, l.Amount)));
+    }
+
+    [Fact]
+    public async Task R02_Lines_must_add_up_to_the_amount()
+    {
+        using var api = await fixture.CreateSignedInBrowserAsync();
+        var account = await api.CreateAccountAsync();
+        var groceries = await api.CategoryAsync("Groceries");
+
+        await api.SendRefusedAsync(HttpMethod.Post, "/api/transactions", LedgerApi.NewTransaction(account.Id, -50.00m) with
+        {
+            Lines = [new LineInput(groceries.Id, -30.00m), new LineInput(groceries.Id, -10.00m)],
+        }, "lines");
+        await api.SendRefusedAsync(HttpMethod.Post, "/api/transactions", LedgerApi.NewTransaction(account.Id, -50.00m) with { Lines = [] }, "lines");
+    }
+
+    [Fact]
+    public async Task R32_A_transaction_you_enter_needs_a_category_on_every_line()
+    {
+        using var api = await fixture.CreateSignedInBrowserAsync();
+        var account = await api.CreateAccountAsync();
+
+        await api.SendRefusedAsync(HttpMethod.Post, "/api/transactions",
+            LedgerApi.NewTransaction(account.Id, -12.00m) with { Lines = [new LineInput(Guid.Empty, -12.00m)] }, "lines");
+        var missing = await api.SendAsync(HttpMethod.Post, "/api/transactions", new
+        {
+            id = Guid.NewGuid(), accountId = account.Id, date = "2027-01-10", amount = -12.00m, lines = new[] { new { categoryId = (Guid?)null, amount = -12.00m } },
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, missing.StatusCode);
+    }
+
+    [Fact]
+    public async Task R27_Amounts_must_be_whole_cents()
+    {
+        using var api = await fixture.CreateSignedInBrowserAsync();
+        var account = await api.CreateAccountAsync();
+
+        await api.SendRefusedAsync(HttpMethod.Post, "/api/transactions", LedgerApi.NewTransaction(account.Id, -6.555m), "amount");
+    }
+
+    [Fact]
+    public async Task R25_Built_in_categories_cant_be_picked_on_a_line()
+    {
+        using var api = await fixture.CreateSignedInBrowserAsync();
+        var account = await api.CreateAccountAsync();
+        var categories = await api.CategoriesAsync();
+
+        foreach (var builtIn in categories.Where(c => c.Role is not null))
+            await api.SendRefusedAsync(HttpMethod.Post, "/api/transactions", LedgerApi.NewTransaction(account.Id, -5.00m, builtIn.Id), "lines");
+    }
+
+    [Fact]
+    public async Task R19_Creating_again_with_the_same_id_returns_the_same_transaction()
+    {
+        using var api = await fixture.CreateSignedInBrowserAsync();
+        var account = await api.CreateAccountAsync();
+        var request = LedgerApi.NewTransaction(account.Id, -8.00m);
+
+        await api.CreateTransactionAsync(request);
+        var retried = await api.SendAsync(HttpMethod.Post, "/api/transactions", request);
+
+        Assert.Equal(HttpStatusCode.OK, retried.StatusCode);
+        Assert.Single(await api.TransactionsAsync(account.Id), t => t.Id == request.Id);
+    }
+
+    [Fact]
+    public async Task Editing_replaces_the_details_and_lines()
+    {
+        using var api = await fixture.CreateSignedInBrowserAsync();
+        var account = await api.CreateAccountAsync();
+        var (groceries, shopping, restaurants) =
+            (await api.CategoryAsync("Groceries"), await api.CategoryAsync("Shopping"), await api.CategoryAsync("Restaurants"));
+        var payee = await api.CreatePayeeAsync();
+        var created = await api.CreateTransactionAsync(LedgerApi.NewTransaction(account.Id, -50.00m) with
+        {
+            Lines = [new LineInput(groceries.Id, -30.00m), new LineInput(shopping.Id, -20.00m)],
+        });
+
+        var updated = await api.SendOkAsync<TransactionResponse>(HttpMethod.Put, $"/api/transactions/{created.Id}", created.ToUpdate() with
+        {
+            Amount = -45.00m, PayeeId = payee.Id, Notes = "  Dinner  ", Lines = [new LineInput(restaurants.Id, -45.00m)],
+        });
+
+        Assert.Equal((-45.00m, payee.Id, "Dinner"), (updated.Amount, updated.PayeeId!.Value, updated.Notes));
+        var line = Assert.Single(updated.Lines);
+        Assert.Equal((restaurants.Id, -45.00m), (line.CategoryId!.Value, line.Amount));
+        Assert.Equal(updated.Lines.Single().Id, created.Lines[0].Id);
+    }
+
+    [Fact]
+    public async Task An_archived_category_can_stay_on_an_edited_transaction_but_cant_be_newly_picked()
+    {
+        using var api = await fixture.CreateSignedInBrowserAsync();
+        var account = await api.CreateAccountAsync();
+        var (kept, other) = (await api.CreateCategoryAsync(), await api.CreateCategoryAsync());
+        var created = await api.CreateTransactionAsync(LedgerApi.NewTransaction(account.Id, -9.00m, kept.Id));
+        await api.SendOkAsync<CategoryResponse>(HttpMethod.Post, $"/api/categories/{kept.Id}/archive");
+        await api.SendOkAsync<CategoryResponse>(HttpMethod.Post, $"/api/categories/{other.Id}/archive");
+
+        await api.SendOkAsync<TransactionResponse>(HttpMethod.Put, $"/api/transactions/{created.Id}", created.ToUpdate() with { Notes = "Still fine" });
+        await api.SendRefusedAsync(HttpMethod.Put, $"/api/transactions/{created.Id}",
+            created.ToUpdate() with { Lines = [new LineInput(other.Id, -9.00m)] }, "lines");
+    }
+
+    [Fact]
+    public async Task R18_A_foreign_purchase_keeps_its_original_amount_and_currency()
+    {
+        using var api = await fixture.CreateSignedInBrowserAsync();
+        var account = await api.CreateAccountAsync();
+        var travel = await api.CategoryAsync("Travel");
+
+        var created = await api.CreateTransactionAsync(LedgerApi.NewTransaction(account.Id, -25.40m, travel.Id) with
+        {
+            OriginalAmount = -3700m, OriginalCurrency = "JPY",
+        });
+
+        Assert.Equal((-25.40m, -3700m, "JPY"), (created.Amount, created.OriginalAmount!.Value, created.OriginalCurrency));
+        await api.SendRefusedAsync(HttpMethod.Post, "/api/transactions",
+            LedgerApi.NewTransaction(account.Id, -25.40m) with { OriginalAmount = -3700m }, "originalCurrency");
+    }
+
+    [Fact]
+    public async Task A_deleted_transaction_is_no_longer_listed()
+    {
+        using var api = await fixture.CreateSignedInBrowserAsync();
+        var account = await api.CreateAccountAsync();
+        var created = await api.CreateTransactionAsync(LedgerApi.NewTransaction(account.Id, -3.00m));
+
+        var deleted = await api.SendAsync(HttpMethod.Delete, $"/api/transactions/{created.Id}");
+
+        Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
+        Assert.DoesNotContain(await api.TransactionsAsync(account.Id), t => t.Id == created.Id);
+        Assert.Equal(HttpStatusCode.NotFound, (await api.SendAsync(HttpMethod.Get, $"/api/transactions/{created.Id}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task R20_The_opening_balance_is_changed_from_the_account_not_as_a_transaction()
+    {
+        using var api = await fixture.CreateSignedInBrowserAsync();
+        var account = await api.CreateAccountAsync(LedgerApi.NewAccount(openingBalance: 2000.00m));
+        var opening = Assert.Single(await api.TransactionsAsync(account.Id));
+
+        await api.SendRefusedAsync(HttpMethod.Put, $"/api/transactions/{opening.Id}",
+            opening.ToUpdate() with { Lines = [new LineInput(LedgerApi.MiscCategoryId, 2000.00m)] }, "id");
+        Assert.Equal(HttpStatusCode.BadRequest, (await api.SendAsync(HttpMethod.Delete, $"/api/transactions/{opening.Id}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task R26_Transactions_in_an_archived_account_cant_be_changed_or_moved_out()
+    {
+        using var api = await fixture.CreateSignedInBrowserAsync();
+        var (closed, open) = (await api.CreateAccountAsync(), await api.CreateAccountAsync());
+        var spent = await api.CreateTransactionAsync(LedgerApi.NewTransaction(closed.Id, -5.00m));
+        await api.CreateTransactionAsync(LedgerApi.NewTransaction(closed.Id, 5.00m));
+        await api.SendOkAsync<AccountResponse>(HttpMethod.Post, $"/api/accounts/{closed.Id}/archive");
+
+        await api.SendRefusedAsync(HttpMethod.Put, $"/api/transactions/{spent.Id}", spent.ToUpdate() with { AccountId = open.Id }, "id");
+        Assert.Equal(HttpStatusCode.BadRequest, (await api.SendAsync(HttpMethod.Delete, $"/api/transactions/{spent.Id}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task An_account_tracked_by_its_balance_has_no_transactions()
+    {
+        using var api = await fixture.CreateSignedInBrowserAsync();
+        var retirement = await api.CreateAccountAsync(LedgerApi.NewAccount(LedgerApi.Unique("401k"), countsAsSaving: true, TrackedBy.Balance));
+
+        await api.SendRefusedAsync(HttpMethod.Post, "/api/transactions", LedgerApi.NewTransaction(retirement.Id, -5.00m), "accountId");
+    }
+
+    [Fact]
+    public async Task R30_New_transactions_go_to_the_end_of_their_day()
+    {
+        using var api = await fixture.CreateSignedInBrowserAsync();
+        var account = await api.CreateAccountAsync();
+
+        var first = await api.CreateTransactionAsync(LedgerApi.NewTransaction(account.Id, -1.00m));
+        var second = await api.CreateTransactionAsync(LedgerApi.NewTransaction(account.Id, -2.00m));
+
+        Assert.True(second.DayOrder > first.DayOrder);
+        Assert.Equal([first.Id, second.Id], (await api.TransactionsAsync(account.Id)).Where(t => t.Date == first.Date).Select(t => t.Id));
+    }
+
+    [Fact]
+    public async Task R30_Dragging_in_a_list_filtered_to_one_account_keeps_one_order_for_the_whole_day()
+    {
+        using var api = await fixture.CreateSignedInBrowserAsync();
+        var (visa, checking) = (await api.CreateAccountAsync(), await api.CreateAccountAsync());
+        var day = new DateOnly(2027, 3, 1);
+        var t1 = await api.CreateTransactionAsync(LedgerApi.NewTransaction(visa.Id, -1.00m, date: day));
+        var t2 = await api.CreateTransactionAsync(LedgerApi.NewTransaction(checking.Id, -2.00m, date: day));
+        var t3 = await api.CreateTransactionAsync(LedgerApi.NewTransaction(checking.Id, -3.00m, date: day));
+        var t4 = await api.CreateTransactionAsync(LedgerApi.NewTransaction(visa.Id, -4.00m, date: day));
+
+        // Filtered to Visa, T4 is dropped above T1
+        await api.SendOkAsync<List<TransactionResponse>>(HttpMethod.Post, $"/api/transactions/{t4.Id}/move", new MoveTransactionRequest(t1.Id, null));
+
+        Assert.Equal([t4.Id, t1.Id, t2.Id, t3.Id], await DayOrderAsync(api, day, t1, t2, t3, t4));
+        Assert.Equal([t4.Id, t1.Id], (await api.TransactionsAsync(visa.Id)).Where(t => t.Date == day).Select(t => t.Id));
+    }
+
+    [Fact]
+    public async Task R30_A_transaction_can_be_dropped_just_after_another()
+    {
+        using var api = await fixture.CreateSignedInBrowserAsync();
+        var account = await api.CreateAccountAsync();
+        var day = new DateOnly(2027, 3, 2);
+        var first = await api.CreateTransactionAsync(LedgerApi.NewTransaction(account.Id, -1.00m, date: day));
+        var second = await api.CreateTransactionAsync(LedgerApi.NewTransaction(account.Id, -2.00m, date: day));
+        var third = await api.CreateTransactionAsync(LedgerApi.NewTransaction(account.Id, -3.00m, date: day));
+
+        await api.SendOkAsync<List<TransactionResponse>>(HttpMethod.Post, $"/api/transactions/{first.Id}/move", new MoveTransactionRequest(null, second.Id));
+
+        Assert.Equal([second.Id, first.Id, third.Id], await DayOrderAsync(api, day, first, second, third));
+    }
+
+    [Fact]
+    public async Task R30_A_transaction_moves_only_next_to_one_on_the_same_day()
+    {
+        using var api = await fixture.CreateSignedInBrowserAsync();
+        var account = await api.CreateAccountAsync();
+        var moving = await api.CreateTransactionAsync(LedgerApi.NewTransaction(account.Id, -1.00m, date: new DateOnly(2027, 3, 3)));
+        var otherDay = await api.CreateTransactionAsync(LedgerApi.NewTransaction(account.Id, -2.00m, date: new DateOnly(2027, 3, 4)));
+        var url = $"/api/transactions/{moving.Id}/move";
+
+        await api.SendRefusedAsync(HttpMethod.Post, url, new MoveTransactionRequest(otherDay.Id, null), "beforeId");
+        await api.SendRefusedAsync(HttpMethod.Post, url, new MoveTransactionRequest(moving.Id, null), "beforeId");
+        await api.SendRefusedAsync(HttpMethod.Post, url, new MoveTransactionRequest(null, null), "beforeId");
+    }
+
+    // The order of the given transactions in the all-accounts list for that day
+    private static async Task<List<Guid>> DayOrderAsync(HttpClient api, DateOnly day, params TransactionResponse[] transactions)
+    {
+        var all = await api.GetFromJsonAsync<List<TransactionResponse>>($"/api/transactions?from={day:yyyy-MM-dd}&to={day:yyyy-MM-dd}", LedgerApi.Json);
+        return all!.Select(t => t.Id).Where(id => transactions.Any(t => t.Id == id)).ToList();
+    }
+
+    [Fact]
+    public async Task R30_Changing_the_date_moves_it_to_the_end_of_the_new_day()
+    {
+        using var api = await fixture.CreateSignedInBrowserAsync();
+        var account = await api.CreateAccountAsync();
+        var newDay = new DateOnly(2027, 1, 11);
+        var moving = await api.CreateTransactionAsync(LedgerApi.NewTransaction(account.Id, -1.00m));
+        var alreadyThere = await api.CreateTransactionAsync(LedgerApi.NewTransaction(account.Id, -2.00m, date: newDay));
+
+        await api.SendOkAsync<TransactionResponse>(HttpMethod.Put, $"/api/transactions/{moving.Id}", moving.ToUpdate() with { Date = newDay });
+
+        Assert.Equal([alreadyThere.Id, moving.Id], (await api.TransactionsAsync(account.Id)).Where(t => t.Date == newDay).Select(t => t.Id));
+    }
+}

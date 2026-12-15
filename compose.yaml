@@ -40,6 +40,27 @@ services:
       timeout: 5s
       retries: 10
 
+  # Test database for trying things out with dotnet run; starts only with --profile test
+  testdb:
+    image: postgres:18
+    profiles: [test]
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: financetracker
+      POSTGRES_USER: financetracker
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    # This PC only, never the network or Tailscale
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - testdb-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U financetracker -d financetracker"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
 volumes:
   app-data:
   db-data:
+  testdb-data:
