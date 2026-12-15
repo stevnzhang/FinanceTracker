@@ -77,6 +77,7 @@ Rules have stable numbers. Don't renumber them. Mark a retired rule **Retired** 
 - **R33 — Learning from fixes.** If you change a category while reviewing in the Inbox, the app saves a rule: this payee → that category. The rule applies to future imports and to other unconfirmed transactions from the same payee. It never changes confirmed transactions or a manual choice (R16). The transaction itself is then saved like any other.
 - **R34 — Transfers record the other account.** Every transfer transaction records the account on the other side. When both accounts are transaction-tracked, the transfer is two linked transactions (R07). When the other account isn't (a balance-tracked account such as a 401k, or savings before it is tracked, D91), only the tracked side exists. **Saved** (R10) = money moved from accounts that don't count as saving into accounts that do, minus money moved back out: −(sum of transfer transactions in non-saving accounts whose other account counts as saving). Moves between two saving accounts don't count. Example: Checking → Savings −500.00 is 500.00 saved, whether or not Savings has its own transactions.
 - **R35 — Net worth adds up every account.** Net worth on a date = the sum of every account's balance at the end of that date, archived ones included. Liabilities count as negative, as their signs already say (R03). A transaction-tracked account's balance is the sum of its transactions, opening balance included. A balance-tracked account's balance is its latest balance snapshot on or before that date; until it has one (snapshots come with net worth tracking, X-NW), it adds nothing. Example: Checking 5,520.00 + Savings 5,500.00 + Visa −151.90 = 10,868.10.
+- **R36 — Balance, owed and after paying your card.** The Accounts summary shows three totals on a date, each built from R35's account balances. **Balance** = the sum of every asset account's balance; an overdrawn checking account lowers it. **Owed** = what liability accounts owe, shown as a positive amount: −(sum of liability balances). **After paying your card** = Balance − Owed, which is net worth (R35). Money owed lowers After paying your card but leaves Balance alone. Example: Checking 5,520.00 + Savings 5,500.00 = Balance 11,020.00; Visa −151.90 = Owed 151.90; After paying your card 10,868.10.
 
 ---
 
@@ -192,4 +193,5 @@ These numbers are the first automated test fixture. They were hand-checked.
 | Visa | −150 − 120 − 80 + 30 − 25.40 − 6.50 + 200 | −151.90 |
 
 **Net worth:** 5,520.00 + 5,500.00 − 151.90 = **10,868.10**
+**Balance (R36):** 5,520.00 + 5,500.00 = **11,020.00**; **owed:** **151.90**
 **Cross-check:** opening net worth 6,850.00 + net cash flow 4,018.10 = 10,868.10 ✓ (transfers don't change net worth).

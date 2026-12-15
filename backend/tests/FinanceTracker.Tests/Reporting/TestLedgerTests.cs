@@ -41,7 +41,7 @@ public class TestLedgerTests(ApiFixture fixture)
         Assert.Equal(
             new Dictionary<Guid, decimal> { [ledger.Checking] = 5520.00m, [ledger.Savings] = 5500.00m, [ledger.Visa] = -151.90m },
             balances.Accounts.ToDictionary(a => a.AccountId, a => a.Balance));
-        Assert.Equal(10868.10m, balances.NetWorth);
+        Assert.Equal((11020.00m, 151.90m, 10868.10m), (balances.Balance, balances.Owed, balances.NetWorth));
     }
 
     [Fact]
@@ -77,6 +77,24 @@ public class TestLedgerTests(ApiFixture fixture)
 
         Assert.Equal(70.00m, balances.NetWorth);
         Assert.Equal(2, balances.Accounts.Count);
+    }
+
+    [Fact]
+    public async Task R36_Balance_adds_up_assets_and_owed_is_what_cards_owe()
+    {
+        var (app, api) = await fixture.CreateIsolatedAppAsync();
+        await using var _ = app;
+        using var __ = api;
+        await api.CreateAccountAsync(LedgerApi.NewAccount("Checking", openingBalance: 100.00m));
+        await api.CreateAccountAsync(LedgerApi.NewAccount("Overdrawn", openingBalance: -20.00m));
+        await api.CreateAccountAsync(LedgerApi.NewAccount("Visa", openingBalance: -30.00m) with
+        {
+            Type = AccountType.CreditCard, Class = AccountClass.Liability,
+        });
+
+        var balances = await api.BalancesAsync(LedgerApi.OpeningDate);
+
+        Assert.Equal((80.00m, 30.00m, 50.00m), (balances.Balance, balances.Owed, balances.NetWorth));
     }
 
     private sealed record Ledger(Guid Checking, Guid Savings, Guid Visa, Dictionary<string, Guid> CategoryIds)

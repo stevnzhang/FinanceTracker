@@ -30,7 +30,7 @@ internal static class LedgerApi
             trackedBy == TrackedBy.Transactions ? openingBalance : null, trackedBy == TrackedBy.Transactions ? OpeningDate : null);
 
     public static UpdateAccountRequest ToUpdate(this AccountResponse a) =>
-        new(a.Name, a.Type, a.Class, a.Institution, a.CountsAsSaving, a.ManualOnly, a.TrackedBy, a.OpeningBalance, a.OpeningDate);
+        new(a.Name, a.Type, a.Class, a.Institution, a.CountsAsSaving, a.ManualOnly, a.TrackedBy, a.OpeningBalance, a.OpeningDate, a.LastFour);
 
     /// <summary>The shared database's Misc category, for tests that don't care which category a transaction has</summary>
     public static Guid MiscCategoryId { get; set; }

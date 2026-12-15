@@ -9,6 +9,7 @@ import { DesignPage } from './design/DesignPage'
 import { LoginPage } from './features/auth/LoginPage'
 import { RequireSession } from './features/auth/RequireSession'
 import { SettingsPage } from './features/settings/SettingsPage'
+import { AccountsPage } from './features/accounts/AccountsPage'
 import { ToastProvider } from './design/Toast'
 
 const queryClient = new QueryClient()
@@ -24,7 +25,8 @@ createRoot(document.getElementById('root')!).render(
               <Route index element={<PlaceholderPage title="Home" milestone="M7" />} />
               <Route path="transactions" element={<PlaceholderPage title="Transactions" milestone="M4" />} />
               <Route path="inbox" element={<PlaceholderPage title="Inbox" milestone="M5" />} />
-              <Route path="accounts" element={<PlaceholderPage title="Accounts" milestone="M4" />} />
+              <Route path="accounts" element={<AccountsPage />} />
+              <Route path="accounts/:accountId" element={<AccountsPage />} />
               <Route path="settings" element={<SettingsPage />} />
             </Route>
             {/* Hidden reference: every component in every state */}

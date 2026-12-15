@@ -12,10 +12,14 @@ internal sealed class AccountTable : IEntityTypeConfiguration<Account>
     public void Configure(EntityTypeBuilder<Account> account)
     {
         account.ToTable("Accounts", table =>
-            table.HasCheckConstraint("CK_Accounts_Currency", "\"Currency\" ~ '^[A-Z]{3}$'"));
+        {
+            table.HasCheckConstraint("CK_Accounts_Currency", "\"Currency\" ~ '^[A-Z]{3}$'");
+            table.HasCheckConstraint("CK_Accounts_LastFour", "\"LastFour\" ~ '^[0-9]{4}$'");
+        });
         account.ConfigureRecord();
         account.Property(a => a.Name).HasMaxLength(Names.MaxLength);
         account.Property(a => a.Institution).HasMaxLength(Names.MaxLength);
+        account.Property(a => a.LastFour).HasMaxLength(4);
         account.Property(a => a.Currency).HasMaxLength(3).IsFixedLength();
         account.StoreAsName(a => a.Type, nameof(Account.Type));
         account.StoreAsName(a => a.Class, nameof(Account.Class));

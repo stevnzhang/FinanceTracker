@@ -8,20 +8,21 @@ namespace FinanceTracker.Api.Modules.Ledger.Features.ManageAccounts;
 /// <summary>An account; the opening balance and its date are set only when it is tracked by transactions</summary>
 public sealed record AccountResponse(
     Guid Id, string Name, AccountType Type, AccountClass Class, string? Institution, string Currency,
-    bool CountsAsSaving, bool ManualOnly, TrackedBy TrackedBy, bool Archived, decimal? OpeningBalance, DateOnly? OpeningDate)
+    bool CountsAsSaving, bool ManualOnly, TrackedBy TrackedBy, bool Archived, decimal? OpeningBalance, DateOnly? OpeningDate,
+    string? LastFour)
 {
     public static AccountResponse From(Account a, Transaction? opening) =>
         new(a.Id, a.Name, a.Type, a.Class, a.Institution, a.Currency, a.CountsAsSaving, a.ManualOnly, a.TrackedBy, a.ArchivedAt is not null,
-            opening?.Amount, opening?.Date);
+            opening?.Amount, opening?.Date, a.LastFour);
 }
 
 public sealed record CreateAccountRequest(
     Guid Id, string Name, AccountType Type, AccountClass Class, string? Institution, string Currency,
-    bool CountsAsSaving, bool ManualOnly, TrackedBy TrackedBy, decimal? OpeningBalance, DateOnly? OpeningDate);
+    bool CountsAsSaving, bool ManualOnly, TrackedBy TrackedBy, decimal? OpeningBalance, DateOnly? OpeningDate, string? LastFour = null);
 
 public sealed record UpdateAccountRequest(
     string Name, AccountType Type, AccountClass Class, string? Institution, bool CountsAsSaving, bool ManualOnly, TrackedBy TrackedBy,
-    decimal? OpeningBalance, DateOnly? OpeningDate);
+    decimal? OpeningBalance, DateOnly? OpeningDate, string? LastFour = null);
 
 public static class AccountEndpoints
 {
@@ -34,6 +35,7 @@ public static class AccountEndpoints
         accounts.MapPut("/{id:guid}", UpdateAccount).WithName("UpdateAccount");
         accounts.MapPost("/{id:guid}/archive", ArchiveAccount).WithName("ArchiveAccount");
         accounts.MapPost("/{id:guid}/restore", RestoreAccount).WithName("RestoreAccount");
+        accounts.MapDelete("/{id:guid}", DeleteAccount).WithName("DeleteAccount");
     }
 
     private static async Task<Ok<List<AccountResponse>>> ListAccounts(AppDbContext db, bool includeArchived = false)
@@ -58,7 +60,7 @@ public static class AccountEndpoints
             return TypedResults.Ok(await ResponseAsync(db, existing));
 
         var account = Account.Create(request.Id, new AccountDetails(request.Name, request.Type, request.Class, request.Institution,
-            request.CountsAsSaving, request.ManualOnly, request.TrackedBy), request.Currency);
+            request.CountsAsSaving, request.ManualOnly, request.TrackedBy, request.LastFour), request.Currency);
         var opening = Account.CheckOpeningBalance(account.TrackedBy, request.OpeningBalance, request.OpeningDate);
         db.Add(account);
         Transaction? openingTransaction = null;
@@ -83,7 +85,7 @@ public static class AccountEndpoints
         var openingId = current?.Id ?? Guid.Empty;
         var hasTransactions = await db.Set<Transaction>().AnyAsync(t => t.AccountId == id && t.Id != openingId);
         account.Update(new AccountDetails(request.Name, request.Type, request.Class, request.Institution,
-            request.CountsAsSaving, request.ManualOnly, request.TrackedBy), hasTransactions);
+            request.CountsAsSaving, request.ManualOnly, request.TrackedBy, request.LastFour), hasTransactions);
 
         var opening = Account.CheckOpeningBalance(account.TrackedBy, request.OpeningBalance, request.OpeningDate);
         if (opening is null)
@@ -125,6 +127,23 @@ public static class AccountEndpoints
         account.Restore();
         await db.SaveChangesAsync();
         return TypedResults.Ok(await ResponseAsync(db, account));
+    }
+
+    /// <summary>Removes an account added by mistake; one with any transaction besides its opening balance can only be archived</summary>
+    private static async Task<Results<NoContent, NotFound>> DeleteAccount(Guid id, AppDbContext db, TimeProvider clock)
+    {
+        if (await db.Set<Account>().FindAsync(id) is not { } account)
+            return TypedResults.NotFound();
+
+        var opening = (await LedgerQueries.OpeningBalancesAsync(db, [id])).GetValueOrDefault(id);
+        var openingId = opening?.Id ?? Guid.Empty;
+        var hasHistory = await db.Set<Transaction>()
+            .AnyAsync(t => (t.AccountId == id && t.Id != openingId) || t.TransferAccountId == id);
+        var now = clock.GetUtcNow();
+        account.Delete(hasHistory, now);
+        opening?.DeleteOpeningBalance(now);
+        await db.SaveChangesAsync();
+        return TypedResults.NoContent();
     }
 
     private static async Task<AccountResponse> ResponseAsync(AppDbContext db, Account account) =>

@@ -11,7 +11,8 @@ public enum TrackedBy { Transactions, Balance }
 
 /// <summary>Editable details of an account</summary>
 public sealed record AccountDetails(
-    string Name, AccountType Type, AccountClass Class, string? Institution, bool CountsAsSaving, bool ManualOnly, TrackedBy TrackedBy);
+    string Name, AccountType Type, AccountClass Class, string? Institution, bool CountsAsSaving, bool ManualOnly, TrackedBy TrackedBy,
+    string? LastFour = null);
 
 /// <summary>A place money lives or is owed</summary>
 public sealed class Account : Record
@@ -22,6 +23,10 @@ public sealed class Account : Record
     public AccountType Type { get; private set; }
     public AccountClass Class { get; private set; }
     public string? Institution { get; private set; }
+
+    /// <summary>The last 4 digits of the account or card number, shown next to its name</summary>
+    public string? LastFour { get; private set; }
+
     public string Currency { get; private set; } = SupportedCurrency;
     public bool CountsAsSaving { get; private set; }
     public bool ManualOnly { get; private set; }
@@ -51,6 +56,7 @@ public sealed class Account : Record
         Type = details.Type;
         Class = details.Class;
         Institution = string.IsNullOrWhiteSpace(details.Institution) ? null : Names.Clean(details.Institution, "institution");
+        LastFour = CleanLastFour(details.LastFour);
         CountsAsSaving = details.CountsAsSaving;
         ManualOnly = details.ManualOnly;
         TrackedBy = details.TrackedBy;
@@ -81,6 +87,24 @@ public sealed class Account : Record
     }
 
     public void Restore() => ArchivedAt = null;
+
+    /// <summary>Removes an account added by mistake; one with any transaction but its opening balance must be archived instead</summary>
+    public void Delete(bool hasHistory, DateTimeOffset now)
+    {
+        if (hasHistory)
+            throw new LedgerRuleException("id", "This account has transactions, so it can only be archived");
+        DeletedAt ??= now;
+    }
+
+    private static string? CleanLastFour(string? digits)
+    {
+        if (string.IsNullOrWhiteSpace(digits))
+            return null;
+        var trimmed = digits.Trim();
+        return trimmed.Length == 4 && trimmed.All(char.IsAsciiDigit)
+            ? trimmed
+            : throw new LedgerRuleException("lastFour", "Enter exactly 4 digits, or leave it empty");
+    }
 }
 
 /// <summary>What an account tracked by transactions holds on the day tracking starts</summary>

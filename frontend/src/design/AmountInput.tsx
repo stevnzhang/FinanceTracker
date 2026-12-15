@@ -1,20 +1,28 @@
 import type { InputHTMLAttributes } from 'react'
 import { finishedAmount, typedAmount } from './amount'
 
-type AmountInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'> & {
+type AmountInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'size'> & {
   value: string
   onChange: (value: string) => void
   /** Shown before the dollar sign: − for money out, + for money in, nothing for transfers */
   sign?: '−' | '+' | ''
+  /** large: the amount an entry form is about; field: the height of other inputs */
+  size?: 'large' | 'field'
 }
 
-/** The large amount field of entry forms; the sign comes from the form, so only digits are typed */
-export function AmountInput({ value, onChange, sign = '', onBlur, className, ...props }: AmountInputProps) {
+const SIZES = {
+  large: 'h-19 text-figure md:h-15',
+  field: 'h-13 text-body font-semibold md:h-11 md:px-3.5',
+} as const
+
+/** The amount field of entry forms; the sign comes from the form, so only digits are typed */
+export function AmountInput({ value, onChange, sign = '', size = 'large', onBlur, className, ...props }: AmountInputProps) {
   return (
     <div
       className={
-        'flex h-19 items-center gap-1 rounded-lg border border-border-control bg-surface px-4 text-figure ' +
-        'focus-within:border-2 focus-within:border-accent md:h-15 md:rounded-md ' +
+        'flex items-center gap-1 rounded-lg border border-border-control bg-surface px-4 ' +
+        'focus-within:border-2 focus-within:border-accent md:rounded-md ' +
+        SIZES[size] + ' ' +
         (className ?? '')
       }
     >
@@ -31,7 +39,7 @@ export function AmountInput({ value, onChange, sign = '', onBlur, className, ...
           onChange(finishedAmount(value))
           onBlur?.(e)
         }}
-        className="h-full w-0 flex-1 bg-transparent font-bold outline-none md:font-semibold"
+        className={'h-full w-0 flex-1 bg-transparent outline-none ' + (size === 'large' ? 'font-bold md:font-semibold' : '')}
         {...props}
       />
     </div>

@@ -54,6 +54,10 @@ namespace FinanceTracker.Api.Platform.Database.Migrations
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
 
+                    b.Property<string>("LastFour")
+                        .HasMaxLength(4)
+                        .HasColumnType("character varying(4)");
+
                     b.Property<bool>("ManualOnly")
                         .HasColumnType("boolean");
 
@@ -82,6 +86,8 @@ namespace FinanceTracker.Api.Platform.Database.Migrations
                             t.HasCheckConstraint("CK_Accounts_Class", "\"Class\" IN ('Asset', 'Liability')");
 
                             t.HasCheckConstraint("CK_Accounts_Currency", "\"Currency\" ~ '^[A-Z]{3}$'");
+
+                            t.HasCheckConstraint("CK_Accounts_LastFour", "\"LastFour\" ~ '^[0-9]{4}$'");
 
                             t.HasCheckConstraint("CK_Accounts_TrackedBy", "\"TrackedBy\" IN ('Transactions', 'Balance')");
 

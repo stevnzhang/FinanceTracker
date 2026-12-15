@@ -74,14 +74,15 @@ function Sidebar() {
   )
 }
 
-/** Phone: page title with Settings as a ⚙ at the top right of every tab */
+/** Phone: page title with Settings as a ⚙ at the top right of every tab; inner screens draw their own back link */
 function PhoneHeader() {
   const { pathname } = useLocation()
   const current = [...PLACES, SETTINGS].find((p) => p.path === pathname)
+  if (!current) return null
 
   return (
     <header className="flex h-header items-center justify-between px-4 md:hidden">
-      <h1 className="text-title font-semibold">{current?.label}</h1>
+      <h1 className="text-title font-semibold">{current.label}</h1>
       {pathname !== SETTINGS.path && (
         <Link
           to={SETTINGS.path}

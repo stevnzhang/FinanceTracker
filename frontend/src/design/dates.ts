@@ -26,6 +26,11 @@ export function entryDate(day: string, today: string, { short = false } = {}): s
   return `${near ?? format(day, { weekday: 'short' })}, ${date}`
 }
 
+/** Short date in lists: "Jan 25", with the year when it isn't this year */
+export function shortDay(day: string, today: string): string {
+  return format(day, { month: 'short', day: 'numeric', ...yearIfOther(day, today) })
+}
+
 function asUtc(day: string): Date {
   return new Date(`${day}T00:00:00Z`)
 }

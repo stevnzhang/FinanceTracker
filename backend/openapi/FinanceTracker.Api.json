@@ -306,6 +306,41 @@
             "description": "Not Found"
           }
         }
+      },
+      "delete": {
+        "tags": [
+          "Accounts"
+        ],
+        "operationId": "DeleteAccount",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
       }
     },
     "/api/accounts/{id}/archive": {
@@ -1605,6 +1640,8 @@
         "required": [
           "asOf",
           "accounts",
+          "balance",
+          "owed",
           "netWorth"
         ],
         "type": "object",
@@ -1618,6 +1655,14 @@
             "items": {
               "$ref": "#/components/schemas/AccountBalance"
             }
+          },
+          "balance": {
+            "type": "number",
+            "format": "double"
+          },
+          "owed": {
+            "type": "number",
+            "format": "double"
           },
           "netWorth": {
             "type": "number",
@@ -1644,7 +1689,8 @@
           "trackedBy",
           "archived",
           "openingBalance",
-          "openingDate"
+          "openingDate",
+          "lastFour"
         ],
         "type": "object",
         "properties": {
@@ -1695,6 +1741,12 @@
               "string"
             ],
             "format": "date"
+          },
+          "lastFour": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -1858,6 +1910,12 @@
               "string"
             ],
             "format": "date"
+          },
+          "lastFour": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -2513,6 +2571,12 @@
               "string"
             ],
             "format": "date"
+          },
+          "lastFour": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

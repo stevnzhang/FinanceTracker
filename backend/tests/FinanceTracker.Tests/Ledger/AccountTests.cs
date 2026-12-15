@@ -166,6 +166,61 @@ public class AccountTests(ApiFixture fixture)
         Assert.False(restored.Archived);
     }
 
+    [Theory]
+    [InlineData("0042", "0042")]
+    [InlineData(" ", null)]
+    [InlineData(null, null)]
+    public async Task Last_four_digits_are_optional(string? typed, string? saved)
+    {
+        using var api = await fixture.CreateSignedInBrowserAsync();
+
+        var created = await api.CreateAccountAsync(LedgerApi.NewAccount() with { LastFour = typed });
+
+        Assert.Equal(saved, created.LastFour);
+        var updated = await api.SendOkAsync<AccountResponse>(HttpMethod.Put, $"/api/accounts/{created.Id}", created.ToUpdate() with { LastFour = "9876" });
+        Assert.Equal("9876", updated.LastFour);
+    }
+
+    [Theory]
+    [InlineData("123")]
+    [InlineData("12345")]
+    [InlineData("12a4")]
+    [InlineData("١٢٣٤")]
+    public async Task Last_four_digits_must_be_exactly_four_digits(string typed)
+    {
+        using var api = await fixture.CreateSignedInBrowserAsync();
+
+        await api.SendRefusedAsync(HttpMethod.Post, "/api/accounts", LedgerApi.NewAccount() with { LastFour = typed }, "lastFour");
+    }
+
+    [Fact]
+    public async Task An_account_with_only_its_opening_balance_can_be_deleted_and_its_name_reused()
+    {
+        using var api = await fixture.CreateSignedInBrowserAsync();
+        var account = await api.CreateAccountAsync(LedgerApi.NewAccount(openingBalance: 100.00m));
+
+        var response = await api.SendAsync(HttpMethod.Delete, $"/api/accounts/{account.Id}");
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await api.SendAsync(HttpMethod.Get, $"/api/accounts/{account.Id}")).StatusCode);
+        await using var db = fixture.CreateDb();
+        Assert.False(await db.Set<Transaction>().AnyAsync(t => t.AccountId == account.Id));
+        await api.CreateAccountAsync(LedgerApi.NewAccount(account.Name));
+    }
+
+    [Fact]
+    public async Task An_account_with_transactions_can_only_be_archived_not_deleted()
+    {
+        using var api = await fixture.CreateSignedInBrowserAsync();
+        var checking = await api.CreateAccountAsync();
+        var savings = await api.CreateAccountAsync(LedgerApi.NewAccount(LedgerApi.Unique("Savings"), countsAsSaving: true, TrackedBy.Balance));
+
+        await api.CreateTransferAsync(checking.Id, savings.Id, 5.00m);
+
+        await api.SendRefusedAsync(HttpMethod.Delete, $"/api/accounts/{checking.Id}", new { }, "id");
+        await api.SendRefusedAsync(HttpMethod.Delete, $"/api/accounts/{savings.Id}", new { }, "id");
+    }
+
     [Fact]
     public async Task Unknown_account_is_not_found()
     {

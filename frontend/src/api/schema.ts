@@ -110,7 +110,7 @@ export interface paths {
         get: operations["GetAccount"];
         put: operations["UpdateAccount"];
         post?: never;
-        delete?: never;
+        delete: operations["DeleteAccount"];
         options?: never;
         head?: never;
         patch?: never;
@@ -451,6 +451,10 @@ export interface components {
             asOf: string;
             accounts: components["schemas"]["AccountBalance"][];
             /** Format: double */
+            balance: number;
+            /** Format: double */
+            owed: number;
+            /** Format: double */
             netWorth: number;
         };
         /** @enum {unknown} */
@@ -471,6 +475,7 @@ export interface components {
             openingBalance: null | number;
             /** Format: date */
             openingDate: null | string;
+            lastFour: null | string;
         };
         /** @enum {unknown} */
         AccountType: "Checking" | "Savings" | "CreditCard" | "Cash" | "PaymentApp" | "Brokerage" | "Retirement" | "Loan" | "Other";
@@ -511,6 +516,7 @@ export interface components {
             openingBalance: null | number;
             /** Format: date */
             openingDate: null | string;
+            lastFour?: null | string;
         };
         CreateCategoryRequest: {
             /** Format: uuid */
@@ -698,6 +704,7 @@ export interface components {
             openingBalance: null | number;
             /** Format: date */
             openingDate: null | string;
+            lastFour?: null | string;
         };
         UpdateCategoryRequest: {
             name: string;
@@ -997,6 +1004,42 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AccountResponse"];
                 };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DeleteAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Bad Request */
             400: {

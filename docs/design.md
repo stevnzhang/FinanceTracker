@@ -145,6 +145,7 @@ The values below were chosen in M1 from the approved mockups ("Calm cards"). In 
 | Desktop sidebar | 232px (collapsible to icons) |
 | Phone header / tab bar | 56px / 84px, + button 52px |
 | Dialogs | 480px wide on desktop (`dialog`), 96px from the top; bottom sheets on phone |
+| List pane | 340px (`list-pane`): the list beside a detail panel on desktop, as on Accounts |
 
 ### Components
 - **Base:** our own small components on the browser's built-in elements (Button, Input, Select, Dialog, phone Sheet, Popover, Tabs, Toast, Table), styled with the tokens (D122).
