@@ -53,7 +53,7 @@ Every screen and component is checked against these.
 - **Loading:** skeletons that match the final layout; no full-page spinners.
 - **Errors:** inline, in plain language, with a way to fix or retry. Never lose the user's input.
 - **Destructive actions:** undo via a toast instead of "Are you sure?" dialogs. The exceptions ask first: merging categories (D94) and anything irreversible (deleting an account with history).
-- **Toasts:** dark bar with one short sentence and an Undo action; bottom centre on desktop, top on phone.
+- **Toasts:** dark bar with one short sentence and an Undo action, on every toast, adds included (D124); bottom centre on desktop, top on phone.
 
 ### Money
 - Always use the `Money` component; never format amounts by hand.
@@ -130,7 +130,7 @@ The values below were chosen in M1 from the approved mockups ("Calm cards"). In 
 
 **Radius:** `sm` 6 (menu items, tags) · `md` 8 (desktop buttons and inputs) · `lg` 12 (cards, phone inputs and buttons, toasts) · `xl` 16 (dialogs, hero cards) · `sheet` 20 (top corners of bottom sheets) · `full` (pills, circles, chips).
 
-**Elevation:** `flat` (borders only, the default) · `popover` `0 8px 24px rgba(20,30,25,0.14)` · `dialog` `0 24px 64px rgba(20,30,25,0.24)` · `fab` `0 4px 12px rgba(31,122,85,0.35)` (the phone + button).
+**Elevation:** `flat` (borders only, the default) · `popover` `0 8px 24px rgba(20,30,25,0.14)` · `dialog` `0 24px 64px rgba(20,30,25,0.24)` · `fab` `0 4px 12px rgba(31,122,85,0.35)` (the phone + button) · `segment` `0 1px 3px rgba(20,30,25,0.08)` (the chosen option of a segmented control).
 
 **Motion:** `fast` 120 ms, `base` 200 ms; respects reduced-motion settings. Motion explains change, never decoration.
 
@@ -144,10 +144,10 @@ The values below were chosen in M1 from the approved mockups ("Calm cards"). In 
 | Icons | outline, 1.8px stroke; 16–22px |
 | Desktop sidebar | 232px (collapsible to icons) |
 | Phone header / tab bar | 56px / 84px, + button 52px |
-| Dialogs | 400–520px wide on desktop; bottom sheets on phone |
+| Dialogs | 480px wide on desktop (`dialog`), 96px from the top; bottom sheets on phone |
 
 ### Components
-- **Base:** shadcn/ui components (Button, Input, Select, Dialog, Drawer, Popover, Tabs, Toast, Table), restyled to the tokens.
+- **Base:** our own small components on the browser's built-in elements (Button, Input, Select, Dialog, phone Sheet, Popover, Tabs, Toast, Table), styled with the tokens (D122).
 - **Domain components:**
 
 | Component | Purpose |

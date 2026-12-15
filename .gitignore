@@ -8,6 +8,8 @@ secrets.json
 
 # Backups and data exports (contain financial data)
 backups/
+# Source code folder that the rule above also matches, since Windows ignores case
+!backend/src/FinanceTracker.Api/Platform/Backups/
 exports/
 *.dump
 *.sql.gz

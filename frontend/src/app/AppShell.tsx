@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { Icon } from '../design/Icon'
 import type { IconName } from '../design/icons'
+import { ToastHost } from '../design/Toast'
 
 // The four places plus Settings, in the same order on desktop and phone
 const PLACES: { path: string; label: string; icon: IconName }[] = [
@@ -24,6 +25,7 @@ export function AppShell() {
         </main>
       </div>
       <TabBar />
+      <ToastHost />
     </div>
   )
 }

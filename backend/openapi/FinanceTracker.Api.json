@@ -774,6 +774,50 @@
         }
       }
     },
+    "/api/payees/frequent": {
+      "get": {
+        "tags": [
+          "Payees"
+        ],
+        "operationId": "ListFrequentPayees",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 5
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PayeeResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/payees/{id}": {
       "put": {
         "tags": [
@@ -2225,7 +2269,8 @@
       "SessionResponse": {
         "required": [
           "signedIn",
-          "passwordSet"
+          "passwordSet",
+          "timeZone"
         ],
         "type": "object",
         "properties": {
@@ -2234,6 +2279,9 @@
           },
           "passwordSet": {
             "type": "boolean"
+          },
+          "timeZone": {
+            "type": "string"
           }
         }
       },

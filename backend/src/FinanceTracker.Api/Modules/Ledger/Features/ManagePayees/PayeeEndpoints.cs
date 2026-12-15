@@ -22,6 +22,7 @@ public static class PayeeEndpoints
     {
         var payees = api.MapGroup("/payees").WithTags("Payees");
         payees.MapGet("", ListPayees).WithName("ListPayees");
+        payees.MapGet("/frequent", ListFrequentPayees).WithName("ListFrequentPayees");
         payees.MapPost("", CreatePayee).WithName("CreatePayee");
         payees.MapPut("/{id:guid}", UpdatePayee).WithName("UpdatePayee");
         payees.MapPost("/{id:guid}/archive", ArchivePayee).WithName("ArchivePayee");
@@ -33,6 +34,32 @@ public static class PayeeEndpoints
     {
         var payees = await db.Set<Payee>().Where(p => includeArchived || p.ArchivedAt == null).ToListAsync();
         return TypedResults.Ok(payees.OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase).Select(PayeeResponse.From).ToList());
+    }
+
+    private const int FrequentWindowDays = 60;
+    private const int MaxFrequent = 20;
+
+    /// <summary>Active payees used most in the last 60 days up to today, most used first, then most recent</summary>
+    private static async Task<Ok<List<PayeeResponse>>> ListFrequentPayees(AppDbContext db, TimeProvider clock, int limit = 5)
+    {
+        var today = DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
+        var since = today.AddDays(-FrequentWindowDays);
+        var recent = db.Set<Transaction>().Where(t => t.Date >= since && t.Date <= today);
+
+        var payees = await db.Set<Payee>()
+            .Where(p => p.ArchivedAt == null)
+            .Select(p => new
+            {
+                Payee = p,
+                Uses = recent.Count(t => t.PayeeId == p.Id),
+                LastUsed = recent.Where(t => t.PayeeId == p.Id).Max(t => (DateOnly?)t.Date),
+            })
+            .Where(x => x.Uses > 0)
+            .OrderByDescending(x => x.Uses).ThenByDescending(x => x.LastUsed).ThenBy(x => x.Payee.Name)
+            .Take(Math.Clamp(limit, 1, MaxFrequent))
+            .Select(x => x.Payee)
+            .ToListAsync();
+        return TypedResults.Ok(payees.Select(PayeeResponse.From).ToList());
     }
 
     /// <summary>Safe to retry: sending the same id again returns the payee already created</summary>

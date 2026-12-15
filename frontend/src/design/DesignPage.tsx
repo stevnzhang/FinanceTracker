@@ -1,11 +1,20 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../app/apiClient'
+import { amountValue } from './amount'
+import { AmountInput } from './AmountInput'
 import { Button } from './Button'
 import { CategoryIcon } from './CategoryIcon'
+import { addDays, dayHeader, entryDate } from './dates'
+import { Dialog } from './Dialog'
 import { Icon } from './Icon'
+import { Field, Input, Select } from './Input'
 import { ICON_NAMES } from './icons'
 import { Money } from './Money'
+import { SegmentedControl } from './SegmentedControl'
+import { ToastHost } from './Toast'
+import { useToast } from './useToast'
+import { useToday } from '../features/ledger/useLedger'
 
 // Hidden reference at /design showing every token and component; sample amounts are made up
 
@@ -67,6 +76,10 @@ export function DesignPage() {
         </div>
       </Card>
 
+      <FormsCard />
+      <DialogCard />
+      <DatesCard />
+
       <Card title="Money">
         <Row label="Out">
           <Money amount={-42.5} />
@@ -109,7 +122,104 @@ export function DesignPage() {
           ))}
         </div>
       </Card>
+      <ToastHost />
     </main>
+  )
+}
+
+function FormsCard() {
+  const [direction, setDirection] = useState<'out' | 'in' | 'transfer'>('out')
+  const [amount, setAmount] = useState('')
+  const value = amountValue(amount)
+
+  return (
+    <Card title="Forms">
+      <div className="grid gap-4 md:grid-cols-2">
+        <SegmentedControl
+          label="Money direction"
+          options={[
+            { value: 'out', label: 'Spent' },
+            { value: 'in', label: 'Received' },
+            { value: 'transfer', label: 'Transfer' },
+          ]}
+          value={direction}
+          onChange={setDirection}
+        />
+        <AmountInput
+          aria-label="Amount"
+          sign={direction === 'out' ? '−' : direction === 'in' ? '+' : ''}
+          value={amount}
+          onChange={setAmount}
+        />
+        <Field label="Payee" hint="Filled from Uber">
+          <Input placeholder="Who was it?" />
+        </Field>
+        <Field label="Account type">
+          <Select defaultValue="Checking">
+            <option>Checking</option>
+            <option>Credit card</option>
+            <option>Cash</option>
+          </Select>
+        </Field>
+        <Field label="Name" error="That name is already in use">
+          <Input defaultValue="Checking" />
+        </Field>
+        <Field label="Disabled">
+          <Input disabled value="Opening balance is set on the account" />
+        </Field>
+      </div>
+      <Row label="Typed amount sent to the API">{value === null ? 'nothing yet' : <Money amount={value} />}</Row>
+    </Card>
+  )
+}
+
+function DialogCard() {
+  const [open, setOpen] = useState(false)
+  const toast = useToast()
+
+  return (
+    <Card title="Dialog and Toast">
+      <div className="flex flex-wrap gap-3">
+        <Button variant="secondary" onClick={() => setOpen(true)}>
+          Open dialog
+        </Button>
+        <Button variant="secondary" onClick={() => toast('Deleted Blue Bottle Coffee', () => {})}>
+          Show toast with Undo
+        </Button>
+      </div>
+      <Dialog open={open} onClose={() => setOpen(false)} title="Add transaction">
+        <p className="text-text-muted">A bottom sheet on phones. Esc, × or a tap outside closes it.</p>
+        <div className="flex justify-between border-t border-divider pt-4">
+          <Button variant="secondary" onClick={() => toast('Added Blue Bottle Coffee −$6.50 · ready for the next one', () => {})}>
+            Save &amp; add another
+          </Button>
+          <Button
+            onClick={() => {
+              setOpen(false)
+              toast('Added Blue Bottle Coffee −$6.50', () => {})
+            }}
+          >
+            Save
+          </Button>
+        </div>
+      </Dialog>
+    </Card>
+  )
+}
+
+function DatesCard() {
+  const today = useToday()
+  const days = [today, addDays(today, -1), addDays(today, -3), `${Number(today.slice(0, 4)) - 1}-12-28`]
+
+  return (
+    <Card title="Dates">
+      <Row label="Today in the configured time zone">{today}</Row>
+      {days.map((d) => (
+        <Row key={d} label={dayHeader(d, today)}>
+          {dayHeader(d, today, { short: true })} · {entryDate(d, today)} · {entryDate(d, today, { short: true })}
+        </Row>
+      ))}
+    </Card>
   )
 }
 

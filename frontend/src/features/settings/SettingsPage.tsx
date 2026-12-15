@@ -10,7 +10,7 @@ export function SettingsPage() {
     <section className="flex flex-col gap-5">
       <h1 className="hidden text-title font-semibold md:block">Settings</h1>
       <div className="rounded-lg border border-border bg-surface p-5 text-text-muted">
-        Categories, payees and the other sections are built in M3.
+        Categories, payees and the other sections are built in M6.
       </div>
       <div className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-5">
         <h2 className="text-heading font-semibold">Sign-in &amp; security</h2>

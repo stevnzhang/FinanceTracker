@@ -1,3 +1,4 @@
+using System.Net.Http.Json;
 using FinanceTracker.Api.Modules.Ledger.Domain;
 using FinanceTracker.Api.Modules.Ledger.Features.ManageCategories;
 using FinanceTracker.Api.Modules.Ledger.Features.ManagePayees;
@@ -89,5 +90,42 @@ public class PayeeTests(ApiFixture fixture)
 
         await api.SendOkAsync<PayeeResponse>(HttpMethod.Post, $"/api/payees/{payee.Id}/restore");
         Assert.Contains(await api.PayeesAsync(), p => p.Id == payee.Id);
+    }
+
+    [Fact]
+    public async Task Frequent_payees_are_the_most_used_in_the_last_60_days_then_the_most_recent()
+    {
+        // A database of its own, since every payee in it counts
+        var (app, api) = await fixture.CreateIsolatedAppAsync();
+        await using var _ = app;
+        using var __ = api;
+        var today = DateOnly.FromDateTime(TimeProvider.System.GetLocalNow().DateTime);
+        var account = await api.CreateAccountAsync();
+        var misc = await api.CategoryAsync("Misc");
+        async Task UseAsync(PayeeResponse payee, int daysAgo)
+        {
+            var spent = LedgerApi.NewTransaction(account.Id, -5.00m, misc.Id, today.AddDays(-daysAgo)) with { PayeeId = payee.Id };
+            await api.CreateTransactionAsync(spent);
+        }
+
+        var (often, lately, earlier, old, future, archived, deleted) = (await api.CreatePayeeAsync(), await api.CreatePayeeAsync(),
+            await api.CreatePayeeAsync(), await api.CreatePayeeAsync(), await api.CreatePayeeAsync(), await api.CreatePayeeAsync(), await api.CreatePayeeAsync());
+        await UseAsync(often, 30);
+        await UseAsync(often, 59);
+        await UseAsync(lately, 0);
+        await UseAsync(earlier, 60);
+        await UseAsync(old, 61);
+        await UseAsync(future, -1);
+        await UseAsync(archived, 1);
+        await UseAsync(deleted, 1);
+        await api.SendOkAsync<PayeeResponse>(HttpMethod.Post, $"/api/payees/{archived.Id}/archive");
+        var deletedTransaction = (await api.TransactionsAsync(account.Id)).Single(t => t.PayeeId == deleted.Id);
+        (await api.SendAsync(HttpMethod.Delete, $"/api/transactions/{deletedTransaction.Id}")).EnsureSuccessStatusCode();
+
+        var frequent = (await api.GetFromJsonAsync<List<PayeeResponse>>("/api/payees/frequent", LedgerApi.Json))!;
+        var firstTwo = (await api.GetFromJsonAsync<List<PayeeResponse>>("/api/payees/frequent?limit=2", LedgerApi.Json))!;
+
+        Assert.Equal([often.Id, lately.Id, earlier.Id], frequent.Select(p => p.Id));
+        Assert.Equal([often.Id, lately.Id], firstTwo.Select(p => p.Id));
     }
 }

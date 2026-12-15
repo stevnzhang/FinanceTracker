@@ -13,7 +13,8 @@ public sealed record SignInRequest(string Password, bool KeepSignedIn);
 /// <summary>Why sign-in failed: wrong-password, paused or no-password</summary>
 public sealed record SignInProblem(string Code, int? TriesLeft = null, int? RetryAfterSeconds = null);
 
-public sealed record SessionResponse(bool SignedIn, bool PasswordSet);
+/// <summary>TimeZone is the configured zone as an IANA name, which decides "today" for new entries</summary>
+public sealed record SessionResponse(bool SignedIn, bool PasswordSet, string TimeZone);
 
 public static class AuthEndpoints
 {
@@ -88,10 +89,17 @@ public static class AuthEndpoints
         }
     }
 
-    private static async Task<Ok<SessionResponse>> GetSession(HttpContext http, AppDbContext db) =>
+    private static async Task<Ok<SessionResponse>> GetSession(HttpContext http, AppDbContext db, TimeProvider clock) =>
         TypedResults.Ok(new SessionResponse(
             SignedIn: http.User.Identity?.IsAuthenticated == true,
-            PasswordSet: await db.Owner.AnyAsync(o => o.PasswordHash != null)));
+            PasswordSet: await db.Owner.AnyAsync(o => o.PasswordHash != null),
+            TimeZone: IanaName(clock.LocalTimeZone)));
+
+    // Windows names its zones differently (e.g. "Eastern Standard Time") when run outside Docker
+    private static string IanaName(TimeZoneInfo zone) =>
+        zone.HasIanaId ? zone.Id
+        : TimeZoneInfo.TryConvertWindowsIdToIanaId(zone.Id, out var iana) ? iana
+        : "UTC";
 
     private static async Task<NoContent> SignOut(HttpContext http)
     {

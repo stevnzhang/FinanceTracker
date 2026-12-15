@@ -9,26 +9,29 @@ import { DesignPage } from './design/DesignPage'
 import { LoginPage } from './features/auth/LoginPage'
 import { RequireSession } from './features/auth/RequireSession'
 import { SettingsPage } from './features/settings/SettingsPage'
+import { ToastProvider } from './design/Toast'
 
 const queryClient = new QueryClient()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
-        <Routes>
-          <Route path="login" element={<LoginPage />} />
-          <Route element={<RequireSession><AppShell /></RequireSession>}>
-            <Route index element={<PlaceholderPage title="Home" milestone="M6" />} />
-            <Route path="transactions" element={<PlaceholderPage title="Transactions" milestone="M4" />} />
-            <Route path="inbox" element={<PlaceholderPage title="Inbox" milestone="M5" />} />
-            <Route path="accounts" element={<PlaceholderPage title="Accounts" milestone="M3" />} />
-            <Route path="settings" element={<SettingsPage />} />
-          </Route>
-          {/* Hidden reference: every component in every state */}
-          <Route path="design" element={<RequireSession><DesignPage /></RequireSession>} />
-        </Routes>
-      </BrowserRouter>
+      <ToastProvider>
+        <BrowserRouter>
+          <Routes>
+            <Route path="login" element={<LoginPage />} />
+            <Route element={<RequireSession><AppShell /></RequireSession>}>
+              <Route index element={<PlaceholderPage title="Home" milestone="M7" />} />
+              <Route path="transactions" element={<PlaceholderPage title="Transactions" milestone="M4" />} />
+              <Route path="inbox" element={<PlaceholderPage title="Inbox" milestone="M5" />} />
+              <Route path="accounts" element={<PlaceholderPage title="Accounts" milestone="M4" />} />
+              <Route path="settings" element={<SettingsPage />} />
+            </Route>
+            {/* Hidden reference: every component in every state */}
+            <Route path="design" element={<RequireSession><DesignPage /></RequireSession>} />
+          </Routes>
+        </BrowserRouter>
+      </ToastProvider>
     </QueryClientProvider>
   </StrictMode>,
 )

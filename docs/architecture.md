@@ -10,7 +10,7 @@ A **modular monolith**: one backend application split into modules with strict b
 
 | Layer | Technology |
 |---|---|
-| Frontend | React + TypeScript, Vite, Tailwind CSS, shadcn/ui, Recharts, TanStack Query |
+| Frontend | React + TypeScript, Vite, Tailwind CSS, Recharts, TanStack Query; base UI components on browser-native elements (D122) |
 | Backend | ASP.NET Core Web API (.NET 10 LTS), EF Core |
 | Database | PostgreSQL 18 |
 | Deployment | Docker Compose on the Windows PC |
@@ -75,6 +75,7 @@ frontend/src/
 └── features/
     ├── inbox/  transactions/  quick-add/  dashboard/  accounts/  import/  settings/
     │   └── each: components (display only) + hooks (screen logic, data fetching)
+    └── ledger/         ← data hooks several screens share (accounts, categories, payees, today's date)
 ```
 
 ---

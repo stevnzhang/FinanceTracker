@@ -37,6 +37,17 @@ public class SignInTests(ApiFixture fixture) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task R28_Session_names_the_configured_time_zone_as_an_IANA_name()
+    {
+        using var browser = fixture.CreateBrowser();
+
+        var zone = TimeZoneInfo.FindSystemTimeZoneById((await SessionAsync(browser)).TimeZone);
+
+        Assert.True(zone.HasIanaId);
+        Assert.Equal(TimeZoneInfo.Local.BaseUtcOffset, zone.BaseUtcOffset);
+    }
+
+    [Fact]
     public async Task Cookie_is_HttpOnly_Secure_and_SameSite_Strict()
     {
         using var browser = fixture.CreateBrowser();
