@@ -11,16 +11,15 @@ A **modular monolith**: one backend application split into modules with strict b
 | Layer | Technology |
 |---|---|
 | Frontend | React + TypeScript, Vite, Tailwind CSS, shadcn/ui, Recharts, TanStack Query |
-| Backend | ASP.NET Core Web API (current LTS), EF Core |
-| Database | PostgreSQL |
+| Backend | ASP.NET Core Web API (.NET 10 LTS), EF Core |
+| Database | PostgreSQL 18 |
 | Deployment | Docker Compose on the Windows PC |
 | Access | Tailscale (HTTPS via the tailnet name) |
 
 ```
 iPhone / laptop ──(Tailscale, HTTPS)──► Windows PC
                                          └─ Docker Compose
-                                             ├─ web   (static frontend + reverse proxy)
-                                             ├─ api   (ASP.NET Core)
+                                             ├─ app   (ASP.NET Core: API + built frontend, 127.0.0.1 only; D100)
                                              └─ db    (PostgreSQL, not exposed)
 ```
 
@@ -106,14 +105,15 @@ Totals are computed **in SQL** over `numeric`, using category kind (R05). They a
 
 ## 7. API and frontend contract
 - REST + OpenAPI. The TypeScript client and types are **generated** from the OpenAPI document. The frontend never hand-writes request or response types.
+- The flow: building the backend writes `backend/openapi/FinanceTracker.Api.json` (committed, so contract changes show in diffs); `npm run api` turns it into `frontend/src/api/schema.ts`; `frontend/src/app/apiClient.ts` is the one typed client.
 - The server is the source of truth. TanStack Query caches it, with optimistic updates for edits. There is no global state library.
 
 ## 8. Operations and security
 - **Network:** reachable only over Tailscale, with device approval on. ACLs allow only my devices to reach port 443 on the PC. **Tailscale Funnel is never enabled.** PostgreSQL is never exposed outside Docker.
-- **Login:** single user. The password hash uses ASP.NET Core Identity's hasher. Login is rate limited with lockout. Cookies are HttpOnly + Secure + SameSite=Strict, with a long "remember this device" session.
+- **Login:** single user (`Platform/Auth`). The password hash uses ASP.NET Core Identity's hasher. 5 wrong passwords pause sign-in for 15 minutes; attempts are handled one at a time (D104). Cookies are HttpOnly + Secure + SameSite=Strict, 90 days with "Keep me signed in". Every endpoint requires sign-in unless it is marked `AllowAnonymous`. The cookie keys persist (`DataProtection:KeysPath`) so restarts don't sign you out.
 - **Secrets:** `.env` in production (gitignored) and user-secrets in development. Future bank-sync tokens are encrypted with ASP.NET Data Protection.
 - **Logs:** never contain amounts, descriptions or tokens.
-- **Backups:** nightly `pg_dump`, encrypted, copied off the PC, with retention. A restore is tested at M2 and after any change to the backup setup. A backup also runs automatically before every database migration.
+- **Backups** (`Platform/Backups`, D101, D106): daily `pg_dump` at 1:00 PM, plus a catch-up when the PC was off then. Encrypted with AES-256-GCM using `BACKUP_PASSPHRASE`, kept 30 days, in the repo's `backups/` folder for now (off-PC copy is an open question). A backup also runs automatically before every database migration and before every restore. Restore is the `restore-backup` command; it restores into a side database and swaps it in only on success. The integration tests make and restore a real backup; a restore in Docker is tested at M2 and after any change to the backup setup.
 - **Migrations:** EF Core, forward-only.
 - **Background work:** .NET `BackgroundService` (backups now; bank-sync polling later). No job framework until one is needed.
 - **Availability:** the app works only while the PC is on. This is accepted.

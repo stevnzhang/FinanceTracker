@@ -29,14 +29,15 @@ A single-user, self-hosted budgeting app (ASP.NET Core + PostgreSQL + React/Type
 7. **No new dependency** (NuGet or npm) without an entry in `docs/decisions.md` explaining why.
 8. **The frontend API client is generated.** Never hand-edit `frontend/src/api/`; regenerate it.
 9. **UI uses only design tokens and components** from `frontend/src/design/`. No one-off colors or sizes. Amounts are always shown with `Money`.
-10. **Update docs in the same change** when behavior, features or decisions change.
+10. **Update docs in the same change** when behavior, features or decisions change. **`README.md` is the owner's manual:** when a change adds or changes a command, a setup step or anything needed to run the app, update it in the same change (D107).
+11. **Code comments are short and plain:** at most one sentence (a little more only for a complex function), no ending period or question mark, and never a reference to the docs (no D##, R##, M#, `§`, or doc file names). Test names may still carry a rule number, as rule 5 requires (D108).
 
 ## Git
 1. **Never push or open pull requests.** Not to any remote or branch, for any reason. I do both myself; give me the commands instead. A local `pre-push` hook blocks pushes.
 2. **Commit only when I ask.** Leave changes uncommitted otherwise.
 3. **Never rewrite history or discard work without asking:** no `--force`, `reset --hard`, `rebase`, `commit --amend`, `checkout -- <file>`, `clean`, or deleting branches.
 4. Never commit secrets, `.env` files, backups or data exports.
-5. **Line endings are CRLF (Windows).** Write every text file with CRLF. `.gitattributes` enforces it; the exceptions are files that run inside Linux containers (`*.sh`, `Dockerfile`), which stay LF. Add new exceptions to `.gitattributes`, not by hand.
+5. **Line endings are CRLF (Windows).** Write every text file with CRLF. `.gitattributes` enforces it; the exceptions are files that run inside Linux containers (`*.sh`, `Dockerfile`) and the generated OpenAPI document, which stay LF. Add new exceptions to `.gitattributes`, not by hand.
 
 ## Security
 - Never log amounts, descriptions or tokens.
@@ -44,7 +45,7 @@ A single-user, self-hosted budgeting app (ASP.NET Core + PostgreSQL + React/Type
 - Never use real financial data in tests or examples; use the test ledger in `docs/ledger-rules.md`.
 
 ## Commands
-*(To be filled in at milestone M2, scaffolding.)*
+Every command (development, Docker, Tailscale, backups) is in `README.md`, the owner's manual. Docker Desktop must be running for `dotnet test`; the backup tests also need the PostgreSQL 18 command-line tools (README, first-time setup).
 
 ## Lessons learned
 Lessons are recorded in `docs/decisions.md` §6. When a lesson becomes a permanent rule, add it to the rules above.

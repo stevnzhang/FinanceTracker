@@ -1,0 +1,131 @@
+import { useState } from 'react'
+import { Link, NavLink, Outlet, useLocation } from 'react-router'
+import { Icon } from '../design/Icon'
+import type { IconName } from '../design/icons'
+
+// The four places plus Settings, in the same order on desktop and phone
+const PLACES: { path: string; label: string; icon: IconName }[] = [
+  { path: '/', label: 'Home', icon: 'home' },
+  { path: '/transactions', label: 'Transactions', icon: 'transactions' },
+  { path: '/inbox', label: 'Inbox', icon: 'inbox' },
+  { path: '/accounts', label: 'Accounts', icon: 'accounts' },
+]
+const SETTINGS = { path: '/settings', label: 'Settings', icon: 'settings' as const }
+const COLLAPSED_KEY = 'nav-collapsed'
+
+export function AppShell() {
+  return (
+    <div className="min-h-dvh md:flex">
+      <Sidebar />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <PhoneHeader />
+        <main className="mx-auto w-full max-w-content flex-1 px-4 pb-tabbar md:px-9 md:py-7 md:pb-7">
+          <Outlet />
+        </main>
+      </div>
+      <TabBar />
+    </div>
+  )
+}
+
+/** Desktop: left sidebar, collapsible to icons, hidden on phones */
+function Sidebar() {
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem(COLLAPSED_KEY) === '1')
+  const toggle = () => {
+    localStorage.setItem(COLLAPSED_KEY, collapsed ? '0' : '1')
+    setCollapsed(!collapsed)
+  }
+  const item = ({ isActive }: { isActive: boolean }) =>
+    'flex h-10 items-center gap-3 rounded-md px-3 no-underline ' +
+    (isActive ? 'bg-accent-tint font-semibold text-accent-strong' : 'text-text-secondary hover:bg-surface-hover')
+
+  return (
+    <nav
+      aria-label="Main"
+      className={
+        'sticky top-0 hidden h-dvh shrink-0 flex-col gap-1 border-r border-border bg-surface px-3 py-5 md:flex ' +
+        (collapsed ? 'w-sidebar-collapsed' : 'w-sidebar')
+      }
+    >
+      <div className="mb-3 flex h-8 items-center px-3 text-heading font-bold">{collapsed ? 'F' : 'Finance'}</div>
+      {PLACES.map((p) => (
+        <NavLink key={p.path} to={p.path} end={p.path === '/'} title={p.label} className={item}>
+          <Icon name={p.icon} />
+          {!collapsed && <span>{p.label}</span>}
+        </NavLink>
+      ))}
+      <div className="flex-1" />
+      <NavLink to={SETTINGS.path} title={SETTINGS.label} className={item}>
+        <Icon name={SETTINGS.icon} />
+        {!collapsed && <span>{SETTINGS.label}</span>}
+      </NavLink>
+      <button
+        type="button"
+        onClick={toggle}
+        aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+        className="flex h-10 cursor-pointer items-center gap-3 rounded-md px-3 text-text-muted hover:bg-surface-hover"
+      >
+        <span aria-hidden="true" className="w-5 text-center">{collapsed ? '»' : '«'}</span>
+        {!collapsed && <span>Collapse</span>}
+      </button>
+    </nav>
+  )
+}
+
+/** Phone: page title with Settings as a ⚙ at the top right of every tab */
+function PhoneHeader() {
+  const { pathname } = useLocation()
+  const current = [...PLACES, SETTINGS].find((p) => p.path === pathname)
+
+  return (
+    <header className="flex h-header items-center justify-between px-4 md:hidden">
+      <h1 className="text-title font-semibold">{current?.label}</h1>
+      {pathname !== SETTINGS.path && (
+        <Link
+          to={SETTINGS.path}
+          aria-label="Settings"
+          className="flex size-touch items-center justify-center rounded-full border border-border-control bg-surface text-text-secondary"
+        >
+          <Icon name="settings" size={18} />
+        </Link>
+      )}
+    </header>
+  )
+}
+
+/** Phone: Home · Transactions · ( + ) · Inbox · Accounts */
+function TabBar() {
+  const tab = ({ isActive }: { isActive: boolean }) =>
+    'flex h-12 flex-col items-center justify-center gap-0.5 text-micro no-underline ' +
+    (isActive ? 'font-semibold text-accent' : 'text-text-muted')
+  const [first, second, ...rest] = PLACES
+
+  const link = (p: (typeof PLACES)[number]) => (
+    <NavLink key={p.path} to={p.path} end={p.path === '/'} className={tab}>
+      <Icon name={p.icon} size={22} />
+      {p.label}
+    </NavLink>
+  )
+
+  return (
+    <nav
+      aria-label="Main"
+      className="fixed inset-x-0 bottom-0 grid h-tabbar grid-cols-5 items-start border-t border-border bg-surface pt-2 md:hidden"
+    >
+      {link(first)}
+      {link(second)}
+      <div className="flex justify-center">
+        {/* Quick add opens as a sheet; not built yet */}
+        <button
+          type="button"
+          aria-label="Add transaction"
+          disabled
+          className="-mt-1.5 flex size-fab items-center justify-center rounded-full bg-accent text-on-accent shadow-fab disabled:bg-accent-soft"
+        >
+          <Icon name="plus" size={22} />
+        </button>
+      </div>
+      {rest.map(link)}
+    </nav>
+  )
+}

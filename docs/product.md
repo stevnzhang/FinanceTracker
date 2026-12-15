@@ -53,7 +53,7 @@ MoSCoW applies to the **budgeting release**. Every feature has a stable ID; test
 | F-DSH-05 | Dashboard: account balances (checking, card owed), so you don't need the bank app to see where you stand |
 | F-PLT-01 | Login (single user) |
 | F-PLT-02 | HTTPS over Tailscale; installable on the iPhone home screen (PWA, online-only) |
-| F-PLT-03 | Encrypted nightly backups, with a tested restore |
+| F-PLT-03 | Encrypted daily backups, with a tested restore |
 | F-PLT-04 | Export all data to CSV and JSON |
 | F-PLT-05 | Change log of every edit (what, when, source) |
 | F-PLT-06 | Responsive layouts: desktop and phone |

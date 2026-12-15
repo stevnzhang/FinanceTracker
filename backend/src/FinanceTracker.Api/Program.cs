@@ -1,0 +1,56 @@
+using FinanceTracker.Api.Platform.Auth;
+using FinanceTracker.Api.Platform.Backups;
+using FinanceTracker.Api.Platform.Database;
+using FinanceTracker.Api.Platform.Frontend;
+using FinanceTracker.Api.Platform.Health;
+using Microsoft.EntityFrameworkCore;
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddDbContext<AppDbContext>(options =>
+    options.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
+builder.Services.AddSingleton(TimeProvider.System);
+// Numbers only as JSON numbers so the API types are exact
+builder.Services.ConfigureHttpJsonOptions(options =>
+    options.SerializerOptions.NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.Strict);
+builder.Services.AddOpenApi();
+builder.AddOwnerSignIn();
+builder.AddBackups();
+
+var app = builder.Build();
+
+// The build-time OpenAPI generator runs this file without a database
+var generatingOpenApiDocument = System.Reflection.Assembly.GetEntryAssembly()?.GetName().Name == "GetDocument.Insider";
+if (!generatingOpenApiDocument)
+{
+    await app.MigrateDatabaseAsync();
+}
+
+// Terminal commands that run and exit: reset-password, restore-backup
+if (args is [PasswordReset.CommandName, ..])
+{
+    return await PasswordReset.RunCommandAsync(app.Services);
+}
+if (args is [RestoreCommand.CommandName, .. var restoreArguments])
+{
+    return await RestoreCommand.RunAsync(app.Services, restoreArguments);
+}
+
+app.UseFrontendFiles();
+app.UseAuthentication();
+app.UseAuthorization();
+
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi().AllowAnonymous();
+}
+
+app.MapHealthEndpoint();
+app.MapAuthEndpoints();
+app.MapFrontend();
+
+app.Run();
+return 0;
+
+// Lets the integration tests start the app
+public partial class Program;

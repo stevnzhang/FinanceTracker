@@ -118,6 +118,14 @@
 | D15 | 2026-12-13 | Online-only PWA for v1; offline entry deferred (X-OFF) | Bank sync will reduce manual entry; offline sync is the most complex part | Accepted |
 | D16 | 2026-12-13 | No cloud AI; deterministic local automation | Privacy, predictability | Accepted |
 | D17 | 2026-12-13 | Living design reference as a hidden `/design` route, not Storybook | No extra dependency | Accepted |
+| D99 | 2026-12-14 | Versions: .NET 10 (LTS), Node 26 (LTS), PostgreSQL 18 | Current long-term support releases; already installed on the PC | Accepted |
+| D100 | 2026-12-14 | One `app` container (ASP.NET serves the built frontend and the API) plus `db`; no separate web/reverse-proxy container. The app listens on 127.0.0.1 only; `tailscale serve` provides HTTPS on the tailnet | Fewer moving parts; one address keeps the login cookie simple; Tailscale already does HTTPS | Accepted |
+| D101 | 2026-12-14 | Backups run daily at 1:00 PM, and at app start if the last one is over 24 hours old (the PC is often off at night). Encrypted, kept 30 days, in a local folder only for now; an off-PC copy is an open question | The PC is not on overnight; catch-up means a missed day still gets a backup | Accepted |
+| D102 | 2026-12-14 | Backend dependencies: **Npgsql.EntityFrameworkCore.PostgreSQL** (EF Core for PostgreSQL); **Microsoft.EntityFrameworkCore.Design** and the **dotnet-ef** local tool (create migrations; build-time only); **Microsoft.AspNetCore.OpenApi** (the OpenAPI document the TS client is generated from, D11). Tests: **xUnit** (+ Microsoft.NET.Test.Sdk, xunit.runner.visualstudio), **Testcontainers.PostgreSql** (real PostgreSQL 18 in Docker), **Microsoft.AspNetCore.Mvc.Testing** (runs the app in tests). EF packages stay on the version Npgsql requires (10.0.15) so only one EF version is loaded. The architecture test scans source files instead of using a library. **Microsoft.Extensions.ApiDescription.Server** writes the OpenAPI document to `backend/openapi/` on every build (no running server needed) | Each replaces code we would otherwise write; all are Microsoft or the standard choice for their job | Accepted |
+| D103 | 2026-12-14 | Frontend dependencies. Runs in the browser: **React**, **React Router** (addresses and back button), **TanStack Query** (server data and optimistic updates), **openapi-fetch** (typed API calls), **@fontsource-variable/inter** (Inter served by the app, not Google Fonts). Build-time only: **Vite**, **TypeScript 5.9** (not 7: the client generator needs 5.x), **Tailwind CSS 4** (tokens as classes; the default palette is removed so only tokens exist), **openapi-typescript** (generates `src/api/schema.ts`), **oxlint** (from the Vite template). **shadcn/ui is added with the first component that needs it** (dialog, popover, menu), not before. Icons are the mockups' own SVG paths, no icon library | Each replaces code we would otherwise write and maintain; self-hosting the font keeps every request on the tailnet | Accepted |
+| D104 | 2026-12-14 | Sign-in as built (D95): one command, `reset-password`, sets the first password and resets it later (at least 8 characters, typed twice); it also clears a pause and signs out every device. "Sign out on every device" works by raising a session number stored in each cookie. Sign-in attempts are handled one at a time, so the 5-try limit can't be beaten with parallel guesses; that limit is the rate limit, with no separate limiter. "Keep me signed in" off = the cookie ends when the browser closes. After signing in the app goes straight to where you were going (no "Signed in" step). The password hasher is ASP.NET Identity's, which ships with ASP.NET Core (no package) | Matches the approved screens with the least code; one command to remember | Accepted |
+| D105 | 2026-12-14 | The API reads and writes numbers only as JSON numbers (strict), never as strings | The generated TypeScript types stay exact (`number`, not `number \| string`), which matters for amounts | Accepted |
+| D106 | 2026-12-14 | Backups as built (D101), in `Platform/Backups`: the app runs `pg_dump` (custom format) and encrypts it with AES-256-GCM, the key derived from `BACKUP_PASSPHRASE` in `.env` (PBKDF2-SHA256, built into .NET; no package). Files go to the repo's `backups/` folder (a bind mount, visible in Windows). Due rule: back up when there is no backup since the most recent 1:00 PM (in `TZ` from `.env`), checked every 5 minutes; this covers the daily run and the catch-up. Backups over 30 days old are deleted only after a new one succeeds. Before a migration of an existing database the app backs up, and doesn't start if that fails. Restore is a command, `restore-backup <file>`: it backs up the current data first, restores into a separate database, and swaps it in only when that succeeded. The app image installs `postgresql-client-18` from PostgreSQL's official apt repository (Ubuntu's own is older than the server). Developers need the PostgreSQL 18 command-line tools on Windows so the tests can make and restore real backups | Built-in encryption avoids an extra tool and its key files; restoring into a side database means a failed restore can't wipe current data; a real restore runs in every `dotnet test` | Accepted |
 
 ## 4. How the owner likes to work
 
@@ -128,6 +136,8 @@
 | D38 | 2026-12-13 | Prefer fewer, consolidated documents over many small ones |
 | D39 | 2026-12-13 | Never push to Git; commit only when asked (see `CLAUDE.md`) |
 | D40 | 2026-12-13 | Follow established practice from existing budgeting apps (Actual, YNAB, Monarch, Copilot) when it helps |
+| D107 | 2026-12-14 | `README.md` is my manual: every command and anything I need to know to set up, run, back up and restore the app. Update it in the same change whenever any of that changes, so I don't have to remember |
+| D108 | 2026-12-14 | Code comments are concise: ideally one sentence (more only for a complex function), with no ending period or question mark. They never reference the docs (no decision, rule or milestone numbers, sections or file names). Test names may still carry a rule number (`CLAUDE.md` code rule 5) |
 
 ---
 
@@ -140,10 +150,8 @@ Each one has the event that forces a decision. When it's answered, move it to a 
 | Plaid vs SimpleFIN for bank sync | Starting X-SYNC; compare terms and coverage of my banks first |
 | Exchange-rate source | The first non-USD account or manual foreign entry |
 | Dedupe and merge date window (±5 days) | After the first few real CSV imports |
-| Which .NET LTS and Node versions | M2 scaffolding |
-| Backup destination (OneDrive folder, external drive, other) | M2 scaffolding |
+| Off-PC copy of backups (OneDrive folder, external drive). Until then a disk failure loses data and backups together | Before the app becomes the only record of real money (M5, CSV import) |
 | Adding 2FA (TOTP or passkey) | Before any exposure beyond the tailnet, or if a second person ever gets access |
-| Design tokens: colors, typeface, density | M1 design |
 
 ---
 
@@ -155,3 +163,4 @@ When the owner corrects a mistake that could happen again, add a one-line lesson
 |---|---|---|
 | L01 | 2026-12-13 | Don't let the old Google Sheet shape the design; it's only a reference for what the owner used before (see D19) |
 | L02 | 2026-12-13 | Don't propose many separate documents; consolidate (see D38) |
+| L03 | 2026-12-14 | Before finishing a change, run `git ls-files --eol -co --exclude-standard` and fix anything that isn't CRLF (except the `.gitattributes` LF exceptions). Files written by tools, or edited without care, can end up LF |

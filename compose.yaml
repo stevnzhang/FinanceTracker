@@ -1,0 +1,45 @@
+# FinanceTracker: the app and its database
+# Start: docker compose up -d --build     Stop: docker compose down
+# Secrets come from .env (copy .env.example; never commit .env)
+name: financetracker
+
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__Default: "Host=db;Database=financetracker;Username=financetracker;Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env};GSS Encryption Mode=Disable"
+      # Encrypted backups go to the backups folder next to this file
+      Backups__Folder: /backups
+      Backups__Passphrase: ${BACKUP_PASSPHRASE:?Set BACKUP_PASSPHRASE in .env}
+      # The daily 1:00 PM backup uses this time zone
+      TZ: ${TZ:?Set TZ in .env}
+    # Only this PC can reach the app; Tailscale serve gives your devices HTTPS
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - app-data:/data
+      - ./backups:/backups
+
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: financetracker
+      POSTGRES_USER: financetracker
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    # No ports: PostgreSQL is reachable only by the app, inside Docker
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U financetracker -d financetracker"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  app-data:
+  db-data:

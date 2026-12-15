@@ -1,0 +1,12 @@
+.git
+.env
+.env.*
+backups
+exports
+**/node_modules
+**/dist
+**/bin
+**/obj
+**/TestResults
+backend/tests
+docs
