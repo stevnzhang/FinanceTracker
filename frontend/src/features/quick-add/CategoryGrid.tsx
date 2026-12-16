@@ -10,18 +10,22 @@ type CategoryGridProps = {
   onChange: (id: string) => void
   /** Shown beside the label, such as "Filled from Uber" */
   hint?: string
+  /** Leaves out the Category label, where the row that opens the grid already says it */
+  hideLabel?: boolean
 }
 
 /** Round icons with the name below; four to a row, so names have room; a long one wraps rather than being cut off */
-export function CategoryGrid({ groups, value, onChange, hint }: CategoryGridProps) {
+export function CategoryGrid({ groups, value, onChange, hint, hideLabel = false }: CategoryGridProps) {
   const labelId = useId()
 
   return (
-    <div role="group" aria-labelledby={labelId} className="flex flex-col gap-2">
-      <span className="flex justify-between gap-2 text-label font-medium text-text-muted">
-        <span id={labelId}>Category</span>
-        {hint && <span className="text-caption font-normal text-accent">{hint}</span>}
-      </span>
+    <div role="group" aria-labelledby={hideLabel ? undefined : labelId} aria-label={hideLabel ? 'Category' : undefined} className="flex flex-col gap-2">
+      {!hideLabel && (
+        <span className="flex justify-between gap-2 text-label font-medium text-text-muted">
+          <span id={labelId}>Category</span>
+          {hint && <span className="text-caption font-normal text-accent">{hint}</span>}
+        </span>
+      )}
       {groups.map((g, i) => (
         <div key={g.label ?? i} className={'flex flex-col gap-2.5 ' + (i > 0 ? 'mt-3' : '')}>
           {groups.length > 1 && g.label && (

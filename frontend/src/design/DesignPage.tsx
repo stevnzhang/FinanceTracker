@@ -14,15 +14,17 @@ import { Checkbox } from './Checkbox'
 import { DatePicker } from './DatePicker'
 import { addDays, dayHeader, entryDate, shortDay } from './dates'
 import { Dialog } from './Dialog'
+import { CellButton, CellInput, CellText } from './EditableCell'
 import { FilterChip } from './FilterChip'
 import { FilterPill } from './FilterPill'
+import { FullScreen } from './FullScreen'
 import { Icon } from './Icon'
 import { ICON_NAMES } from './icons'
 import { Field, Input, SearchField } from './Input'
 import { LoadError } from './LoadError'
-import { DROPDOWN_BUTTON, MenuOption } from './Menu'
+import { DROPDOWN_BUTTON, DROPDOWN_BUTTON_QUIET, MenuOption } from './Menu'
 import { Money } from './Money'
-import { DAY_HEADER, LIST_CARD, SETTINGS_ROW } from './patterns'
+import { DAY_HEADER, FORM_ROW, FORM_ROW_LABEL, FORM_ROWS, LIST_CARD, SETTINGS_ROW } from './patterns'
 import { Picker } from './Picker'
 import { SegmentedControl } from './SegmentedControl'
 import { Skeleton, SkeletonRow } from './Skeleton'
@@ -392,6 +394,7 @@ function ButtonsSection() {
 function TextBoxesSection() {
   const [amount, setAmount] = useState('')
   const [small, setSmall] = useState('2000')
+  const [big, setBig] = useState('45.00')
 
   return (
     <Section
@@ -426,6 +429,12 @@ function TextBoxesSection() {
             }
           />
         </Field>
+        <Field label="Amount · big, centered and underlined at the top of a phone edit screen">
+          <AmountInput size="big" sign="−" value={big} onChange={setBig} />
+        </Field>
+        <Field label="Input · quiet, no border until hovered or focused (rows of an edit screen)">
+          <Input quiet defaultValue="Dinner with Alex" />
+        </Field>
         <Field label="Amount · field size">
           <AmountInput size="field" value={small} onChange={setSmall} />
         </Field>
@@ -433,7 +442,39 @@ function TextBoxesSection() {
           <SearchField placeholder="Search payee, notes, amount" />
         </Field>
       </div>
+      <EditableCellDemo />
     </Section>
+  )
+}
+
+function EditableCellDemo() {
+  const [payee, setPayee] = useState('Blue Bottle Coffee')
+  const [editing, setEditing] = useState(false)
+  return (
+    <Labelled label="Editable cells · desktop table cells that change in place: text until hovered, a box on hover or while open, a green box while typing (Enter or leaving saves, Esc cancels); CellText lines up what can't change" stretch>
+      <div className="grid grid-cols-4 items-center gap-x-1 rounded-md border border-border p-2">
+        {editing ? (
+          <CellInput
+            initial={payee}
+            aria-label="Payee"
+            onCommit={(text) => {
+              setPayee(text.trim() || payee)
+              setEditing(false)
+            }}
+            onCancel={() => setEditing(false)}
+          />
+        ) : (
+          <CellButton className="font-medium" onClick={() => setEditing(true)}>
+            {payee}
+          </CellButton>
+        )}
+        <CellButton open>Restaurants</CellButton>
+        <CellText className="text-text-muted">Transfer</CellText>
+        <CellButton align="end">
+          <Money amount={-6.5} signed className="font-semibold" />
+        </CellButton>
+      </div>
+    </Labelled>
   )
 }
 
@@ -508,6 +549,7 @@ function ChoicesSection() {
             {accounts.map((a) => (
               <MenuOption key={a.value} label={a.label} detail={a.detail} icon={a.icon} selected={a.value === account} onSelect={() => setAccount(a.value)} />
             ))}
+            <MenuOption label="Savings ••7781" detail="Disabled: already the other side of the transfer" icon="savings" disabled onSelect={() => {}} />
           </div>
         </Labelled>
         <FilterChipDemo />
@@ -667,6 +709,7 @@ function MoneySection() {
 
 function DialogsSection() {
   const [open, setOpen] = useState(false)
+  const [screen, setScreen] = useState(false)
   const toast = useToast()
 
   return (
@@ -682,7 +725,27 @@ function DialogsSection() {
         <Button variant="secondary" onClick={() => toast('Archived Visa', () => {})}>
           Show a toast
         </Button>
+        <Button variant="secondary" onClick={() => setScreen(true)}>
+          Open a full screen (phone)
+        </Button>
       </div>
+      <FullScreen
+        open={screen}
+        title="Transaction"
+        onCancel={() => setScreen(false)}
+        action={
+          <Button variant="quiet" onClick={() => setScreen(false)}>
+            Save
+          </Button>
+        }
+      >
+        <div className="flex flex-col gap-4">
+          <Field label="Payee">
+            <Input defaultValue="Blue Bottle Coffee" />
+          </Field>
+          <p className="text-caption text-text-muted">Phone screens that change one thing, such as a transaction: Cancel on the left, Save on the right, only the body scrolls.</p>
+        </div>
+      </FullScreen>
       <Dialog open={open} onClose={() => setOpen(false)} title="Add account">
         <div className="flex flex-col gap-4">
           <Field label="Name">
@@ -772,6 +835,28 @@ function PatternsSection() {
   return (
     <Section id="patterns" title="Patterns" note="How the pieces combine on a screen.">
       <div className="grid gap-5 md:grid-cols-2">
+        <Labelled label="Form rows (phone edit screens) · a card of rows, the label on the left and a box filling the rest; quiet boxes and dropdowns show their border once touched" stretch>
+          <div className={FORM_ROWS}>
+            <label className={FORM_ROW}>
+              <span className={FORM_ROW_LABEL}>Payee</span>
+              <Input quiet defaultValue="Blue Bottle Coffee" />
+            </label>
+            <div className={FORM_ROW}>
+              <span className={FORM_ROW_LABEL}>Account</span>
+              <button type="button" className={DROPDOWN_BUTTON_QUIET}>
+                <CategoryIcon icon="card" size="menu" />
+                <span className="min-w-0 flex-1 truncate">Visa</span>
+                <span aria-hidden="true" className="text-caption text-text-faint">
+                  ▾
+                </span>
+              </button>
+            </div>
+            <label className={FORM_ROW}>
+              <span className={FORM_ROW_LABEL}>Notes</span>
+              <Input quiet placeholder="Optional" />
+            </label>
+          </div>
+        </Labelled>
         <Labelled label="Settings rows · label left, control right, small buttons" stretch>
           <div className="flex flex-col rounded-lg border border-border bg-surface md:px-4">
             <label className={SETTINGS_ROW + ' cursor-pointer'}>

@@ -55,11 +55,14 @@ export function Popover({ role, label, align, width, onClose, onKeyDown, activeD
       panel.style.left = `${Math.max(GAP, left)}px`
     }
     place()
-    // Follows the trigger when a dialog or the page scrolls
-    window.addEventListener('scroll', place, true)
+    // Follows the trigger when a dialog or the page scrolls; the panel's own scrolling must not re-measure it, which would jump it back to the top
+    const follow = (e: Event) => {
+      if (!panel.contains(e.target as Node)) place()
+    }
+    window.addEventListener('scroll', follow, true)
     window.addEventListener('resize', place)
     return () => {
-      window.removeEventListener('scroll', place, true)
+      window.removeEventListener('scroll', follow, true)
       window.removeEventListener('resize', place)
     }
   }, [align])

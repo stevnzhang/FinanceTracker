@@ -7,9 +7,14 @@ import type { IconName } from './icons'
 export const MENU_PANEL = 'z-10 flex flex-col rounded-lg border border-border bg-surface p-1.5 shadow-popover'
 
 /** A field-sized button that opens a dropdown, the same height as an input */
-export const DROPDOWN_BUTTON =
-  'flex h-13 w-full cursor-pointer items-center gap-2 rounded-lg border border-border-control bg-surface px-4 text-left text-body text-text ' +
+const DROPDOWN_BOX =
+  'flex h-13 w-full cursor-pointer items-center gap-2 rounded-lg border bg-surface px-4 text-left text-body text-text ' +
   'md:h-11 md:gap-1.5 md:rounded-md md:px-2.5'
+
+export const DROPDOWN_BUTTON = DROPDOWN_BOX + ' border-border-control'
+
+/** No border until hovered or open, like a quiet Input, for the rows of an edit screen */
+export const DROPDOWN_BUTTON_QUIET = DROPDOWN_BOX + ' border-transparent hover:border-border-control aria-expanded:border-border-control'
 
 type MenuOptionProps = {
   id?: string
@@ -22,11 +27,13 @@ type MenuOptionProps = {
   selected?: boolean
   /** Highlighted by the arrow keys */
   active?: boolean
+  /** Shown faded and can't be picked, such as the account already on the other side of a transfer */
+  disabled?: boolean
   onSelect: () => void
 }
 
 /** One row of a dropdown list or picker sheet; 64px on phone, 44px on desktop */
-export function MenuOption({ id, label, detail, icon, iconKind, selected = false, active = false, onSelect }: MenuOptionProps) {
+export function MenuOption({ id, label, detail, icon, iconKind, selected = false, active = false, disabled = false, onSelect }: MenuOptionProps) {
   return (
     <button
       id={id}
@@ -34,12 +41,15 @@ export function MenuOption({ id, label, detail, icon, iconKind, selected = false
       role="option"
       aria-selected={selected}
       tabIndex={-1}
+      disabled={disabled}
       // Keeps focus in the field or list, so it doesn't close before the click lands
       onMouseDown={(e: MouseEvent) => e.preventDefault()}
       onClick={onSelect}
       className={
-        'flex min-h-16 w-full shrink-0 cursor-pointer items-center gap-3 rounded-lg px-3 text-left text-body md:min-h-11 md:gap-2.5 md:rounded-sm md:px-2.5 md:text-label ' +
-        (selected ? 'bg-accent-tint font-semibold' : active ? 'bg-surface-hover' : 'hover:bg-surface-hover')
+        'flex min-h-16 w-full shrink-0 items-center gap-3 rounded-lg px-3 text-left text-body md:min-h-11 md:gap-2.5 md:rounded-sm md:px-2.5 md:text-label ' +
+        (disabled
+          ? 'cursor-default text-text-faint'
+          : 'cursor-pointer ' + (selected ? 'bg-accent-tint font-semibold' : active ? 'bg-surface-hover' : 'hover:bg-surface-hover'))
       }
     >
       {icon && <CategoryIcon icon={icon} kind={iconKind} size="menu" />}

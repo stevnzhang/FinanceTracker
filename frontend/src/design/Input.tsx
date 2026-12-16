@@ -2,13 +2,19 @@ import type { InputHTMLAttributes, ReactNode } from 'react'
 import { Icon } from './Icon'
 
 const CONTROL =
-  'h-13 w-full rounded-lg border border-border-control bg-surface px-4 text-field text-text outline-none ' +
+  'h-13 w-full rounded-lg border bg-surface px-4 text-field text-text outline-none ' +
   'focus:border-2 focus:border-accent aria-invalid:border-2 aria-invalid:border-warning ' +
   'disabled:bg-surface-subtle disabled:text-text-muted md:h-11 md:rounded-md md:px-3.5'
 
+type InputProps = InputHTMLAttributes<HTMLInputElement> & {
+  /** No border until hovered or focused, for a box inside a card of rows */
+  quiet?: boolean
+}
+
 /** A one-line text box; phone 52px, desktop 44px; aria-invalid gives it the error border */
-export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
-  return <input className={`${CONTROL} ${className ?? ''}`} {...props} />
+export function Input({ quiet = false, className, ...props }: InputProps) {
+  const border = quiet ? 'border-transparent hover:border-border-control' : 'border-border-control'
+  return <input className={`${CONTROL} ${border} ${className ?? ''}`} {...props} />
 }
 
 type FieldProps = {

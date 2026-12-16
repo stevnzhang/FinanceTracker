@@ -12,6 +12,22 @@ export type Payee = components['schemas']['PayeeResponse']
 export type Category = components['schemas']['CategoryResponse']
 
 const LAST_ACCOUNT = 'quick-add-account'
+const MAX_MATCHES = 5
+
+/** Active payees whose name holds the typed text, those starting with it first */
+export function matchPayees(payees: Payee[], typed: string): Payee[] {
+  const query = typed.trim().toLowerCase()
+  return payees
+    .filter((p) => !p.archived && !p.mergedIntoId && p.name.toLowerCase().includes(query))
+    .sort((a, b) => Number(!a.name.toLowerCase().startsWith(query)) - Number(!b.name.toLowerCase().startsWith(query)))
+    .slice(0, MAX_MATCHES)
+}
+
+/** The active payee with exactly this name, any case */
+export function payeeNamed(payees: Payee[], name: string): Payee | undefined {
+  const wanted = name.trim().toLowerCase()
+  return payees.find((p) => !p.mergedIntoId && !p.archived && p.name.toLowerCase() === wanted)
+}
 
 /** The account used last on this device, which the next entry starts with */
 export const rememberedAccount = () => localStorage.getItem(LAST_ACCOUNT)

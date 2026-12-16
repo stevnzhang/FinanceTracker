@@ -23,3 +23,12 @@ export function amountValue(text: string): number | null {
   const value = Number(finishedAmount(text))
   return Number.isFinite(value) && value > 0 ? value : null
 }
+
+/** An amount typed into a table cell: a leading + or − sets the sign, otherwise it keeps the given one; null when empty or zero */
+export function signedAmountValue(text: string, sign: 1 | -1): number | null {
+  const trimmed = text.trim()
+  const value = amountValue(typedAmount(trimmed))
+  if (value === null) return null
+  const typed = trimmed.startsWith('+') ? 1 : /^[-−]/.test(trimmed) ? -1 : sign
+  return typed * value
+}

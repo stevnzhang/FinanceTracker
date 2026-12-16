@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Button } from '../../design/Button'
 import { addDays, dayHeader, monthLabel, shortDay } from '../../design/dates'
 import { FilterChip, type FilterGroup } from '../../design/FilterChip'
+import type { OptionGroup } from '../../design/GroupedList'
 import { Icon } from '../../design/Icon'
 import { ICONS, type IconName } from '../../design/icons'
 import { SettingsLink } from '../../app/AppShell'
@@ -13,10 +14,13 @@ import { Skeleton, SkeletonRow } from '../../design/Skeleton'
 import { useIsDesktop } from '../../design/useIsDesktop'
 import { useAccounts, useCategories, usePayees, useToday } from '../ledger/useLedger'
 import { useQuickAdd } from '../quick-add/useQuickAdd'
-import type { Category } from '../quick-add/useQuickAddData'
+import { useAccountChoices, type Category } from '../quick-add/useQuickAddData'
+import type { RowEditor } from './EditCells'
+import { EditTransaction } from './EditTransaction'
 import { PhoneFilterBar } from './PhoneFilters'
 import { TransactionListRow, TransactionTableHeader, TransactionTableRow, type RowNames } from './TransactionRow'
 import { TYPE_OPTIONS, useFilterChoices, type SetFilters } from './useFilterChoices'
+import { useTransactionEdits, type EditProblem } from './useTransactionEdits'
 import {
   byDay,
   useTransactionFilters,
@@ -25,6 +29,7 @@ import {
   useTransactionTotals,
   type Filters,
   type SortOrder,
+  type Transaction,
 } from './useTransactions'
 
 /** Today, Yesterday, then the weekday and date */
@@ -36,6 +41,19 @@ function dayLabel(day: string, today: string, short: boolean) {
 
 const NEXT_SORT: Record<SortOrder, SortOrder> = { newest: 'high', oldest: 'high', high: 'low', low: 'newest' }
 
+// A transfer is listed once, by either side, so its group keeps the row in place while an edit swaps the side shown
+const rowKey = (t: Transaction) => t.transferGroupId ?? t.id
+
+/** The categories an entry can be given, as the desktop Category cell lists them */
+function categoryGroups(categories: Category[]): OptionGroup<string>[] {
+  const usable = categories.filter((c) => !c.archived && !c.mergedIntoId && c.role === null)
+  const option = (c: Category) => ({ value: c.id, label: c.name, icon: iconOf(c), income: c.kind === 'Income' })
+  return [
+    { label: 'Spending', options: usable.filter((c) => c.kind === 'Expense').map(option) },
+    { label: 'Income', income: true, options: usable.filter((c) => c.kind === 'Income').map(option) },
+  ]
+}
+
 export function TransactionsPage() {
   const desktop = useIsDesktop()
   const today = useToday()
@@ -45,6 +63,9 @@ export function TransactionsPage() {
   const accounts = useAccounts()
   const categories = useCategories()
   const payees = usePayees()
+  const choices = useAccountChoices(today)
+  const edits = useTransactionEdits()
+  const [editing, setEditing] = useState<Transaction | null>(null)
 
   const names = useMemo<RowNames | null>(
     () =>
@@ -57,6 +78,18 @@ export function TransactionsPage() {
         : null,
     [accounts.data, categories.data, payees.data],
   )
+
+  const editor: RowEditor | undefined =
+    names && categories.data
+      ? {
+          edits,
+          payees: payees.data ?? [],
+          categories: categoryGroups(categories.data),
+          entryAccounts: choices.accounts.filter((a) => a.trackedBy === 'Transactions').map(choices.choice),
+          transferAccounts: choices.accounts.map(choices.choice),
+          accountName: (id) => names.accounts.get(id)?.name ?? 'Another account',
+        }
+      : undefined
 
   const failed = list.isError || accounts.isError || categories.isError || payees.isError
   const retry = () => {
@@ -98,7 +131,7 @@ export function TransactionsPage() {
       rows = (
         <div className={LIST_CARD}>
           {items.map((t) => (
-            <TransactionListRow key={t.id} transaction={t} names={names} accountChosen={accountChosen} date={shortDay(t.date, today)} />
+            <TransactionListRow key={rowKey(t)} transaction={t} names={names} accountChosen={accountChosen} date={shortDay(t.date, today)} onOpen={setEditing} />
           ))}
         </div>
       )
@@ -108,7 +141,7 @@ export function TransactionsPage() {
           <h2 className={DAY_HEADER}>{dayLabel(day.date, today, true)}</h2>
           <div className={LIST_CARD}>
             {day.items.map((t) => (
-              <TransactionListRow key={t.id} transaction={t} names={names} accountChosen={accountChosen} />
+              <TransactionListRow key={rowKey(t)} transaction={t} names={names} accountChosen={accountChosen} onOpen={setEditing} />
             ))}
           </div>
         </div>
@@ -119,10 +152,12 @@ export function TransactionsPage() {
         <PhoneHeader filters={filters} onSearch={onSearch} />
         <PhoneFilterBar filters={filters} sort={sort} set={set} today={today} />
         <Summary filters={filters} className="text-caption" />
+        {edits.problem && <ProblemLine problem={edits.problem} onDismiss={edits.dismiss} />}
         <section aria-label="Transactions" aria-busy={list.isFetching} className={'flex flex-col gap-1.5 transition-opacity ' + dimmed}>
           {rows}
           {more && <div className={LIST_CARD}>{more}</div>}
         </section>
+        {editing && names && <EditTransaction key={editing.id} transaction={editing} names={names} edits={edits} onClose={() => setEditing(null)} />}
       </div>
     )
   }
@@ -135,7 +170,7 @@ export function TransactionsPage() {
     body = (
       <div className="flex flex-col px-2 py-1.5">
         {items.map((t) => (
-          <TransactionTableRow key={t.id} transaction={t} names={names} accountChosen={accountChosen} date={shortDay(t.date, today)} />
+          <TransactionTableRow key={rowKey(t)} transaction={t} names={names} accountChosen={accountChosen} date={shortDay(t.date, today)} editor={editor} />
         ))}
       </div>
     )
@@ -145,7 +180,7 @@ export function TransactionsPage() {
         <h2 className={DAY_HEADER}>{dayLabel(day.date, today, false)}</h2>
         <div className="flex flex-col px-2 pb-1.5">
           {day.items.map((t) => (
-            <TransactionTableRow key={t.id} transaction={t} names={names} accountChosen={accountChosen} />
+            <TransactionTableRow key={rowKey(t)} transaction={t} names={names} accountChosen={accountChosen} editor={editor} />
           ))}
         </div>
       </div>
@@ -167,6 +202,7 @@ export function TransactionsPage() {
         <FilterBar filters={filters} today={today} set={set} narrowed={narrowed} onClear={clear} />
         <Summary filters={filters} className="text-label" />
       </div>
+      {edits.problem && <ProblemLine problem={edits.problem} onDismiss={edits.dismiss} />}
       <section aria-label="Transactions" aria-busy={list.isFetching} className={'rounded-lg border border-border bg-surface transition-opacity ' + dimmed}>
         <TransactionTableHeader amountSort={amountSort} onSortAmount={() => set({ sort: NEXT_SORT[sort] })} />
         {body}
@@ -317,6 +353,24 @@ function FilterBar({ filters, today, set, narrowed, onClear }: FilterBarProps) {
           Clear
         </Button>
       )}
+    </div>
+  )
+}
+
+/** A save that failed: the reason, Try again when the server couldn't be reached, and Dismiss */
+function ProblemLine({ problem, onDismiss }: { problem: EditProblem; onDismiss: () => void }) {
+  return (
+    <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-label text-warning">
+      <span>Not saved: {problem.message}</span>
+      {problem.retry && (
+        <Button variant="quiet" size="small" onClick={problem.retry}>
+          <Icon name="retry" size={16} />
+          Try again
+        </Button>
+      )}
+      <Button variant="quiet" size="small" onClick={onDismiss}>
+        Dismiss
+      </Button>
     </div>
   )
 }

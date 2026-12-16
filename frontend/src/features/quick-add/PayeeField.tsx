@@ -1,9 +1,8 @@
-import { useId, useState, type KeyboardEvent } from 'react'
+import { useId, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Field, Input } from '../../design/Input'
 import { MENU_PANEL, MenuOption } from '../../design/Menu'
-import type { Payee } from './useQuickAddData'
-
-const MAX_MATCHES = 5
+import { FORM_ROW, FORM_ROW_LABEL } from '../../design/patterns'
+import { matchPayees, type Payee } from './useQuickAddData'
 
 type PayeeFieldProps = {
   /** What is typed, and the payee's id once one is picked */
@@ -15,28 +14,27 @@ type PayeeFieldProps = {
   frequent: Payee[]
   categoryName: (id: string | null) => string | undefined
   desktop: boolean
+  /** As a row of a phone edit screen: the label on the left and a box with no border until touched */
+  row?: boolean
 }
 
 /** Type-ahead over your payees; empty, it offers your most frequent ones (a list on desktop, buttons on phone) */
-export function PayeeField({ value, onType, onPick, payees, frequent, categoryName, desktop }: PayeeFieldProps) {
+export function PayeeField({ value, onType, onPick, payees, frequent, categoryName, desktop, row = false }: PayeeFieldProps) {
   const listId = useId()
   const [focused, setFocused] = useState(false)
   const [dismissed, setDismissed] = useState(false)
   const [active, setActive] = useState(-1)
 
   const query = value.name.trim().toLowerCase()
-  const matches = query
-    ? payees
-        .filter((p) => !p.archived && !p.mergedIntoId && p.name.toLowerCase().includes(query))
-        .sort((a, b) => Number(!a.name.toLowerCase().startsWith(query)) - Number(!b.name.toLowerCase().startsWith(query)))
-        .slice(0, MAX_MATCHES)
-    : frequent
+  const matches = query ? matchPayees(payees, query) : frequent
   const showList = focused && !dismissed && value.id === null && (query !== '' || (desktop && matches.length > 0))
   const footer = !query
     ? 'Your most frequent payees (last 60 days)'
     : matches.length
       ? '↑↓ to choose · Enter to pick'
-      : `New payee “${value.name.trim()}”: pick a category below`
+      : row
+        ? `New payee “${value.name.trim()}”`
+        : `New payee “${value.name.trim()}”: pick a category below`
 
   const pick = (p: Payee) => {
     onPick(p)
@@ -57,8 +55,9 @@ export function PayeeField({ value, onType, onPick, payees, frequent, categoryNa
 
   return (
     <div className="relative flex flex-col gap-2">
-      <Field label="Payee">
+      <Wrap row={row}>
         <Input
+          quiet={row}
           role="combobox"
           aria-expanded={showList}
           aria-controls={listId}
@@ -76,9 +75,9 @@ export function PayeeField({ value, onType, onPick, payees, frequent, categoryNa
           onBlur={() => setFocused(false)}
           onKeyDown={keys}
         />
-      </Field>
+      </Wrap>
       {showList && (
-        <div id={listId} role="listbox" aria-label="Payees" className={`${MENU_PANEL} absolute inset-x-0 top-full mt-1.5`}>
+        <div id={listId} role="listbox" aria-label="Payees" className={`${MENU_PANEL} absolute top-full mt-1.5 ${row ? 'inset-x-2.5' : 'inset-x-0'}`}>
           {matches.map((p, i) => (
             <MenuOption
               key={p.id}
@@ -110,5 +109,16 @@ export function PayeeField({ value, onType, onPick, payees, frequent, categoryNa
         </div>
       )}
     </div>
+  )
+}
+
+// Labelled above the box as a form field, or on its left as a row
+function Wrap({ row, children }: { row: boolean; children: ReactNode }) {
+  if (!row) return <Field label="Payee">{children}</Field>
+  return (
+    <label className={FORM_ROW}>
+      <span className={FORM_ROW_LABEL}>Payee</span>
+      {children}
+    </label>
   )
 }

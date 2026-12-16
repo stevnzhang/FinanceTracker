@@ -13,3 +13,11 @@ export const DAY_HEADER = 'flex h-9.5 items-end px-1 pb-1.5 text-label font-semi
 
 /** A phone list's card: rows with lines between them, as each day's transactions */
 export const LIST_CARD = 'overflow-hidden rounded-lg border border-border bg-surface'
+
+/** A card of form rows on a phone edit screen, with lines between the rows; it doesn't clip, so suggestions can hang below a row */
+export const FORM_ROWS = 'flex flex-col divide-y divide-divider rounded-lg border border-border bg-surface'
+
+/** One row of FORM_ROWS: its label on the left (FORM_ROW_LABEL), its box filling the rest */
+export const FORM_ROW = 'flex min-h-16 items-center gap-2 px-2.5 py-1.5'
+
+export const FORM_ROW_LABEL = 'w-20 shrink-0 pl-1 text-body text-text-muted'

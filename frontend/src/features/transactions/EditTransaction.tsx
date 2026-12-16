@@ -1,0 +1,274 @@
+import { useId, useState, type FormEvent } from 'react'
+import { AmountInput } from '../../design/AmountInput'
+import { amountValue } from '../../design/amount'
+import { Button } from '../../design/Button'
+import { CategoryIcon } from '../../design/CategoryIcon'
+import { DatePicker } from '../../design/DatePicker'
+import { entryDate } from '../../design/dates'
+import { FullScreen } from '../../design/FullScreen'
+import { Icon } from '../../design/Icon'
+import { ICONS, type IconName } from '../../design/icons'
+import { Input } from '../../design/Input'
+import { DROPDOWN_BUTTON_QUIET } from '../../design/Menu'
+import { moneyText } from '../../design/moneyText'
+import { FORM_ROW, FORM_ROW_LABEL, FORM_ROWS } from '../../design/patterns'
+import { Picker } from '../../design/Picker'
+import { SegmentedControl } from '../../design/SegmentedControl'
+import { Skeleton } from '../../design/Skeleton'
+import { useCategories, usePayees, useToday } from '../ledger/useLedger'
+import { CategoryGrid } from '../quick-add/CategoryGrid'
+import { PayeeField } from '../quick-add/PayeeField'
+import { TransferFields } from '../quick-add/TransferFields'
+import { payeeNamed, useAccountChoices, type Category } from '../quick-add/useQuickAddData'
+import type { RowNames } from './TransactionRow'
+import { transferBody, type EntryChange, type TransactionEdits, type TransferChange } from './useTransactionEdits'
+import type { Transaction } from './useTransactions'
+
+type EditTransactionProps = {
+  transaction: Transaction
+  names: RowNames
+  edits: TransactionEdits
+  onClose: () => void
+}
+
+/** Phone: the whole screen to change a transaction; nothing is focused until you tap what to change, and Save sends only what changed */
+export function EditTransaction({ transaction: t, names, edits, onClose }: EditTransactionProps) {
+  const formId = useId()
+  const today = useToday()
+  const choices = useAccountChoices(today)
+  const categories = useCategories()
+  const payees = usePayees()
+
+  const transfer = t.transferGroupId !== null
+  const split = t.lines.length > 1
+  const sides = transfer ? transferBody(t) : null
+  const current = split ? null : (t.lines[0]?.categoryId ?? null)
+
+  const [sign, setSign] = useState<'out' | 'in'>(t.amount < 0 ? 'out' : 'in')
+  const [amount, setAmount] = useState(Math.abs(t.amount).toFixed(2))
+  const [payee, setPayee] = useState({ name: (t.payeeId && names.payees.get(t.payeeId)?.name) || '', id: t.payeeId })
+  const [categoryId, setCategoryId] = useState(current)
+  const [accountId, setAccountId] = useState(t.accountId)
+  const [fromId, setFromId] = useState(sides?.fromAccountId ?? '')
+  const [toId, setToId] = useState(sides?.toAccountId ?? '')
+  const [date, setDate] = useState(t.date)
+  const [note, setNote] = useState(t.notes ?? '')
+  const [busy, setBusy] = useState(false)
+  const [picking, setPicking] = useState(false)
+
+  const all = categories.data ?? []
+  // Archived categories are left out, unless the transaction already has one
+  const usable = all.filter((c) => (!c.archived && !c.mergedIntoId && c.role === null) || c.id === current)
+  const spending = usable.filter((c) => c.kind === 'Expense')
+  const income = usable.filter((c) => c.kind === 'Income')
+  const groups = [
+    { label: 'Spending', categories: spending },
+    { label: 'Income', income: true, categories: income },
+  ]
+  const category = all.find((c) => c.id === categoryId)
+  const entryAccounts = choices.accounts.filter((a) => a.trackedBy === 'Transactions' || a.id === t.accountId)
+  const account = choices.accounts.find((a) => a.id === accountId)
+  const choice = (id: string) => {
+    const a = choices.accounts.find((x) => x.id === id)
+    return a ? choices.choice(a) : undefined
+  }
+
+  const value = amountValue(amount)
+  const signed = value === null ? null : sign === 'out' ? -value : value
+  const ready = transfer ? fromId !== '' && toId !== '' && fromId !== toId : payee.name.trim() !== '' && (split || categoryId !== null)
+  const canSave = value !== null && ready && !busy
+
+  const cancel = () => {
+    edits.dismiss()
+    onClose()
+  }
+
+  const save = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!canSave || value === null || signed === null) return
+    const notes = note.trim() || null
+    let saving: Promise<boolean> | null = null
+    if (transfer && sides) {
+      const change: TransferChange = {}
+      if (fromId !== sides.fromAccountId) change.fromAccountId = fromId
+      if (toId !== sides.toAccountId) change.toAccountId = toId
+      if (value !== sides.amount) change.amount = value
+      if (date !== t.date) change.date = date
+      if (notes !== t.notes) change.notes = notes
+      if (Object.keys(change).length) saving = edits.changeTransfer(t, change, `Saved transfer of ${moneyText(value)}`)
+    } else {
+      const change: EntryChange = {}
+      const name = payee.name.trim()
+      const payeeId = payee.id ?? payeeNamed(payees.data ?? [], name)?.id ?? null
+      if (payeeId === null || payeeId !== t.payeeId) change.payee = { id: payeeId, name }
+      if (!split && signed !== t.amount) change.amount = signed
+      if (!split && categoryId !== null && categoryId !== current) change.categoryId = categoryId
+      if (accountId !== t.accountId) change.accountId = accountId
+      if (date !== t.date) change.date = date
+      if (notes !== t.notes) change.notes = notes
+      if (Object.keys(change).length) saving = edits.changeEntry(t, change, `Saved ${name} ${moneyText(split ? t.amount : signed, { signed: true })}`)
+    }
+    if (!saving) return onClose()
+    setBusy(true)
+    const saved = await saving
+    setBusy(false)
+    if (saved) onClose()
+  }
+
+  const dropdownEnd = (
+    <span aria-hidden="true" className="text-caption text-text-faint">
+      ▾
+    </span>
+  )
+  const body = !choices.ready || !categories.data ? (
+    <div className="flex flex-col gap-4">
+      <Skeleton className="h-12 w-full rounded-lg" />
+      <Skeleton className="mx-auto h-16 w-56 rounded-lg" />
+      <Skeleton className="h-64 w-full rounded-lg" />
+    </div>
+  ) : (
+    <form id={formId} onSubmit={save} className="flex flex-col gap-4">
+      {!transfer && !split && (
+        <SegmentedControl
+          label="Money direction"
+          options={[
+            { value: 'out', label: 'Spent' },
+            { value: 'in', label: 'Received' },
+          ]}
+          value={sign}
+          onChange={setSign}
+        />
+      )}
+      <div className="flex flex-col items-center gap-1">
+        <AmountInput
+          size="big"
+          aria-label="Amount"
+          value={amount}
+          onChange={setAmount}
+          sign={transfer ? '' : sign === 'out' ? '−' : '+'}
+          disabled={split}
+          className={transfer ? 'text-transfer-ink' : sign === 'in' ? 'text-accent' : ''}
+        />
+        {split && <span className="text-caption text-text-muted">Split across categories</span>}
+      </div>
+
+      {transfer && (
+        <TransferFields
+          options={choices.accounts.map(choices.choice)}
+          from={choice(fromId)}
+          to={choice(toId)}
+          onFrom={setFromId}
+          onTo={setToId}
+          onSwap={() => {
+            setFromId(toId)
+            setToId(fromId)
+          }}
+          desktop={false}
+        />
+      )}
+
+      <div className={FORM_ROWS}>
+        {!transfer && (
+          <>
+            <PayeeField
+              row
+              value={payee}
+              onType={(name) => setPayee({ name, id: null })}
+              onPick={(p) => {
+                setPayee({ name: p.name, id: p.id })
+                // An existing payee brings its usual category, which can still be changed
+                const usual = usable.find((c) => c.id === p.defaultCategoryId && !c.archived)
+                if (usual && !split) setCategoryId(usual.id)
+              }}
+              payees={payees.data ?? []}
+              frequent={[]}
+              categoryName={(id) => all.find((c) => c.id === id)?.name}
+              desktop={false}
+            />
+            <button
+              type="button"
+              aria-expanded={picking}
+              disabled={split}
+              onClick={() => setPicking(!picking)}
+              className={FORM_ROW + ' w-full cursor-pointer text-left disabled:cursor-default'}
+            >
+              <span className={FORM_ROW_LABEL}>Category</span>
+              <span className="flex min-w-0 flex-1 items-center gap-2 border border-transparent px-4 text-field">
+                {category && <CategoryIcon icon={iconOf(category)} kind={category.kind === 'Income' ? 'income' : 'expense'} size="menu" />}
+                <span className={'min-w-0 flex-1 truncate ' + (category || split ? '' : 'text-text-muted')}>{split ? 'Split' : (category?.name ?? 'Pick a category')}</span>
+                {!split && <Icon name="chevronDown" size={18} className={'text-chevron transition-transform ' + (picking ? 'rotate-180' : '')} />}
+              </span>
+            </button>
+            {picking && (
+              <div className="px-3.5 py-3">
+                <CategoryGrid
+                  hideLabel
+                  groups={groups}
+                  value={categoryId}
+                  onChange={(id) => {
+                    setCategoryId(id)
+                    setPicking(false)
+                  }}
+                />
+              </div>
+            )}
+            <div className={FORM_ROW}>
+              <span className={FORM_ROW_LABEL}>Account</span>
+              <span className="min-w-0 flex-1">
+                <Picker title="Account" options={entryAccounts.map(choices.choice)} value={accountId} onChange={setAccountId}>
+                  {(trigger) => (
+                    <button type="button" aria-label={`Account: ${account?.name ?? ''}`} {...trigger} className={DROPDOWN_BUTTON_QUIET}>
+                      {account && <CategoryIcon icon={choices.choice(account).icon ?? 'misc'} size="menu" />}
+                      <span className="min-w-0 flex-1 truncate">{account?.name}</span>
+                      {dropdownEnd}
+                    </button>
+                  )}
+                </Picker>
+              </span>
+            </div>
+          </>
+        )}
+        <div className={FORM_ROW}>
+          <span className={FORM_ROW_LABEL}>Date</span>
+          <span className="min-w-0 flex-1">
+            <DatePicker title="Date" value={date} today={today} onChange={setDate}>
+              {(trigger) => (
+                <button type="button" aria-label={`Date: ${entryDate(date, today)}`} {...trigger} className={DROPDOWN_BUTTON_QUIET}>
+                  <span className="min-w-0 flex-1 truncate">{entryDate(date, today)}</span>
+                  {dropdownEnd}
+                </button>
+              )}
+            </DatePicker>
+          </span>
+        </div>
+        <label className={FORM_ROW}>
+          <span className={FORM_ROW_LABEL}>Notes</span>
+          <Input quiet value={note} onChange={(e) => setNote(e.target.value)} placeholder="Optional" />
+        </label>
+      </div>
+
+      {edits.problem && (
+        <p role="alert" className="text-caption text-warning">
+          Not saved: {edits.problem.message}
+        </p>
+      )}
+    </form>
+  )
+
+  return (
+    <FullScreen
+      open
+      title="Transaction"
+      onCancel={cancel}
+      action={
+        <Button type="submit" form={formId} variant="quiet" disabled={!canSave}>
+          Save
+        </Button>
+      }
+    >
+      {body}
+    </FullScreen>
+  )
+}
+
+const iconOf = (c: Category): IconName => (c.icon in ICONS ? (c.icon as IconName) : 'misc')

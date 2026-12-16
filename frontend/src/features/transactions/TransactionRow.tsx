@@ -1,10 +1,12 @@
 import { CategoryIcon } from '../../design/CategoryIcon'
+import { CellText } from '../../design/EditableCell'
 import { Icon } from '../../design/Icon'
 import { ICONS, type IconName } from '../../design/icons'
 import { Money } from '../../design/Money'
 import { SortHeader } from '../../design/SortHeader'
 import type { Account } from '../accounts/accountTypes'
 import type { Category, Payee } from '../quick-add/useQuickAddData'
+import { AccountCell, AmountCell, CategoryCell, PayeeCell, TransferCell, type RowEditor } from './EditCells'
 import type { Transaction } from './useTransactions'
 
 /** Names of everything a row refers to, by id */
@@ -25,6 +27,10 @@ type RowText = {
   transfer: boolean
   /** Transfers, opening balances and adjustments are neither spending nor income, so their amounts are neutral */
   neutral: boolean
+  /** Opening balances, adjustments and anything in an archived account can't be changed here */
+  editable: boolean
+  /** Divided across categories, so its category and amount aren't changed in the list */
+  split: boolean
 }
 
 const iconOf = (c: Category | undefined): IconName => (c && c.icon in ICONS ? (c.icon as IconName) : 'misc')
@@ -32,6 +38,7 @@ const iconOf = (c: Category | undefined): IconName => (c && c.icon in ICONS ? (c
 /** What a row says: a transfer reads From → To, whichever of its two sides is shown */
 function describe(t: Transaction, names: RowNames): RowText {
   const accountName = (id: string | null) => (id && names.accounts.get(id)?.name) || 'Another account'
+  const open = (id: string | null) => !id || !names.accounts.get(id)?.archived
   if (t.transferGroupId) {
     const [from, to] = t.amount < 0 ? [t.accountId, t.transferAccountId] : [t.transferAccountId, t.accountId]
     return {
@@ -43,6 +50,8 @@ function describe(t: Transaction, names: RowNames): RowText {
       account: `${accountName(from)} → ${accountName(to)}`,
       transfer: true,
       neutral: true,
+      editable: open(from) && open(to),
+      split: false,
     }
   }
   const split = t.lines.length > 1
@@ -59,6 +68,8 @@ function describe(t: Transaction, names: RowNames): RowText {
     account: accountName(t.accountId),
     transfer: false,
     neutral: !!category?.role,
+    editable: !category?.role && open(t.accountId),
+    split,
   }
 }
 
@@ -75,35 +86,60 @@ function Amount({ transaction: t, text, accountChosen }: { transaction: Transact
   return <Money amount={t.amount} signed transfer={text.neutral} className="font-semibold" />
 }
 
-/** Desktop table row: payee with its icon and note, category, account, amount; date first when sorted by amount */
-export function TransactionTableRow({ transaction: t, names, accountChosen, date }: RowProps & { date?: string }) {
+/** Desktop table row: payee with its icon and note, category, account, amount; date first when sorted by amount. With an editor, each cell changes in place */
+export function TransactionTableRow({ transaction: t, names, accountChosen, date, editor }: RowProps & { date?: string; editor?: RowEditor }) {
   const text = describe(t, names)
+  const edit = text.editable ? editor : undefined
+  const amount = <Amount transaction={t} text={text} accountChosen={accountChosen} />
+  const payeeLook = text.payeeQuiet ? 'text-text-muted' : 'font-medium'
   return (
     <div className={`grid h-12 items-center gap-x-1 rounded-md pr-3 hover:bg-surface-hover ${date ? 'grid-cols-transactions-dated' : 'grid-cols-transactions'}`}>
       {date && <span className="pl-3 text-label whitespace-nowrap text-text-muted">{date}</span>}
-      <span className="flex min-w-0 items-center gap-2 pl-3">
+      <span className="flex min-w-0 items-center gap-2.5 pl-3">
         <CategoryIcon icon={text.icon} kind={text.kind} size="row" />
-        <span className={'truncate pl-1 ' + (text.payeeQuiet ? 'text-text-muted' : 'font-medium')}>{text.payee}</span>
+        {edit && !text.transfer ? (
+          <PayeeCell transaction={t} editor={edit} label={text.payee} className={payeeLook} />
+        ) : (
+          <CellText className={payeeLook}>{text.payee}</CellText>
+        )}
         {t.notes && (
           <span role="img" aria-label={`Note: ${t.notes}`} title={t.notes} className="flex size-7 shrink-0 items-center justify-center text-text-muted">
             <Icon name="note" size={16} />
           </span>
         )}
       </span>
-      <span className={'truncate pl-2.5 ' + (text.transfer ? 'text-text-muted' : '')}>{text.category}</span>
-      <span className="truncate pl-2.5 text-label text-text-secondary">{text.account}</span>
-      <span className="pr-2.5 text-right">
-        <Amount transaction={t} text={text} accountChosen={accountChosen} />
-      </span>
+      {edit && !text.transfer && !text.split ? (
+        <CategoryCell transaction={t} editor={edit} label={text.category} />
+      ) : (
+        <CellText className={text.transfer ? 'text-text-muted' : ''}>{text.category}</CellText>
+      )}
+      {edit ? (
+        text.transfer ? (
+          <TransferCell transaction={t} editor={edit} label={text.account} />
+        ) : (
+          <AccountCell transaction={t} editor={edit} label={text.account} />
+        )
+      ) : (
+        <CellText className="text-label text-text-secondary">{text.account}</CellText>
+      )}
+      {edit && !text.split ? (
+        <AmountCell transaction={t} editor={edit}>
+          {amount}
+        </AmountCell>
+      ) : (
+        <CellText align="end">{amount}</CellText>
+      )}
     </div>
   )
 }
 
-/** Phone list row: icon, payee over category and account, amount; the date leads the second line when sorted by amount */
-export function TransactionListRow({ transaction: t, names, accountChosen, date }: RowProps & { date?: string }) {
+/** Phone list row: icon, payee over category and account, amount; the date leads the second line when sorted by amount. A row that can be changed opens with a tap and ends in › */
+export function TransactionListRow({ transaction: t, names, accountChosen, date, onOpen }: RowProps & { date?: string; onOpen?: (t: Transaction) => void }) {
   const text = describe(t, names)
-  return (
-    <div className="flex min-h-17 items-center gap-3 border-b border-divider px-3.5 py-2.5 last:border-0">
+  const opens = !!onOpen && text.editable
+  const look = 'flex min-h-17 w-full items-center gap-3 border-b border-divider px-3.5 py-2.5 text-left last:border-0'
+  const content = (
+    <>
       <CategoryIcon icon={text.icon} kind={text.kind} />
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className={'truncate ' + (text.payeeQuiet ? 'text-text-muted' : 'font-medium')}>{text.payee}</span>
@@ -113,7 +149,19 @@ export function TransactionListRow({ transaction: t, names, accountChosen, date 
         </span>
       </span>
       <Amount transaction={t} text={text} accountChosen={accountChosen} />
-    </div>
+      {/* Rows that can't open keep the space, so amounts stay lined up */}
+      {onOpen && (
+        <span aria-hidden="true" className={'-ml-1 text-title text-chevron ' + (opens ? '' : 'invisible')}>
+          ›
+        </span>
+      )}
+    </>
+  )
+  if (!opens) return <div className={look}>{content}</div>
+  return (
+    <button type="button" onClick={() => onOpen?.(t)} className={look + ' cursor-pointer'}>
+      {content}
+    </button>
   )
 }
 
@@ -132,7 +180,7 @@ export function TransactionTableHeader({ amountSort, onSortAmount }: HeaderProps
       className={`sticky top-0 z-1 grid h-10 items-center gap-x-1 rounded-t-lg border-b border-border bg-surface pr-5 pl-2 text-caption font-semibold text-text-muted ${amountSort ? 'grid-cols-transactions-dated' : 'grid-cols-transactions'}`}
     >
       {amountSort && <span className="pl-3">Date</span>}
-      <span className="pl-14">Payee</span>
+      <span className="pl-16">Payee</span>
       <span className="pl-2.5">Category</span>
       <span className="pl-2.5">Account</span>
       <span className="flex justify-end">
