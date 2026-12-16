@@ -44,6 +44,11 @@ export function monthLabel(day: string): string {
   return format(day, { month: 'long', year: 'numeric' })
 }
 
+/** Month pill on phone: "Jan 2027" */
+export function monthShort(day: string): string {
+  return format(day, { month: 'short', year: 'numeric' })
+}
+
 /** Short date in lists: "Jan 25", with the year when it isn't this year */
 export function shortDay(day: string, today: string): string {
   return format(day, { month: 'short', day: 'numeric', ...yearIfOther(day, today) })

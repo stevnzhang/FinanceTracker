@@ -78,25 +78,33 @@ function Sidebar() {
   )
 }
 
+// Screens with their own phone header, for buttons beside Settings
+const OWN_HEADER = ['/transactions']
+
 /** Phone: page title with Settings as a ⚙ at the top right of every tab; inner screens draw their own back link */
 function PhoneHeader() {
   const { pathname } = useLocation()
   const current = [...PLACES, SETTINGS].find((p) => p.path === pathname)
-  if (!current) return null
+  if (!current || OWN_HEADER.includes(pathname)) return null
 
   return (
     <header className="flex h-header items-center justify-between px-4 md:hidden">
       <h1 className="text-title font-semibold">{current.label}</h1>
-      {pathname !== SETTINGS.path && (
-        <Link
-          to={SETTINGS.path}
-          aria-label="Settings"
-          className="flex size-touch items-center justify-center rounded-full border border-border-control bg-surface text-text-secondary"
-        >
-          <Icon name="settings" size={18} />
-        </Link>
-      )}
+      {pathname !== SETTINGS.path && <SettingsLink />}
     </header>
+  )
+}
+
+/** The round ⚙ at the top right of a phone screen */
+export function SettingsLink() {
+  return (
+    <Link
+      to={SETTINGS.path}
+      aria-label="Settings"
+      className="flex size-touch items-center justify-center rounded-full border border-border-control bg-surface text-text-secondary"
+    >
+      <Icon name="settings" size={18} />
+    </Link>
   )
 }
 

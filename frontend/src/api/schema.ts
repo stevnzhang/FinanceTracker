@@ -324,6 +324,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/transactions/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SearchTransactions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/transactions/search/totals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetSearchTotals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/transactions": {
         parameters: {
             query?: never;
@@ -656,6 +688,11 @@ export interface components {
         };
         /** @enum {unknown} */
         TrackedBy: "Transactions" | "Balance";
+        TransactionPage: {
+            items: components["schemas"]["TransactionResponse"][];
+            /** Format: int32 */
+            next: null | number;
+        };
         TransactionResponse: {
             /** Format: uuid */
             id: string;
@@ -679,6 +716,18 @@ export interface components {
             transferAccountId: null | string;
             lines: components["schemas"]["LineResponse"][];
         };
+        /** @enum {unknown} */
+        TransactionSort: "Newest" | "Oldest" | "AmountHighToLow" | "AmountLowToHigh";
+        TransactionTotals: {
+            /** Format: int32 */
+            count: number;
+            /** Format: double */
+            spent: number;
+            /** Format: double */
+            income: number;
+        };
+        /** @enum {unknown} */
+        TransactionType: "Spending" | "Income" | "Transfer" | null;
         TransferResponse: {
             /** Format: uuid */
             id: string;
@@ -1630,6 +1679,81 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    SearchTransactions: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                accountId?: string;
+                categoryId?: string;
+                type?: components["schemas"]["TransactionType"];
+                q?: string;
+                sort?: components["schemas"]["TransactionSort"];
+                offset?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransactionPage"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    GetSearchTotals: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                accountId?: string;
+                categoryId?: string;
+                type?: components["schemas"]["TransactionType"];
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransactionTotals"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
             };
         };
     };

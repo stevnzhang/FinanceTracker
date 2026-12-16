@@ -3,24 +3,30 @@ import { useQuery } from '@tanstack/react-query'
 import { api } from '../app/apiClient'
 import { useToday } from '../features/ledger/useLedger'
 import { CategoryGrid } from '../features/quick-add/CategoryGrid'
-import type { Category } from '../features/quick-add/useQuickAddData'
+import type { Account } from '../features/accounts/accountTypes'
+import type { Category, Payee } from '../features/quick-add/useQuickAddData'
+import { TransactionListRow, TransactionTableHeader, TransactionTableRow, type RowNames } from '../features/transactions/TransactionRow'
+import type { Transaction } from '../features/transactions/useTransactions'
 import { AmountInput } from './AmountInput'
 import { Button } from './Button'
 import { CategoryIcon } from './CategoryIcon'
 import { Checkbox } from './Checkbox'
 import { DatePicker } from './DatePicker'
-import { addDays, dayHeader, entryDate } from './dates'
+import { addDays, dayHeader, entryDate, shortDay } from './dates'
 import { Dialog } from './Dialog'
+import { FilterChip } from './FilterChip'
+import { FilterPill } from './FilterPill'
 import { Icon } from './Icon'
 import { ICON_NAMES } from './icons'
-import { Field, Input } from './Input'
+import { Field, Input, SearchField } from './Input'
 import { LoadError } from './LoadError'
 import { DROPDOWN_BUTTON, MenuOption } from './Menu'
 import { Money } from './Money'
-import { SETTINGS_ROW } from './patterns'
+import { DAY_HEADER, LIST_CARD, SETTINGS_ROW } from './patterns'
 import { Picker } from './Picker'
 import { SegmentedControl } from './SegmentedControl'
 import { Skeleton, SkeletonRow } from './Skeleton'
+import { SortHeader } from './SortHeader'
 import { Tabs } from './Tabs'
 import { ToastHost } from './Toast'
 import { useToast } from './useToast'
@@ -131,7 +137,8 @@ const SIZES = [
   ['Inputs and dropdowns', '52px on phone, 44px on desktop'],
   ['Amount box', '64px on phone, 56px on desktop'],
   ['Checkbox', '18px'],
-  ['Category icon', '40 in lists · 44 in the icon grid · 46 in pickers · 28 in desktop menus'],
+  ['Category icon', '40 in lists · 44 in the icon grid · 46 in pickers · 28 in desktop menus · 32 in desktop table rows'],
+  ['Filter chip', '34px pill on desktop'],
   ['Icons', 'Outline, 1.8px stroke, 16–22px'],
   ['Dialog', '480px wide, 96px from the top; a bottom sheet on phone'],
   ['Calendar', 'Days 44px on phone, 36px on desktop; panel 304px'],
@@ -422,6 +429,9 @@ function TextBoxesSection() {
         <Field label="Amount · field size">
           <AmountInput size="field" value={small} onChange={setSmall} />
         </Field>
+        <Field label="SearchField · list search, the icon inside the box">
+          <SearchField placeholder="Search payee, notes, amount" />
+        </Field>
       </div>
     </Section>
   )
@@ -500,6 +510,27 @@ function ChoicesSection() {
             ))}
           </div>
         </Labelled>
+        <FilterChipDemo />
+        <Labelled label="FilterPill · phone list filters: Month, Sort and Filter open sheets; inside the Filter sheet each is one choice" stretch>
+          <div className="flex flex-wrap items-center gap-2">
+            <FilterPill>
+              All months
+              <Icon name="chevronDown" size={16} />
+            </FilterPill>
+            <FilterPill on>
+              <Icon name="sortOrder" size={16} />
+              Largest
+            </FilterPill>
+            <FilterPill on>
+              <Icon name="filter" size={16} />
+              Filter · 2
+            </FilterPill>
+            <FilterPill>Spending</FilterPill>
+          </div>
+        </Labelled>
+        <Labelled label="SortHeader · a table column that sorts; each click moves on, and off again" stretch>
+          <SortHeaderDemo />
+        </Labelled>
         <Labelled label="Checkbox · the whole label is the tap target" stretch>
           <div className="flex flex-col gap-3">
             <label className="flex cursor-pointer items-center gap-2.5">
@@ -518,6 +549,55 @@ function ChoicesSection() {
         </Labelled>
       </div>
     </Section>
+  )
+}
+
+function FilterChipDemo() {
+  const [month, setMonth] = useState<string | null>(null)
+  const [type, setType] = useState<string | null>('spending')
+  return (
+    <Labelled label="FilterChip · desktop list filters; green while one narrows the list, faded when it can't apply; a line under All" stretch>
+      <div className="flex flex-wrap items-center gap-2">
+        <FilterChip
+          label="Month"
+          allLabel="All months"
+          groups={[{ options: [{ value: '2027-01', label: 'January 2027' }, { value: '2026-12', label: 'December 2026' }] }]}
+          value={month}
+          onChange={setMonth}
+        />
+        <FilterChip
+          label="Type"
+          allLabel="All types"
+          allShort="All"
+          groups={[{ options: [{ value: 'spending', label: 'Spending' }, { value: 'income', label: 'Income' }, { value: 'transfers', label: 'Transfers' }] }]}
+          value={type}
+          onChange={setType}
+        />
+        <FilterChip<string>
+          label="Category"
+          allLabel="All categories"
+          allShort="All"
+          groups={[
+            { label: 'Spending', options: [{ value: 'r', label: 'Restaurants', icon: 'restaurants' }] },
+            { label: 'Income', income: true, options: [{ value: 'p', label: 'Paycheck', icon: 'paycheck', income: true }] },
+          ]}
+          value={null}
+          onChange={() => {}}
+        />
+        <FilterChip label="Category" allLabel="All categories" allShort="All" groups={[]} value={null} onChange={() => {}} disabled />
+      </div>
+    </Labelled>
+  )
+}
+
+function SortHeaderDemo() {
+  const [direction, setDirection] = useState<'desc' | 'asc' | null>(null)
+  const next = { desc: 'asc', asc: null, none: 'desc' } as const
+  const titles = { desc: 'Amount: High to Low', asc: 'Amount: Low to High', none: 'Sort by amount' } as const
+  return (
+    <div className="flex">
+      <SortHeader label="Amount" direction={direction} title={titles[direction ?? 'none']} onClick={() => setDirection(next[direction ?? 'none'])} />
+    </div>
   )
 }
 
@@ -738,6 +818,7 @@ function PatternsSection() {
             ))}
           </div>
         </Labelled>
+        <TransactionListDemo />
         <Labelled label="Entry form · amount first, labelled fields, Save pinned at the bottom" stretch>
           <div className="flex flex-col gap-4 rounded-lg border border-border p-4">
             <Field label="Amount">
@@ -782,6 +863,74 @@ function PatternsSection() {
         </Labelled>
       </div>
     </Section>
+  )
+}
+
+// Made-up rows for the transaction list demo
+const DEMO_NAMES: RowNames = {
+  accounts: new Map(
+    [
+      ['chk', 'Checking'],
+      ['visa', 'Visa'],
+    ].map(([id, name]) => [id, { id, name } as Account]),
+  ),
+  categories: new Map(
+    (
+      [
+        ['rest', 'Restaurants', 'restaurants', 'Expense'],
+        ['pay', 'Paycheck', 'paycheck', 'Income'],
+      ] as const
+    ).map(([id, name, icon, kind]) => [id, { id, name, icon, kind, role: null } as Category]),
+  ),
+  payees: new Map(
+    [
+      ['bb', 'Blue Bottle Coffee'],
+      ['emp', 'Employer'],
+    ].map(([id, name]) => [id, { id, name } as Payee]),
+  ),
+}
+
+const demoRow = (id: string, date: string, accountId: string, amount: number, payeeId: string | null, categoryId: string | null, extra: Partial<Transaction> = {}) =>
+  ({
+    id, accountId, date, amount, payeeId, notes: null, originalAmount: null, originalCurrency: null, dayOrder: 0,
+    transferGroupId: null, transferAccountId: null, lines: categoryId ? [{ categoryId, amount }] : [], ...extra,
+  }) as Transaction
+
+function TransactionListDemo() {
+  const today = useToday()
+  const [direction, setDirection] = useState<'desc' | 'asc' | null>(null)
+  const day = addDays(today, -1)
+  const rows = [
+    demoRow('a', day, 'chk', -200, null, null, { transferGroupId: 'g', transferAccountId: 'visa' }),
+    demoRow('b', day, 'visa', -6.5, 'bb', 'rest', { notes: 'Added on phone' }),
+    demoRow('c', day, 'chk', 3000, 'emp', 'pay'),
+  ]
+  const shown = direction ? [...rows].sort((x, y) => (direction === 'desc' ? 1 : -1) * (Math.abs(y.amount) - Math.abs(x.amount))) : rows
+  const next = { desc: 'asc', asc: null, none: 'desc' } as const
+  return (
+    <>
+      <Labelled label="Transaction table (desktop) · day headers, sortable Amount; sorted by amount it drops the headers and shows a Date column" stretch>
+        <div className="overflow-hidden rounded-lg border border-border bg-surface">
+          <TransactionTableHeader amountSort={direction} onSortAmount={() => setDirection(next[direction ?? 'none'])} />
+          {!direction && <h4 className={DAY_HEADER}>{dayHeader(day, today)}</h4>}
+          <div className="flex flex-col px-2 pb-1.5">
+            {shown.map((t) => (
+              <TransactionTableRow key={t.id} transaction={t} names={DEMO_NAMES} accountChosen={false} date={direction ? shortDay(t.date, today) : undefined} />
+            ))}
+          </div>
+        </div>
+      </Labelled>
+      <Labelled label="Transaction list (phone) · a card per day under its header (LIST_CARD); a transfer reads From → To, neutral" stretch>
+        <div className="flex flex-col">
+          <h4 className={DAY_HEADER}>{dayHeader(day, today, { short: true })}</h4>
+          <div className={LIST_CARD}>
+            {rows.map((t) => (
+              <TransactionListRow key={t.id} transaction={t} names={DEMO_NAMES} accountChosen={false} />
+            ))}
+          </div>
+        </div>
+      </Labelled>
+    </>
   )
 }
 

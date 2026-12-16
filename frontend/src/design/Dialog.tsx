@@ -9,6 +9,8 @@ type DialogProps = {
   title: string
   /** Phone: the sheet always takes its full height, so shorter content never moves its top */
   fullHeight?: boolean
+  /** A small action beside ×, such as Clear on a filter sheet */
+  action?: ReactNode
   children: ReactNode
 }
 
@@ -16,7 +18,7 @@ type DialogProps = {
 const CLOSE_AFTER_PX = 96
 
 /** A centred dialog on desktop and a bottom sheet on phones; the header stays put while the content scrolls */
-export function Dialog({ open, onClose, title, fullHeight = false, children }: DialogProps) {
+export function Dialog({ open, onClose, title, fullHeight = false, action, children }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
   const desktop = useIsDesktop()
@@ -89,20 +91,23 @@ export function Dialog({ open, onClose, title, fullHeight = false, children }: D
           <h2 id={titleId} className="text-heading font-semibold">
             {title}
           </h2>
-          <button
-            type="button"
-            aria-label="Close"
-            onClick={onClose}
-            className="flex size-touch cursor-pointer items-center justify-center rounded-full bg-surface-subtle text-title text-text-secondary md:size-9 md:rounded-md"
-          >
-            ×
-          </button>
+          <span className="flex items-center gap-2">
+            {action}
+            <button
+              type="button"
+              aria-label="Close"
+              onClick={onClose}
+              className="flex size-touch cursor-pointer items-center justify-center rounded-full bg-surface-subtle text-title text-text-secondary md:size-9 md:rounded-md"
+            >
+              ×
+            </button>
+          </span>
         </div>
       </div>
       <div
         onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 0)}
-        // Sized by its content and shrunk to fit; Safari collapses a zero-basis flex child here to nothing
-        className="flex min-h-0 flex-auto flex-col overflow-y-auto overscroll-contain px-5 pt-1 pb-6 md:px-6 md:pb-6"
+        // Sized by its content and shrunk to fit (Safari collapses a zero-basis flex child here); it scrolls up and down only
+        className="flex min-h-0 flex-auto flex-col overflow-x-hidden overflow-y-auto overscroll-contain px-5 pt-1 pb-6 md:px-6 md:pb-6"
       >
         {open && children}
       </div>

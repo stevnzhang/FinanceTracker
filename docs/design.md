@@ -37,19 +37,19 @@ Every screen and component is checked against these.
 - **Quick add:** the **+** button (phone) or the **N** key (desktop), available on every screen. It opens as a sheet over the current screen, so you never lose your place. Spent, Received or Transfer (between two of your accounts).
 - **Import:** started from Accounts on a computer (or by dropping a CSV anywhere on desktop). It ends in the Inbox. Phones don't import CSVs (D91).
 
-**Desktop:** a left sidebar with icon + label for each place (Home, Transactions, Inbox, Accounts, then Settings at the bottom), the same order as the phone tabs (D86), collapsible to icons only (D59). Search sits in the page header. The content area has a max width for readability. Detail views open in a **right-hand drawer**, so the list keeps its context.
+**Desktop:** a left sidebar with icon + label for each place (Home, Transactions, Inbox, Accounts, then Settings at the bottom), the same order as the phone tabs (D86), collapsible to icons only (D59). Search sits in the page header, and the **/** key jumps to it (D153). The content area has a max width for readability. Detail views open in a **right-hand drawer**, so the list keeps its context.
 
 **Phone:** a bottom tab bar: **Home · Transactions · ( + ) · Inbox · Accounts**, with Settings as a ⚙ at the top right of every tab (D97). **+** is the centre action. Detail views open full-screen; Safari's own edge swipe goes back and forward, so the app adds no swipe of its own (D133).
 
 ### Patterns
-- **Tables (desktop):** dense rows, amounts right-aligned, sticky header, keyboard navigation (↑/↓ to move, Enter to open, E to edit).
-- **Lists (phone):** two-line rows (category icon, payee + category · account, amount, ›), grouped under day headers. A › means the row opens another screen.
+- **Tables (desktop):** dense rows, amounts right-aligned, sticky header, keyboard navigation (↑/↓ to move, Enter to open, E to edit). A column that sorts has a `SortHeader`: each click moves to the next order and finally back to none, and its tooltip says the current order ("Amount: High to Low"). Transactions sits under day headers (`DAY_HEADER`), its rows 48px with a 32px category icon; sorted by amount, it drops the day headers and shows a Date column (D146).
+- **Lists (phone):** two-line rows (category icon, payee + category · account, amount, ›), grouped under day headers, each day its own card (`LIST_CARD`). A › means the row opens another screen. Sorted by amount, it is one card and the date leads each second line.
 - **Category icons:** every category has an icon shown in a round circle. Phone category pickers are grids of these circles with the name underneath; the selected one is solid green. Tapping one saves at once where the screen has no Save button (Inbox, payees).
 - **Swipe (phone):** swipe left on a suggested Inbox item to confirm it. Every swipe has a tap alternative.
 - **Links to other screens:** small text with a › ("All categories ›").
 - **Settings rows:** the label on the left in `text-muted` (a `caption` hint under it if needed), the control on the right: a `Checkbox` or a small button (`SETTINGS_ROW`). 64px on phone, 52px on desktop, `divider` lines between rows.
 - **Forms:** as few fields as possible, smart defaults, inline validation, Enter to save, Esc to cancel. Entry forms start with the cursor in the amount (D131). Checkboxes are our own `Checkbox`; dates are picked with our own `DatePicker`, never the browser's date box (D132). A form with choices on top (Spent / Received / Transfer) never moves its top when the choice changes: such a phone sheet takes its full height (`Dialog fullHeight`) and a desktop dialog's top is fixed, so a shorter choice just ends sooner. Never reserve empty space between fields (D138, D140). Optional fields are always shown and marked "Optional" in the placeholder, never hidden behind a "+ Add" button. A long entry form pins its Save in a footer at the bottom of the sheet or dialog (a top divider, the surface color) so it is always in view while the fields scroll (D142).
-- **Filters:** labelled dropdown chips above the list on desktop (Month, Account, Category); one Filter button with a count on phone, opening a bottom sheet. The active filters are always visible. Month includes "All months" (D96).
+- **Filters:** labelled dropdown chips (`FilterChip`) above the list on desktop, with a "Show" label before them (Month, Type, Account, Category, D144): "Month: All months" when nothing is chosen, green while one narrows the list, faded when it can't apply (Category while Type is Transfers). Each menu starts with its "All …" row and a thin line under it; grouped menus label each group (Spending grey, Income green). A quiet **Clear** follows whenever a filter is set. The list search is a `SearchField` in the page header. On phone: Month, Sort and Filter as three matching `FilterPill`s (40px, 44px tap area), Month and Sort opening picker sheets and Filter a bottom sheet whose choices are pills too and apply at once, with Clear beside × and a pinned "Show 12 transactions" (D147, D155). Search is a round button beside Settings that opens a box under the title, with Cancel. The active filters are always visible. Month includes "All months" (D96).
 - **Empty states:** say what this screen is for, plus the single action that fills it.
 - **Loading:** skeletons that match the final layout, built from `Skeleton` and `SkeletonRow` (grey shapes with a gentle pulse); no full-page spinners and no blank screens.
 - **Errors:** inline, in plain language, with a way to fix or retry. Never lose the user's input. A section that fails to load shows `LoadError`: "Couldn't reach Finance." in `warning` with a small quiet **Try again** button (retry icon) that reloads just that section (D137).
@@ -59,7 +59,7 @@ Every screen and component is checked against these.
 ### Money
 - Always use the `Money` component; never format amounts by hand.
 - Tabular numerals; 2 decimals; thousands separators; currency symbol shown.
-- Outflows show a minus sign in neutral text. Inflows show a plus sign in the income color. Color is never the only signal.
+- Outflows show a minus sign in neutral text. Inflows show a plus sign in the income color. Color is never the only signal. Transfers, opening balances and adjustments are neither, so they are neutral (`transfer`); a transfer listed once between two of your accounts has no sign at all.
 - Dashboard tiles may abbreviate ($12.4k); lists and details never abbreviate.
 
 ### Dates
@@ -144,7 +144,8 @@ The values below were chosen in M1 from the approved mockups ("Calm cards"). In 
 |---|---|
 | Touch target (phone) | at least 44px; rows 52–68px |
 | Desktop row | about 44px; controls 34–40px |
-| Category icon circle | 38–40px in lists, 46px in phone pickers, 44px in the icon grid, 28px in desktop dropdown lists |
+| Category icon circle | 38–40px in lists, 46px in phone pickers, 44px in the icon grid, 28px in desktop dropdown lists, 32px in desktop table rows |
+| Filter chip | 34px pill (desktop) |
 | Amount box (entry forms) | 64px with `title` text on phone, 56px on desktop: the biggest field, without overpowering the form |
 | Checkbox | 18px box, `text-muted` border, solid `accent` with a white check when on, faded when disabled; the whole label is the tap target (D139) |
 | Icons | outline, 1.8px stroke; 16–22px |
@@ -158,8 +159,8 @@ The values below were chosen in M1 from the approved mockups ("Calm cards"). In 
 - **Buttons:** `primary` (the one main action), `secondary` (bordered), `quiet` (text only, green), `warning` (archive, sign out) and `danger` (delete); the last two are bordered with colored text.
 - **Buttons, small:** `size="small"` is for actions inside a settings row or list row, such as Archive, Restore and Delete (36px on phone with a 44px tap area, 32px on desktop).
 - **Buttons, large:** `size="large"` is the full-width main action at the bottom of a phone sheet or the sign-in card (56px on phone, 44px on desktop). Every button is a `Button`, never hand-built.
-- **Base:** our own small components on the browser's built-in elements (Button, Input, Checkbox, Dialog, phone Sheet, Popover, Tabs, Toast, Table, Skeleton, LoadError), styled with the tokens (D122). Dropdowns are our own `Picker` and dates our own `DatePicker`: a panel under the button on desktop, a bottom sheet on phones, never the browser's select or date box (D128, D132). Desktop panels use `Popover`, which sits on the browser's top layer so a scrolling dialog never cuts it off, and flips above its button when there's no room below.
-- **Dialogs and sheets:** the title and × stay pinned at the top while only the content scrolls, with a divider once it has scrolled. On phone the sheet's header can be dragged down to close it (a short drag springs back), and the page behind never scrolls while one is open. In a `Dialog`, mark the field to start in with `data-autofocus`, because `autoFocus` runs before the dialog shows. The scrolling body sizes from its content (`flex-auto`, not `flex-1`), because Safari collapses a zero-basis body inside the sheet. A desktop dialog is at most `dialog-max` tall (96px from the top, 32px clear below) and scrolls inside.
+- **Base:** our own small components on the browser's built-in elements (Button, Input, SearchField, Checkbox, Dialog, phone Sheet, Popover, FilterChip, FilterPill, SortHeader, Tabs, Toast, Table, Skeleton, LoadError), styled with the tokens (D122). Dropdowns are our own `Picker` and dates our own `DatePicker`: a panel under the button on desktop, a bottom sheet on phones, never the browser's select or date box (D128, D132). Desktop panels use `Popover`, which sits on the browser's top layer so a scrolling dialog never cuts it off, and flips above its button when there's no room below; a list too tall for either side stays on the roomier one and scrolls.
+- **Dialogs and sheets:** the title and × stay pinned at the top while only the content scrolls, with a divider once it has scrolled. Dialogs and sheets scroll up and down only, never sideways. A small action may sit beside × (`action`, such as Clear on the Filter sheet), and a footer pinned to the bottom uses `SHEET_FOOTER`. On phone the sheet's header can be dragged down to close it (a short drag springs back), and the page behind never scrolls while one is open. In a `Dialog`, mark the field to start in with `data-autofocus`, because `autoFocus` runs before the dialog shows. The scrolling body sizes from its content (`flex-auto`, not `flex-1`), because Safari collapses a zero-basis body inside the sheet. A desktop dialog is at most `dialog-max` tall (96px from the top, 32px clear below) and scrolls inside.
 - **Choices inside a form** are labelled fields, never chips: a dropdown (`DROPDOWN_BUTTON` with `Picker` or `DatePicker`, an icon first where the choice has one, ▾ last), and two short ones may share a row, as Quick add's Account and Date do (D142). Chips are only for list filters. A suggested amount, such as Pay off, is an `accent-tint` pill inside the amount box.
 - **Text boxes:** `Input` and `AmountInput` for everything typed, the password included; `aria-invalid` gives a box the `warning` border.
 - **Domain components:**
@@ -167,7 +168,7 @@ The values below were chosen in M1 from the approved mockups ("Calm cards"). In 
 | Component | Purpose |
 |---|---|
 | `Money` | The only way amounts are displayed (sign, color, format, abbreviation) |
-| `TransactionRow` | Desktop table row and phone list row |
+| `TransactionRow` | Desktop table row (payee with icon and note, category, account, amount; a transfer reads From → To) and phone list row (payee over category · account) |
 | `PayeePicker` | Autocomplete; selecting a payee fills in its default category |
 | `CategoryPicker` | A grid of round icon buttons with the full name below: 4 to a row on desktop and phone, so names have room; a long name wraps to a second line, never cut off with … (D141). Received shows Income first (D85); with two groups, each has a regular-weight `caption` label, quieter than the medium-weight Category label above it (Income in `accent`, "Spending · Refunds and paybacks" in `text-muted`), followed by a `border` rule, 20px apart (D138) |
 | `CategoryIcon` | A category's icon in a round circle (38–46px); income uses solid green, transfers grey |

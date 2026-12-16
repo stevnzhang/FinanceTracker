@@ -1,6 +1,8 @@
+using System.Net.Http.Json;
 using FinanceTracker.Api.Modules.Ledger.Domain;
 using FinanceTracker.Api.Modules.Ledger.Features.ManageAccounts;
 using FinanceTracker.Api.Modules.Ledger.Features.ManagePayees;
+using FinanceTracker.Api.Modules.Ledger.Features.SearchTransactions;
 using FinanceTracker.Tests.Ledger;
 using FinanceTracker.Tests.Platform;
 
@@ -95,6 +97,24 @@ public class TestLedgerTests(ApiFixture fixture)
         var balances = await api.BalancesAsync(LedgerApi.OpeningDate);
 
         Assert.Equal((80.00m, 30.00m, 50.00m), (balances.Balance, balances.Owed, balances.NetWorth));
+    }
+
+    [Fact]
+    public async Task R37_List_totals_count_each_transaction_once_and_add_up_the_lines_shown()
+    {
+        var (app, api) = await fixture.CreateIsolatedAppAsync();
+        await using var _ = app;
+        using var __ = api;
+        var ledger = await BuildAsync(api);
+        async Task<TransactionTotals> Totals(string query) =>
+            (await api.GetFromJsonAsync<TransactionTotals>($"/api/transactions/search/totals?from=2027-01-01&to=2027-01-31&{query}", LedgerApi.Json))!;
+
+        Assert.Equal(new TransactionTotals(12, 1981.90m, 6000.00m), await Totals(""));
+        Assert.Equal(new TransactionTotals(6, 201.90m, 0m), await Totals($"accountId={ledger.Visa}"));
+        Assert.Equal(new TransactionTotals(2, 126.50m, 0m), await Totals($"categoryId={ledger.CategoryIds["Restaurants"]}"));
+        Assert.Equal(new TransactionTotals(8, 1981.90m, 0m), await Totals("type=Spending"));
+        Assert.Equal(new TransactionTotals(2, 0m, 6000.00m), await Totals("type=Income"));
+        Assert.Equal(new TransactionTotals(2, 0m, 0m), await Totals("type=Transfer"));
     }
 
     private sealed record Ledger(Guid Checking, Guid Savings, Guid Visa, Dictionary<string, Guid> CategoryIds)

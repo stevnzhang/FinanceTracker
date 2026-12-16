@@ -17,6 +17,8 @@ type MenuOptionProps = {
   /** A second line, such as a balance */
   detail?: ReactNode
   icon?: IconName
+  /** Income icons are solid green, as everywhere */
+  iconKind?: 'expense' | 'income' | 'transfer'
   selected?: boolean
   /** Highlighted by the arrow keys */
   active?: boolean
@@ -24,7 +26,7 @@ type MenuOptionProps = {
 }
 
 /** One row of a dropdown list or picker sheet; 64px on phone, 44px on desktop */
-export function MenuOption({ id, label, detail, icon, selected = false, active = false, onSelect }: MenuOptionProps) {
+export function MenuOption({ id, label, detail, icon, iconKind, selected = false, active = false, onSelect }: MenuOptionProps) {
   return (
     <button
       id={id}
@@ -40,7 +42,7 @@ export function MenuOption({ id, label, detail, icon, selected = false, active =
         (selected ? 'bg-accent-tint font-semibold' : active ? 'bg-surface-hover' : 'hover:bg-surface-hover')
       }
     >
-      {icon && <CategoryIcon icon={icon} size="menu" />}
+      {icon && <CategoryIcon icon={icon} kind={iconKind} size="menu" />}
       <span className="flex min-w-0 flex-1 flex-col gap-px">
         <span className="truncate">{label}</span>
         {detail && <span className="truncate text-caption font-normal text-text-muted">{detail}</span>}

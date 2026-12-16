@@ -1,4 +1,5 @@
 import type { InputHTMLAttributes, ReactNode } from 'react'
+import { Icon } from './Icon'
 
 const CONTROL =
   'h-13 w-full rounded-lg border border-border-control bg-surface px-4 text-field text-text outline-none ' +
@@ -30,5 +31,15 @@ export function Field({ label, hint, error, children }: FieldProps) {
       {children}
       {error && <span className="text-caption text-warning">{error}</span>}
     </label>
+  )
+}
+
+/** The list search box: a search icon inside an Input */
+export function SearchField({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
+  return (
+    <span className={`relative flex ${className ?? ''}`}>
+      <Icon name="search" size={16} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-text-muted" />
+      <Input type="search" className="pl-10 md:pl-9.5" {...props} />
+    </span>
   )
 }

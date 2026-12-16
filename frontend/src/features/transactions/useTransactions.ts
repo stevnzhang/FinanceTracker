@@ -1,0 +1,135 @@
+import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query'
+import { useSearchParams } from 'react-router'
+import { api } from '../../app/apiClient'
+import type { components, operations } from '../../api/schema'
+import { addMonths, daysInMonth } from '../../design/dates'
+import { checked } from '../ledger/apiResult'
+
+export type Transaction = components['schemas']['TransactionResponse']
+type SearchQuery = NonNullable<operations['GetSearchTotals']['parameters']['query']>
+type ServerType = NonNullable<components['schemas']['TransactionType']>
+
+export type TypeFilter = 'spending' | 'income' | 'transfers'
+/** high and low sort by amount; oldest is offered on phones only */
+export type SortOrder = 'newest' | 'oldest' | 'high' | 'low'
+
+export type Filters = {
+  /** yyyy-mm, or null for all months */
+  month: string | null
+  type: TypeFilter | null
+  account: string | null
+  category: string | null
+  q: string
+}
+
+const TYPES: Record<TypeFilter, ServerType> = { spending: 'Spending', income: 'Income', transfers: 'Transfer' }
+const SORTS: Record<SortOrder, components['schemas']['TransactionSort']> = {
+  newest: 'Newest',
+  oldest: 'Oldest',
+  high: 'AmountHighToLow',
+  low: 'AmountLowToHigh',
+}
+const PAGE = 100
+
+/** Filters, search and sort live in the address, so a link such as ?account= opens the list already narrowed */
+export function useTransactionFilters() {
+  const [params, setParams] = useSearchParams()
+  const pick = <T extends string>(key: string, allowed: readonly T[]) => {
+    const v = params.get(key)
+    return allowed.includes(v as T) ? (v as T) : null
+  }
+  const month = params.get('month')
+  // An id that isn't one is ignored rather than sent, as from an old or mistyped link
+  const id = (key: string) => {
+    const v = params.get(key)
+    return v && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v) ? v : null
+  }
+  const filters: Filters = {
+    month: month && /^\d{4}-\d{2}$/.test(month) ? month : null,
+    type: pick('type', ['spending', 'income', 'transfers'] as const),
+    account: id('account'),
+    category: id('category'),
+    q: params.get('q') ?? '',
+  }
+  const sort: SortOrder = pick('sort', ['oldest', 'high', 'low'] as const) ?? 'newest'
+
+  const set = (changes: Partial<Filters> & { sort?: SortOrder }, replace = false) => {
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        for (const [key, value] of Object.entries(changes)) {
+          if (value === null || value === '' || (key === 'sort' && value === 'newest')) next.delete(key)
+          else next.set(key, value)
+        }
+        return next
+      },
+      { replace },
+    )
+  }
+  const narrowed = filters.month !== null || filters.type !== null || filters.account !== null || filters.category !== null
+
+  return { filters, sort, set, narrowed }
+}
+
+/** The filters as the server's search takes them */
+function asQuery(f: Filters): SearchQuery {
+  return {
+    from: f.month ? `${f.month}-01` : undefined,
+    to: f.month ? `${f.month}-${daysInMonth(f.month)}` : undefined,
+    accountId: f.account ?? undefined,
+    categoryId: f.type === 'transfers' ? undefined : (f.category ?? undefined),
+    type: f.type ? TYPES[f.type] : undefined,
+    q: f.q.trim() || undefined,
+  }
+}
+
+/** The shown transactions, a page at a time as the list scrolls */
+export function useTransactionList(filters: Filters, sort: SortOrder) {
+  const query = { ...asQuery(filters), sort: SORTS[sort] }
+  return useInfiniteQuery({
+    queryKey: ['transactions', 'search', query],
+    queryFn: async ({ pageParam }) =>
+      checked(await api.GET('/api/transactions/search', { params: { query: { ...query, offset: pageParam, limit: PAGE } } })),
+    initialPageParam: 0,
+    getNextPageParam: (last) => last.next ?? undefined,
+    placeholderData: keepPreviousData,
+  })
+}
+
+/** Count, spent and income of everything the filters show, added up by the server */
+export function useTransactionTotals(filters: Filters) {
+  const query = asQuery(filters)
+  return useQuery({
+    queryKey: ['transactions', 'totals', query],
+    queryFn: async () => checked(await api.GET('/api/transactions/search/totals', { params: { query } })),
+    placeholderData: keepPreviousData,
+  })
+}
+
+/** Months to offer, newest first: from this month (or a later dated entry) back to the first transaction */
+export function useTransactionMonths(today: string) {
+  const end = (sort: 'Newest' | 'Oldest') => ({
+    queryKey: ['transactions', 'search', 'end', sort],
+    queryFn: async () =>
+      checked(await api.GET('/api/transactions/search', { params: { query: { sort, limit: 1 } } })).items[0]?.date ?? null,
+  })
+  const first = useQuery(end('Oldest'))
+  const last = useQuery(end('Newest'))
+
+  const top = [today, last.data ?? today].sort()[1].slice(0, 7)
+  const bottom = (first.data ?? today).slice(0, 7)
+  const months: string[] = []
+  for (let m = top; m >= bottom; m = addMonths(`${m}-01`, -1).slice(0, 7)) months.push(m)
+  return months
+}
+
+/** Groups a list already in date order under its days, keeping the order within each day */
+export function byDay(items: Transaction[]): { date: string; items: Transaction[] }[] {
+  const days: { date: string; items: Transaction[] }[] = []
+  for (const t of items) {
+    const day = days.at(-1)
+    if (day?.date === t.date) day.items.push(t)
+    else days.push({ date: t.date, items: [t] })
+  }
+  return days
+}

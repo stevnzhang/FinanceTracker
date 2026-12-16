@@ -7,11 +7,11 @@ type CategoryIconProps = {
   kind?: 'expense' | 'income' | 'transfer'
   /** Selected in a picker: solid green */
   selected?: boolean
-  /** list 40px · grid 44px · picker 46px · menu 28px on desktop, 40px on phone */
-  size?: 'list' | 'grid' | 'picker' | 'menu'
+  /** list 40px · grid 44px · picker 46px · menu 28px and row 32px on desktop, 40px on phone */
+  size?: 'list' | 'grid' | 'picker' | 'menu' | 'row'
 }
 
-const SIZES = { list: 'size-icon-list', grid: 'size-icon-grid', picker: 'size-icon-picker', menu: 'size-icon-list md:size-7' } as const
+const SIZES = { list: 'size-icon-list', grid: 'size-icon-grid', picker: 'size-icon-picker', menu: 'size-icon-list md:size-7', row: 'size-icon-list md:size-8' } as const
 
 export function CategoryIcon({ icon, kind = 'expense', selected = false, size = 'list' }: CategoryIconProps) {
   const colors =
@@ -23,7 +23,7 @@ export function CategoryIcon({ icon, kind = 'expense', selected = false, size = 
 
   return (
     <span className={`inline-flex shrink-0 items-center justify-center rounded-full ${SIZES[size]} ${colors}`}>
-      <Icon name={kind === 'transfer' ? 'transfer' : icon} size={size === 'list' ? 18 : 20} />
+      <Icon name={kind === 'transfer' ? 'transfer' : icon} size={size === 'list' ? 18 : size === 'row' ? 16 : 20} />
     </span>
   )
 }

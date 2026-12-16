@@ -8,7 +8,7 @@ type PopoverProps = {
   label: string
   /** Which edge of the trigger the panel lines up with */
   align: 'start' | 'end'
-  /** Tailwind width class, such as w-65 */
+  /** Tailwind width class, such as w-65, plus overflow-y-auto for a list that may be taller than the window */
   width: string
   onClose: () => void
   onKeyDown?: (e: KeyboardEvent<HTMLDivElement>) => void
@@ -38,7 +38,18 @@ export function Popover({ role, label, align, width, onClose, onKeyDown, activeD
     const place = () => {
       const a = anchor.getBoundingClientRect()
       const below = a.bottom + GAP
-      const top = below + panel.offsetHeight > window.innerHeight - GAP ? Math.max(GAP, a.top - GAP - panel.offsetHeight) : below
+      const roomBelow = window.innerHeight - GAP - below
+      const roomAbove = a.top - 2 * GAP
+      panel.style.maxHeight = ''
+      let top = below
+      // A list too tall for either side stays on the roomier one and scrolls
+      if (panel.offsetHeight > roomBelow) {
+        if (panel.offsetHeight <= roomAbove) top = a.top - GAP - panel.offsetHeight
+        else if (roomAbove > roomBelow) {
+          top = GAP
+          panel.style.maxHeight = `${roomAbove}px`
+        } else panel.style.maxHeight = `${roomBelow}px`
+      }
       const left = align === 'end' ? a.right - panel.offsetWidth : a.left
       panel.style.top = `${top}px`
       panel.style.left = `${Math.max(GAP, left)}px`

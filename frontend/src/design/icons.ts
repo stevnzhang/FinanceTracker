@@ -15,6 +15,14 @@ export const ICONS = {
   swap: ['M8 3v18M4 7l4-4 4 4M16 21V3M12 17l4 4 4-4'],
   check: ['M5 12.5l4.5 4.5L19 7.5'],
   retry: ['M21 12a9 9 0 1 1-9-9c2.5 0 4.9 1 6.7 2.7L21 8M21 3v5h-5'],
+  note: ['M4 4h16v12H8l-4 4z'],
+  sort: ['M8 9l4-4 4 4M8 15l4 4 4-4'],
+  sortDown: ['M12 5v14M6 13l6 6 6-6'],
+  sortUp: ['M12 19V5M6 11l6-6 6 6'],
+  sortOrder: ['M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4'],
+  filter: ['M3 5h18M6 12h12M10 19h4'],
+  chevronDown: ['m6 9 6 6 6-6'],
+  all: ['M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z'],
 
   // Categories
   rent: ['M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z'],

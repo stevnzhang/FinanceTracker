@@ -4,8 +4,8 @@ import { ICONS, type IconName } from '../../design/icons'
 import type { Category } from './useQuickAddData'
 
 type CategoryGridProps = {
-  /** Income groups get their label in the income color */
-  groups: { label: string; hint?: string; income?: boolean; categories: Category[] }[]
+  /** Income groups get their label in the income color; a group with no label has none */
+  groups: { label?: string; hint?: string; income?: boolean; categories: Category[] }[]
   value: string | null
   onChange: (id: string) => void
   /** Shown beside the label, such as "Filled from Uber" */
@@ -23,8 +23,8 @@ export function CategoryGrid({ groups, value, onChange, hint }: CategoryGridProp
         {hint && <span className="text-caption font-normal text-accent">{hint}</span>}
       </span>
       {groups.map((g, i) => (
-        <div key={g.label} className={'flex flex-col gap-2.5 ' + (i > 0 ? 'mt-3' : '')}>
-          {groups.length > 1 && (
+        <div key={g.label ?? i} className={'flex flex-col gap-2.5 ' + (i > 0 ? 'mt-3' : '')}>
+          {groups.length > 1 && g.label && (
             <span className="flex items-center gap-2 text-caption">
               <span className={g.income ? 'text-accent' : 'text-text-muted'}>
                 {g.label}
