@@ -1,38 +1,89 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { ToastHost } from './Toast'
+import { useIsDesktop } from './useIsDesktop'
 
 type DialogProps = {
   open: boolean
-  /** Called on ×, Esc or a tap outside */
+  /** Called on ×, Esc, a tap outside or dragging the sheet down */
   onClose: () => void
   title: string
+  /** Phone: the sheet always takes its full height, so shorter content never moves its top */
+  fullHeight?: boolean
   children: ReactNode
 }
 
-/** A centred dialog on desktop and a bottom sheet on phones, on the browser's own modal dialog */
-export function Dialog({ open, onClose, title, children }: DialogProps) {
+// How far a sheet is dragged down before letting go closes it
+const CLOSE_AFTER_PX = 96
+
+/** A centred dialog on desktop and a bottom sheet on phones; the header stays put while the content scrolls */
+export function Dialog({ open, onClose, title, fullHeight = false, children }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
+  const desktop = useIsDesktop()
+  const [scrolled, setScrolled] = useState(false)
+  const drag = useRef<{ startY: number; moved: number } | null>(null)
 
   useEffect(() => {
     const dialog = ref.current
-    if (open && !dialog?.open) dialog?.showModal()
+    if (open && !dialog?.open) {
+      dialog?.style.removeProperty('transform')
+      dialog?.showModal()
+      // autoFocus runs while the dialog is still hidden, so the field to start in is marked data-autofocus
+      dialog?.querySelector<HTMLElement>('[data-autofocus]')?.focus()
+    }
     if (!open && dialog?.open) dialog.close()
   }, [open])
+
+  // Phone: the sheet follows a finger on its header, and closes if pulled far enough
+  const slide = (y: number, animate: boolean) => {
+    const dialog = ref.current
+    if (!dialog) return
+    dialog.style.transition = animate ? 'transform var(--duration-base)' : 'none'
+    dialog.style.transform = y > 0 ? `translateY(${y}px)` : ''
+  }
+  const dragStart = (e: PointerEvent<HTMLDivElement>) => {
+    if (desktop || (e.target as HTMLElement).closest('button')) return
+    e.currentTarget.setPointerCapture(e.pointerId)
+    drag.current = { startY: e.clientY, moved: 0 }
+  }
+  const dragMove = (e: PointerEvent<HTMLDivElement>) => {
+    if (!drag.current) return
+    drag.current.moved = Math.max(0, e.clientY - drag.current.startY)
+    slide(drag.current.moved, false)
+  }
+  const dragEnd = () => {
+    if (!drag.current) return
+    const { moved } = drag.current
+    drag.current = null
+    if (moved < CLOSE_AFTER_PX) return slide(0, true)
+    slide(ref.current?.offsetHeight ?? moved, true)
+    setTimeout(onClose, 200)
+  }
 
   return (
     <dialog
       ref={ref}
       aria-labelledby={titleId}
-      onClose={onClose}
+      // React passes a nested dialog's close up the tree, so only this dialog's own close counts
+      onClose={(e) => e.target === e.currentTarget && onClose()}
       // A click on the dialog element itself is a click on the backdrop
       onClick={(e) => e.target === e.currentTarget && onClose()}
       className={
-        'mx-0 mt-auto mb-0 w-full max-w-none rounded-t-sheet bg-surface text-text shadow-dialog backdrop:bg-overlay ' +
-        'md:mx-auto md:mt-24 md:w-dialog md:rounded-xl'
+        'mx-0 mt-auto mb-0 w-full max-w-none flex-col overflow-hidden rounded-t-sheet bg-surface text-text shadow-dialog backdrop:bg-overlay open:flex ' +
+        'md:mx-auto md:mt-24 md:h-fit md:max-h-dialog-max md:w-dialog md:rounded-xl ' +
+        (fullHeight ? 'h-full' : '')
       }
     >
-      <div className="flex flex-col gap-4 px-5 pt-2.5 pb-6 md:p-6">
+      <div
+        onPointerDown={dragStart}
+        onPointerMove={dragMove}
+        onPointerUp={dragEnd}
+        onPointerCancel={dragEnd}
+        className={
+          'flex shrink-0 touch-none flex-col gap-4 border-b px-5 pt-2.5 pb-3 md:touch-auto md:px-6 md:pt-6 md:pb-4 ' +
+          (scrolled ? 'border-divider' : 'border-transparent')
+        }
+      >
         <div aria-hidden="true" className="h-1.5 w-10 self-center rounded-full bg-border-control md:hidden" />
         <div className="flex items-center justify-between">
           <h2 id={titleId} className="text-heading font-semibold">
@@ -47,6 +98,12 @@ export function Dialog({ open, onClose, title, children }: DialogProps) {
             ×
           </button>
         </div>
+      </div>
+      <div
+        onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 0)}
+        // Sized by its content and shrunk to fit; Safari collapses a zero-basis flex child here to nothing
+        className="flex min-h-0 flex-auto flex-col overflow-y-auto overscroll-contain px-5 pt-1 pb-6 md:px-6 md:pb-6"
+      >
         {open && children}
       </div>
       {open && <ToastHost />}

@@ -19,12 +19,11 @@ export function SettingsPage() {
           the PC. That also signs out every device.
         </p>
         <div className="flex flex-wrap gap-3">
-          <Button variant="secondary" onClick={() => signOut.mutate()} disabled={signOut.isPending}>
+          <Button variant="warning" onClick={() => signOut.mutate()} disabled={signOut.isPending}>
             Sign out
           </Button>
           <Button
-            variant="secondary"
-            className="text-warning"
+            variant="warning"
             onClick={() => signOutEverywhere.mutate()}
             disabled={signOutEverywhere.isPending}
           >

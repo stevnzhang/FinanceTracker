@@ -7,11 +7,11 @@ type CategoryIconProps = {
   kind?: 'expense' | 'income' | 'transfer'
   /** Selected in a picker: solid green */
   selected?: boolean
-  /** list 40px · grid 44px · picker 46px */
-  size?: 'list' | 'grid' | 'picker'
+  /** list 40px · grid 44px · picker 46px · menu 28px on desktop, 40px on phone */
+  size?: 'list' | 'grid' | 'picker' | 'menu'
 }
 
-const SIZES = { list: 'size-icon-list', grid: 'size-icon-grid', picker: 'size-icon-picker' } as const
+const SIZES = { list: 'size-icon-list', grid: 'size-icon-grid', picker: 'size-icon-picker', menu: 'size-icon-list md:size-7' } as const
 
 export function CategoryIcon({ icon, kind = 'expense', selected = false, size = 'list' }: CategoryIconProps) {
   const colors =

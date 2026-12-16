@@ -1,6 +1,9 @@
 import { useEffect, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router'
 import { api } from '../../app/apiClient'
+import { Button } from '../../design/Button'
+import { Checkbox } from '../../design/Checkbox'
+import { Input } from '../../design/Input'
 import { useRefreshSession, useSession } from './useSession'
 
 // Sign-in screen, desktop and phone layouts
@@ -71,7 +74,7 @@ export function LoginPage() {
 
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center gap-4.5 p-4">
-      <div className="w-full max-w-100 rounded-xl border border-border bg-surface p-6 md:p-8">
+      <div className="w-full max-w-100 rounded-lg border border-border bg-surface p-6 md:p-8">
         <form onSubmit={submit} className="flex flex-col gap-4.5" noValidate>
           <div className="flex flex-col items-start gap-3.5">
             <span aria-hidden="true" className="flex size-11 items-center justify-center rounded-lg bg-accent text-on-accent">
@@ -94,7 +97,7 @@ export function LoginPage() {
                   Password
                 </label>
                 <div className="relative flex">
-                  <input
+                  <Input
                     id="password"
                     type={show ? 'text' : 'password'}
                     autoComplete="current-password"
@@ -106,63 +109,37 @@ export function LoginPage() {
                     disabled={paused}
                     aria-invalid={!!error}
                     aria-describedby="password-message"
-                    className={
-                      'h-11.5 flex-1 rounded-lg bg-surface pr-16 pl-3.5 text-heading font-normal outline-none md:text-body disabled:bg-surface-subtle ' +
-                      (error ? 'border-2 border-warning' : 'border border-border-control focus:border-accent')
-                    }
+                    className="pr-20"
                   />
-                  <button
-                    type="button"
+                  <Button
+                    variant="quiet"
                     onClick={() => setShow(!show)}
                     aria-label={`${show ? 'Hide' : 'Show'} password`}
-                    className="absolute top-1 right-1 h-9.5 cursor-pointer px-2.5 text-label font-medium text-accent"
+                    className="absolute top-1 right-1"
                   >
                     {show ? 'Hide' : 'Show'}
-                  </button>
+                  </Button>
                 </div>
                 <span id="password-message" role="status" className={'min-h-4.5 text-label ' + (warn ? 'text-warning' : '')}>
                   {message}
                 </span>
               </div>
 
-              <button
-                type="button"
-                role="checkbox"
-                aria-checked={keepSignedIn}
-                onClick={() => setKeepSignedIn(!keepSignedIn)}
-                className="flex cursor-pointer items-start gap-2.5 text-left"
-              >
-                <span
-                  aria-hidden="true"
-                  className={
-                    'flex size-5.5 shrink-0 items-center justify-center rounded-sm text-on-accent ' +
-                    (keepSignedIn ? 'bg-accent' : 'border-2 border-chevron bg-surface')
-                  }
-                >
-                  {keepSignedIn ? '✓' : ''}
-                </span>
+              <label className="flex cursor-pointer items-start gap-2.5">
+                <Checkbox checked={keepSignedIn} onChange={setKeepSignedIn} className="mt-0.5" />
                 <span className="flex flex-col gap-0.5">
                   <span className="font-medium">Keep me signed in on this device</span>
                   <span className="text-caption text-text-muted">For 90 days. Turn off on a device you share.</span>
                 </span>
-              </button>
+              </label>
 
-              <button
-                type="submit"
-                disabled={!ready}
-                className="h-11.5 cursor-pointer rounded-lg bg-accent text-body font-semibold text-on-accent hover:bg-accent-strong disabled:cursor-default disabled:bg-accent-soft"
-              >
+              <Button type="submit" size="large" disabled={!ready}>
                 {paused ? `Try again in ${minutesLeft} ${minutesLeft === 1 ? 'minute' : 'minutes'}` : busy ? 'Signing in…' : 'Sign in'}
-              </button>
+              </Button>
 
-              <button
-                type="button"
-                onClick={() => setForgotOpen(!forgotOpen)}
-                aria-expanded={forgotOpen}
-                className="h-10 cursor-pointer self-center text-accent"
-              >
+              <Button variant="quiet" onClick={() => setForgotOpen(!forgotOpen)} aria-expanded={forgotOpen} className="self-center">
                 Forgot your password?
-              </button>
+              </Button>
               {forgotOpen && (
                 <SetPasswordHelp intro="There's no email reset: only you can reset it, from the PC that runs Finance. Open a terminal there and run:" />
               )}
@@ -170,7 +147,7 @@ export function LoginPage() {
           )}
         </form>
       </div>
-      <span className="text-center text-caption text-text-faint">Only reachable from your devices on Tailscale.</span>
+      <span className="text-center text-caption text-text-muted">Only reachable from your devices on Tailscale.</span>
     </main>
   )
 }

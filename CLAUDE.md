@@ -16,6 +16,7 @@ A single-user, self-hosted budgeting app (ASP.NET Core + PostgreSQL + React/Type
 3. **Fix root causes.** No temporary workarounds, silenced errors or skipped tests. If a proper fix is out of scope, say so instead of patching over it.
 4. **Bugs:** when the cause is clear from errors, logs or failing tests, fix it without asking for hand-holding. Ask first if the fix would change money behavior, a documented decision or the data model.
 5. **Prove it before calling it done.** Run the relevant tests and builds, and show the result. For UI changes, check the screen itself. If something couldn't be verified, say so plainly.
+   After every code change, once tests and builds pass, rebuild and restart the app with `docker compose up -d --build` so my desktop and phone show it, then confirm the app started cleanly (`docker compose ps`, `docker compose logs app`) (D129).
 6. **Challenge your own work before presenting it.** For non-trivial changes, ask whether there's a simpler solution that touches less code. Prefer it.
 7. **Explain changes in plain language:** what changed, why, and anything I should check.
 
@@ -28,7 +29,7 @@ A single-user, self-hosted budgeting app (ASP.NET Core + PostgreSQL + React/Type
 6. **No floating point for money.** Use `decimal` / `numeric(19,4)`.
 7. **No new dependency** (NuGet or npm) without an entry in `docs/decisions.md` explaining why.
 8. **The frontend API client is generated.** Never hand-edit `frontend/src/api/`; regenerate it.
-9. **UI uses only design tokens and components** from `frontend/src/design/`. No one-off colors or sizes. Amounts are always shown with `Money`.
+9. **UI uses only design tokens and components** from `frontend/src/design/`. No one-off colors or sizes. Amounts are always shown with `Money`. **Follow `docs/design.md`** for how every screen looks: use each token for what its table says it's for (for example `warning` for archive, sign out and form errors) and follow its patterns and sizes. If a screen needs something the design system doesn't cover, add it to `docs/design.md` in the same change instead of improvising (D130).
 10. **Update docs in the same change** when behavior, features or decisions change. **`README.md` is the owner's manual:** when a change adds or changes a command, a setup step or anything needed to run the app, update it in the same change (D107).
 11. **Code comments are short and plain:** at most one sentence (a little more only for a complex function), no ending period or question mark, and never a reference to the docs (no D##, R##, M#, `§`, or doc file names). Test names may still carry a rule number, as rule 5 requires (D108).
 

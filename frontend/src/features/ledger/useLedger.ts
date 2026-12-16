@@ -42,10 +42,12 @@ export function useFrequentPayees() {
   })
 }
 
+const DEVICE_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone
+
 /** Today in the configured time zone as yyyy-mm-dd, which new entries default to */
 export function useToday(): string {
   const timeZone = useSession().data?.timeZone
-  return todayIn(timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone)
+  return todayIn(timeZone ?? DEVICE_ZONE)
 }
 
 function unwrap<T>(result: { data?: T; error?: unknown }): T {

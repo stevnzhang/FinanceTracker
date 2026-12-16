@@ -1,4 +1,4 @@
-import type { InputHTMLAttributes } from 'react'
+import type { InputHTMLAttributes, ReactNode } from 'react'
 import { finishedAmount, typedAmount } from './amount'
 
 type AmountInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'size'> & {
@@ -8,15 +8,17 @@ type AmountInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'o
   sign?: '−' | '+' | ''
   /** large: the amount an entry form is about; field: the height of other inputs */
   size?: 'large' | 'field'
+  /** Shown at the right end of the box, such as a suggested amount */
+  suffix?: ReactNode
 }
 
 const SIZES = {
-  large: 'h-19 text-figure md:h-15',
-  field: 'h-13 text-body font-semibold md:h-11 md:px-3.5',
+  large: 'h-16 text-title md:h-14',
+  field: 'h-13 text-field font-semibold md:h-11 md:px-3.5',
 } as const
 
 /** The amount field of entry forms; the sign comes from the form, so only digits are typed */
-export function AmountInput({ value, onChange, sign = '', size = 'large', onBlur, className, ...props }: AmountInputProps) {
+export function AmountInput({ value, onChange, sign = '', size = 'large', suffix, onBlur, className, ...props }: AmountInputProps) {
   return (
     <div
       className={
@@ -42,6 +44,7 @@ export function AmountInput({ value, onChange, sign = '', size = 'large', onBlur
         className={'h-full w-0 flex-1 bg-transparent outline-none ' + (size === 'large' ? 'font-bold md:font-semibold' : '')}
         {...props}
       />
+      {suffix}
     </div>
   )
 }

@@ -3,6 +3,8 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { Icon } from '../design/Icon'
 import type { IconName } from '../design/icons'
 import { ToastHost } from '../design/Toast'
+import { QuickAddProvider } from '../features/quick-add/QuickAddProvider'
+import { useQuickAdd } from '../features/quick-add/useQuickAdd'
 
 // The four places plus Settings, in the same order on desktop and phone
 const PLACES: { path: string; label: string; icon: IconName }[] = [
@@ -16,17 +18,19 @@ const COLLAPSED_KEY = 'nav-collapsed'
 
 export function AppShell() {
   return (
-    <div className="min-h-dvh md:flex">
-      <Sidebar />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <PhoneHeader />
-        <main className="mx-auto w-full max-w-content flex-1 px-4 pb-tabbar md:px-9 md:py-7 md:pb-7">
-          <Outlet />
-        </main>
+    <QuickAddProvider>
+      <div className="min-h-dvh md:flex">
+        <Sidebar />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <PhoneHeader />
+          <main className="mx-auto w-full max-w-content flex-1 px-4 pb-tabbar md:px-9 md:py-7 md:pb-7">
+            <Outlet />
+          </main>
+        </div>
+        <TabBar />
+        <ToastHost />
       </div>
-      <TabBar />
-      <ToastHost />
-    </div>
+    </QuickAddProvider>
   )
 }
 
@@ -102,6 +106,7 @@ function TabBar() {
     'flex h-12 flex-col items-center justify-center gap-0.5 text-micro no-underline ' +
     (isActive ? 'font-semibold text-accent' : 'text-text-muted')
   const [first, second, ...rest] = PLACES
+  const quickAdd = useQuickAdd()
 
   const link = (p: (typeof PLACES)[number]) => (
     <NavLink key={p.path} to={p.path} end={p.path === '/'} className={tab}>
@@ -118,12 +123,11 @@ function TabBar() {
       {link(first)}
       {link(second)}
       <div className="flex justify-center">
-        {/* Quick add opens as a sheet; not built yet */}
         <button
           type="button"
           aria-label="Add transaction"
-          disabled
-          className="-mt-1.5 flex size-fab items-center justify-center rounded-full bg-accent text-on-accent shadow-fab disabled:bg-accent-soft"
+          onClick={quickAdd}
+          className="-mt-1.5 flex size-fab cursor-pointer items-center justify-center rounded-full bg-accent text-on-accent shadow-fab"
         >
           <Icon name="plus" size={22} />
         </button>

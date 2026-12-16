@@ -476,6 +476,7 @@ export interface components {
             /** Format: date */
             openingDate: null | string;
             lastFour: null | string;
+            hasHistory: boolean;
         };
         /** @enum {unknown} */
         AccountType: "Checking" | "Savings" | "CreditCard" | "Cash" | "PaymentApp" | "Brokerage" | "Retirement" | "Loan" | "Other";

@@ -12,6 +12,9 @@ export const ICONS = {
   search: ['M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-3.5-3.5'],
   plus: ['M12 5v14M5 12h14'],
   transfer: ['M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7'],
+  swap: ['M8 3v18M4 7l4-4 4 4M16 21V3M12 17l4 4 4-4'],
+  check: ['M5 12.5l4.5 4.5L19 7.5'],
+  retry: ['M21 12a9 9 0 1 1-9-9c2.5 0 4.9 1 6.7 2.7L21 8M21 3v5h-5'],
 
   // Categories
   rent: ['M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z'],

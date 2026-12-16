@@ -3,13 +3,18 @@ import { AmountInput } from '../../design/AmountInput'
 import { finishedAmount } from '../../design/amount'
 import { Button } from '../../design/Button'
 import { CategoryIcon } from '../../design/CategoryIcon'
+import { Checkbox } from '../../design/Checkbox'
+import { DatePicker } from '../../design/DatePicker'
+import { entryDate } from '../../design/dates'
 import { Dialog } from '../../design/Dialog'
 import { Field, Input } from '../../design/Input'
+import { DROPDOWN_BUTTON } from '../../design/Menu'
 import { SegmentedControl } from '../../design/SegmentedControl'
 import { useToast } from '../../design/useToast'
 import { useToday } from '../ledger/useLedger'
 import { TYPE_CHOICES, typeIcon, typeLabel, type TypeChoice } from './accountTypes'
-import { RefusedError, useAccountActions } from './useAccountData'
+import { RefusedError } from '../ledger/apiResult'
+import { useAccountActions } from './useAccountData'
 
 type AddAccountDialogProps = { open: boolean; onClose: () => void; onAdded: (id: string) => void }
 
@@ -85,8 +90,8 @@ function AddAccountForm({ onClose, onAdded }: Omit<AddAccountDialogProps, 'open'
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
       <fieldset className="flex flex-col gap-2">
-        <legend className="mb-2 text-label text-text-muted">Type</legend>
-        <div className="grid grid-cols-4 gap-x-1 gap-y-2.5 md:grid-cols-7">
+        <legend className="mb-2 text-label font-medium text-text-muted">Type</legend>
+        <div className="grid grid-cols-4 gap-x-1 gap-y-2.5">
           {TYPE_CHOICES.map((c) => {
             const on = c.type === choice.type
             return (
@@ -98,7 +103,7 @@ function AddAccountForm({ onClose, onAdded }: Omit<AddAccountDialogProps, 'open'
                 className="flex cursor-pointer flex-col items-center gap-1.5"
               >
                 <CategoryIcon icon={typeIcon(c.type)} selected={on} size="picker" />
-                <span className={'text-center text-caption ' + (on ? 'font-semibold text-accent-strong' : 'text-text-secondary')}>
+                <span className={'text-center text-caption break-words ' + (on ? 'font-semibold text-accent-strong' : 'text-text-secondary')}>
                   {typeLabel(c.type)}
                 </span>
               </button>
@@ -120,7 +125,7 @@ function AddAccountForm({ onClose, onAdded }: Omit<AddAccountDialogProps, 'open'
       )}
 
       <Field label="Name" error={errors.name?.[0]}>
-        <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={choice.placeholder} autoFocus />
+        <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={choice.placeholder} data-autofocus />
       </Field>
 
       <div className="grid grid-cols-3 gap-3">
@@ -149,7 +154,13 @@ function AddAccountForm({ onClose, onAdded }: Omit<AddAccountDialogProps, 'open'
             </div>
             <div className="md:col-span-2">
               <Field label="On">
-                <Input type="date" value={date} max={today} onChange={(e) => setDate(e.target.value || today)} />
+                <DatePicker title="Balance on" value={date} today={today} max={today} onChange={setDate} align="end">
+                  {(trigger) => (
+                    <button type="button" {...trigger} className={DROPDOWN_BUTTON}>
+                      {entryDate(date, today)}
+                    </button>
+                  )}
+                </DatePicker>
               </Field>
             </div>
           </div>
@@ -164,19 +175,14 @@ function AddAccountForm({ onClose, onAdded }: Omit<AddAccountDialogProps, 'open'
       )}
 
       <label className="flex cursor-pointer items-start gap-2.5">
-        <input
-          type="checkbox"
-          checked={countsAsSaving}
-          onChange={() => setSaving(!countsAsSaving)}
-          className="mt-0.5 size-4.5 cursor-pointer accent-accent"
-        />
+        <Checkbox checked={countsAsSaving} onChange={setSaving} className="mt-0.5" />
         <span className="flex flex-col gap-0.5">
           <span className="text-body">Counts as saving</span>
           <span className="text-caption text-text-muted">Moves into it count as saved</span>
         </span>
       </label>
 
-      {otherErrors.length > 0 && <p className="text-caption text-danger">{otherErrors.join(' ')}</p>}
+      {otherErrors.length > 0 && <p className="text-caption text-warning">{otherErrors.join(' ')}</p>}
 
       <div className="flex justify-end gap-2 border-t border-divider pt-4">
         <Button variant="secondary" onClick={onClose}>

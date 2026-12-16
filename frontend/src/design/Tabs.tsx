@@ -13,7 +13,7 @@ export function Tabs<T extends string>({ label, tabs, value, onChange }: TabsPro
     <div
       role="tablist"
       aria-label={label}
-      className="grid auto-cols-fr grid-flow-col rounded-lg bg-segment-track p-1 md:flex md:gap-6 md:rounded-none md:border-b md:border-border md:bg-transparent md:p-0"
+      className="grid auto-cols-fr grid-flow-col rounded-lg bg-segment-track p-1 md:flex md:gap-6 md:rounded-none md:border-b md:border-border-control md:bg-transparent md:p-0"
     >
       {tabs.map((t) => {
         const on = t.value === value

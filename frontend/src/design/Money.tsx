@@ -1,4 +1,5 @@
 // The only way amounts are displayed; formatting only, totals come from the server
+import { formatMoney, MINUS } from './moneyText'
 
 type MoneyProps = {
   /** Amount from the API in the account's currency; negative = money out */
@@ -11,27 +12,6 @@ type MoneyProps = {
   /** Dashboard tiles only ($12.4k); lists and details never abbreviate */
   abbreviate?: boolean
   className?: string
-}
-
-const MINUS = '−' // a real minus sign, the width of a digit
-
-function formatMoney(amount: number, { currency = 'USD', abbreviate = false } = {}): string {
-  const abs = Math.abs(amount)
-  if (abbreviate && abs >= 1000) {
-    const [value, suffix] = abs >= 1_000_000 ? [abs / 1_000_000, 'M'] : [abs / 1000, 'k']
-    const short = new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency,
-      maximumFractionDigits: 1,
-    }).format(value)
-    return short + suffix
-  }
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency,
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(abs)
 }
 
 export function Money({ amount, currency, signed = false, transfer = false, abbreviate = false, className }: MoneyProps) {

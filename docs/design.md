@@ -14,7 +14,7 @@ Every screen and component is checked against these.
 3. **Keyboard-first on desktop, thumb-first on phone.** Each gets its own layout, not one layout shrunk to fit.
 4. **Color carries meaning only.** Income, overspending, pending and warnings get color; everything else is neutral. No decorative gradients, illustrations or charts. Icons only where they help you recognise something quickly (categories, navigation).
 5. **Calm density.** Tabular numerals, consistent money formatting, generous whitespace, aligned columns, and no cards nested inside cards.
-6. **Speed is UX.** Optimistic updates, no spinners for local actions, and every frequent task reachable in one or two steps.
+6. **Speed is UX.** Optimistic updates, no spinners for local actions, and every frequent task reachable in one or two steps. When ease and looks conflict, ease wins: the main action reachable without scrolling, nothing moving under your thumb (D140).
 7. **Accessible.** WCAG AA contrast, visible focus states, labelled controls, nothing conveyed by color alone.
 8. **Intentional, not template.** If an element exists only because the component library ships it, remove it.
 
@@ -34,12 +34,12 @@ Every screen and component is checked against these.
 | **Accounts** | "After paying your card", then card and checking balances. The selected account shows Recent activity, Imports and Settings tabs; **Import CSV** lives in its header (desktop only, D90, D91). |
 | **Settings** | Categories, Payees & auto-categorize (rules live here, D92), Data & backups, Sign-in & security, General, Keyboard shortcuts. |
 
-- **Quick add:** the **+** button (phone) or the **N** key (desktop), available on every screen. It opens as a sheet over the current screen, so you never lose your place.
+- **Quick add:** the **+** button (phone) or the **N** key (desktop), available on every screen. It opens as a sheet over the current screen, so you never lose your place. Spent, Received or Transfer (between two of your accounts).
 - **Import:** started from Accounts on a computer (or by dropping a CSV anywhere on desktop). It ends in the Inbox. Phones don't import CSVs (D91).
 
 **Desktop:** a left sidebar with icon + label for each place (Home, Transactions, Inbox, Accounts, then Settings at the bottom), the same order as the phone tabs (D86), collapsible to icons only (D59). Search sits in the page header. The content area has a max width for readability. Detail views open in a **right-hand drawer**, so the list keeps its context.
 
-**Phone:** a bottom tab bar: **Home · Transactions · ( + ) · Inbox · Accounts**, with Settings as a ⚙ at the top right of every tab (D97). **+** is the centre action. Detail views open full-screen and close with a swipe.
+**Phone:** a bottom tab bar: **Home · Transactions · ( + ) · Inbox · Accounts**, with Settings as a ⚙ at the top right of every tab (D97). **+** is the centre action. Detail views open full-screen; Safari's own edge swipe goes back and forward, so the app adds no swipe of its own (D133).
 
 ### Patterns
 - **Tables (desktop):** dense rows, amounts right-aligned, sticky header, keyboard navigation (↑/↓ to move, Enter to open, E to edit).
@@ -47,11 +47,12 @@ Every screen and component is checked against these.
 - **Category icons:** every category has an icon shown in a round circle. Phone category pickers are grids of these circles with the name underneath; the selected one is solid green. Tapping one saves at once where the screen has no Save button (Inbox, payees).
 - **Swipe (phone):** swipe left on a suggested Inbox item to confirm it. Every swipe has a tap alternative.
 - **Links to other screens:** small text with a › ("All categories ›").
-- **Forms:** as few fields as possible, smart defaults, inline validation, Enter to save, Esc to cancel.
+- **Settings rows:** the label on the left in `text-muted` (a `caption` hint under it if needed), the control on the right: a `Checkbox` or a small button (`SETTINGS_ROW`). 64px on phone, 52px on desktop, `divider` lines between rows.
+- **Forms:** as few fields as possible, smart defaults, inline validation, Enter to save, Esc to cancel. Entry forms start with the cursor in the amount (D131). Checkboxes are our own `Checkbox`; dates are picked with our own `DatePicker`, never the browser's date box (D132). A form with choices on top (Spent / Received / Transfer) never moves its top when the choice changes: such a phone sheet takes its full height (`Dialog fullHeight`) and a desktop dialog's top is fixed, so a shorter choice just ends sooner. Never reserve empty space between fields (D138, D140). Optional fields are always shown and marked "Optional" in the placeholder, never hidden behind a "+ Add" button. A long entry form pins its Save in a footer at the bottom of the sheet or dialog (a top divider, the surface color) so it is always in view while the fields scroll (D142).
 - **Filters:** labelled dropdown chips above the list on desktop (Month, Account, Category); one Filter button with a count on phone, opening a bottom sheet. The active filters are always visible. Month includes "All months" (D96).
 - **Empty states:** say what this screen is for, plus the single action that fills it.
-- **Loading:** skeletons that match the final layout; no full-page spinners.
-- **Errors:** inline, in plain language, with a way to fix or retry. Never lose the user's input.
+- **Loading:** skeletons that match the final layout, built from `Skeleton` and `SkeletonRow` (grey shapes with a gentle pulse); no full-page spinners and no blank screens.
+- **Errors:** inline, in plain language, with a way to fix or retry. Never lose the user's input. A section that fails to load shows `LoadError`: "Couldn't reach Finance." in `warning` with a small quiet **Try again** button (retry icon) that reloads just that section (D137).
 - **Destructive actions:** undo via a toast instead of "Are you sure?" dialogs. The exceptions ask first: merging categories (D94) and anything irreversible (deleting an account with history).
 - **Toasts:** dark bar with one short sentence and an Undo action, on every toast, adds included (D124); bottom centre on desktop, top on phone.
 
@@ -106,12 +107,14 @@ The values below were chosen in M1 from the approved mockups ("Calm cards"). In 
 | `accent-soft` | `#CFE5D8` | Other chart bars; disabled primary button |
 | `icon-circle` | `#EEF3EF` | Background of category icons (icon in `accent`) |
 | `transfer` | `#EEF0ED` bg, `#5F6661` icon and amount | Transfers: neutral, never income or expense |
-| `warning` | `#A4511B` | Archive, sign out, form errors, "more than usual" |
-| `danger` | `#C2410C` | Over budget |
+| `warning` | `#A4511B` | Archive, sign out, form errors, "more than usual". Archive and sign out are bordered buttons with this text color |
+| `danger` | `#B42318` | Over budget; Delete buttons (red text, bordered). A true red, so a delete never looks like the orange of `warning` (6.6:1 on white) |
+| `danger-tint` | `#FDECEB` | Hover on Delete buttons |
 | `chart-usual` | `#BFC6C1` dashed | "Usual month" line |
 | `chart-today` | `#7A847E` solid 2px | "Usual by today" line |
 | `toast` | `#1B1F1C` bg, `#FFFFFF` text, `#8FD3AE` action | Toasts with Undo |
 | `overlay` | `rgba(20,30,25,0.32)` | Behind dialogs and sheets |
+| `on-accent` | `#FFFFFF` | Text and icons on `accent` (primary buttons, selected icons) |
 
 **Type:** Inter (400, 500, 600, 700), tabular numerals for every amount. Sentence case.
 
@@ -122,11 +125,12 @@ The values below were chosen in M1 from the approved mockups ("Calm cards"). In 
 | `title` | 22 / 600 | 24 / 600 | Page title (h1) |
 | `heading` | 16 / 600 | 16 / 600 | Section and card titles (h2) |
 | `body` | 14 / 400–500 | 15 / 400–500 | Rows, forms, buttons |
-| `label` | 13 / 500 | 13 / 500 | Filter chips, field labels, small links |
+| `field` | 14 / 400 | 16 / 400 | Text typed into boxes: 16px on phone, or Safari zooms the page when a box is tapped |
+| `label` | 13 / 500 | 13 / 500 | Filter chips, field labels (always medium weight, as `Field` draws them), small links |
 | `caption` | 12 / 400 | 12 / 400 | Dates, hints, summaries |
 | `micro` | 11 / 600 | 11 / 500 | Tab labels, badges, group labels |
 
-**Spacing:** 4px base. Steps: 2, 4, 6, 8, 10, 12, 14, 16, 20, 24, 28, 36. Page padding 28 × 36 on desktop, 16 on phone; card padding 18–20; gap between cards 16–20.
+**Spacing:** a fixed 4px scale (`--spacing: 4px`, so `p-1` is 4px on every screen, whatever the text size). Steps: 1 (hairline gaps between stacked lines), 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 24, 28, 36. Page padding 28 × 36 on desktop, 16 on phone; card padding 18–20; gap between cards 16–20.
 
 **Radius:** `sm` 6 (menu items, tags) · `md` 8 (desktop buttons and inputs) · `lg` 12 (cards, phone inputs and buttons, toasts) · `xl` 16 (dialogs, hero cards) · `sheet` 20 (top corners of bottom sheets) · `full` (pills, circles, chips).
 
@@ -140,15 +144,24 @@ The values below were chosen in M1 from the approved mockups ("Calm cards"). In 
 |---|---|
 | Touch target (phone) | at least 44px; rows 52–68px |
 | Desktop row | about 44px; controls 34–40px |
-| Category icon circle | 38–40px in lists, 46px in phone pickers, 44px in the icon grid |
+| Category icon circle | 38–40px in lists, 46px in phone pickers, 44px in the icon grid, 28px in desktop dropdown lists |
+| Amount box (entry forms) | 64px with `title` text on phone, 56px on desktop: the biggest field, without overpowering the form |
+| Checkbox | 18px box, `text-muted` border, solid `accent` with a white check when on, faded when disabled; the whole label is the tap target (D139) |
 | Icons | outline, 1.8px stroke; 16–22px |
 | Desktop sidebar | 232px (collapsible to icons) |
 | Phone header / tab bar | 56px / 84px, + button 52px |
 | Dialogs | 480px wide on desktop (`dialog`), 96px from the top; bottom sheets on phone |
+| Calendar | days 44px on phone, 36px on desktop; the desktop panel is 304px wide |
 | List pane | 340px (`list-pane`): the list beside a detail panel on desktop, as on Accounts |
 
 ### Components
-- **Base:** our own small components on the browser's built-in elements (Button, Input, Select, Dialog, phone Sheet, Popover, Tabs, Toast, Table), styled with the tokens (D122).
+- **Buttons:** `primary` (the one main action), `secondary` (bordered), `quiet` (text only, green), `warning` (archive, sign out) and `danger` (delete); the last two are bordered with colored text.
+- **Buttons, small:** `size="small"` is for actions inside a settings row or list row, such as Archive, Restore and Delete (36px on phone with a 44px tap area, 32px on desktop).
+- **Buttons, large:** `size="large"` is the full-width main action at the bottom of a phone sheet or the sign-in card (56px on phone, 44px on desktop). Every button is a `Button`, never hand-built.
+- **Base:** our own small components on the browser's built-in elements (Button, Input, Checkbox, Dialog, phone Sheet, Popover, Tabs, Toast, Table, Skeleton, LoadError), styled with the tokens (D122). Dropdowns are our own `Picker` and dates our own `DatePicker`: a panel under the button on desktop, a bottom sheet on phones, never the browser's select or date box (D128, D132). Desktop panels use `Popover`, which sits on the browser's top layer so a scrolling dialog never cuts it off, and flips above its button when there's no room below.
+- **Dialogs and sheets:** the title and × stay pinned at the top while only the content scrolls, with a divider once it has scrolled. On phone the sheet's header can be dragged down to close it (a short drag springs back), and the page behind never scrolls while one is open. In a `Dialog`, mark the field to start in with `data-autofocus`, because `autoFocus` runs before the dialog shows. The scrolling body sizes from its content (`flex-auto`, not `flex-1`), because Safari collapses a zero-basis body inside the sheet. A desktop dialog is at most `dialog-max` tall (96px from the top, 32px clear below) and scrolls inside.
+- **Choices inside a form** are labelled fields, never chips: a dropdown (`DROPDOWN_BUTTON` with `Picker` or `DatePicker`, an icon first where the choice has one, ▾ last), and two short ones may share a row, as Quick add's Account and Date do (D142). Chips are only for list filters. A suggested amount, such as Pay off, is an `accent-tint` pill inside the amount box.
+- **Text boxes:** `Input` and `AmountInput` for everything typed, the password included; `aria-invalid` gives a box the `warning` border.
 - **Domain components:**
 
 | Component | Purpose |
@@ -156,7 +169,7 @@ The values below were chosen in M1 from the approved mockups ("Calm cards"). In 
 | `Money` | The only way amounts are displayed (sign, color, format, abbreviation) |
 | `TransactionRow` | Desktop table row and phone list row |
 | `PayeePicker` | Autocomplete; selecting a payee fills in its default category |
-| `CategoryPicker` | Desktop: menu grouped Spending / Income with keyboard search. Phone: grid of round icon buttons. Received shows Income first (D85) |
+| `CategoryPicker` | A grid of round icon buttons with the full name below: 4 to a row on desktop and phone, so names have room; a long name wraps to a second line, never cut off with … (D141). Received shows Income first (D85); with two groups, each has a regular-weight `caption` label, quieter than the medium-weight Category label above it (Income in `accent`, "Spending · Refunds and paybacks" in `text-muted`), followed by a `border` rule, 20px apart (D138) |
 | `CategoryIcon` | A category's icon in a round circle (38–46px); income uses solid green, transfers grey |
 | `AccountPicker` | Remembers the last-used account |
 | `DateRangePicker` | Presets (this month, last month, this year, last year) + custom |
@@ -166,7 +179,7 @@ The values below were chosen in M1 from the approved mockups ("Calm cards"). In 
 | `StatusBadge` | Pending, provisional, cleared, reconciled |
 
 ### Living reference
-A hidden `/design` route shows every component in every state (default, hover, focus, disabled, loading, empty, error), in the light theme (dark comes later, D55). It adds no extra dependencies. Every new component appears there.
+The hidden `/design` route is the design system in code (D136). It shows, with a short note on when to use each: the principles; every token (color with its use, type, spacing, corners, elevation, motion, sizes, icons); every component in each state (default, disabled, error, loading, empty; hover and focus are live); and the patterns (settings rows, list rows, entry forms, links, loading, empty, failed to load, form errors, writing). Light theme only (dark comes later, D55); no extra dependencies. Anything a screen needs is added there, and here, before the screen uses it; patterns without a component of their own keep their classes in `design/patterns.ts`.
 
 ---
 

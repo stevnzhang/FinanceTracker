@@ -30,4 +30,21 @@ internal static class LedgerQueries
             .Where(t => accountIds.Contains(t.AccountId) && t.AllLines.Any(l => l.CategoryId == opening.Id))
             .ToDictionaryAsync(t => t.AccountId);
     }
+
+    /// <summary>The listed accounts with any transaction besides their opening balance, including transfers into them</summary>
+    public static async Task<HashSet<Guid>> AccountsWithHistoryAsync(AppDbContext db, IReadOnlyCollection<Guid> accountIds)
+    {
+        var opening = await BuiltInCategoryAsync(db, CategoryRole.OpeningBalance);
+        var own = await db.Set<Transaction>()
+            .Where(t => accountIds.Contains(t.AccountId) && !t.AllLines.Any(l => l.CategoryId == opening.Id))
+            .Select(t => t.AccountId)
+            .Distinct()
+            .ToListAsync();
+        var into = await db.Set<Transaction>()
+            .Where(t => t.TransferAccountId != null && accountIds.Contains(t.TransferAccountId.Value))
+            .Select(t => t.TransferAccountId!.Value)
+            .Distinct()
+            .ToListAsync();
+        return [.. own, .. into];
+    }
 }

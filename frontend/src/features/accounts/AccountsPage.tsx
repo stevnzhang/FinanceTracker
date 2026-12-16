@@ -3,8 +3,12 @@ import { Link, useNavigate, useParams } from 'react-router'
 import type { components } from '../../api/schema'
 import { Button } from '../../design/Button'
 import { CategoryIcon } from '../../design/CategoryIcon'
+import { Checkbox } from '../../design/Checkbox'
 import { shortDay } from '../../design/dates'
+import { LoadError } from '../../design/LoadError'
 import { Money } from '../../design/Money'
+import { SETTINGS_ROW } from '../../design/patterns'
+import { Skeleton, SkeletonRow } from '../../design/Skeleton'
 import { Tabs } from '../../design/Tabs'
 import { useToast } from '../../design/useToast'
 import { useAccounts, useCategories, usePayees, useToday } from '../ledger/useLedger'
@@ -43,8 +47,18 @@ export function AccountsPage() {
     }
   }
 
-  if (accounts.isError || balances.isError) return <p className="py-3 text-body text-danger">Could not reach Finance.</p>
-  if (!accounts.data || !balances.data) return null
+  if (accounts.isError || balances.isError)
+    return (
+      <LoadError
+        className="py-3"
+        busy={accounts.isFetching || balances.isFetching}
+        onRetry={() => {
+          void accounts.refetch()
+          void balances.refetch()
+        }}
+      />
+    )
+  if (!accounts.data || !balances.data) return <AccountsSkeleton />
 
   return (
     <div className="flex flex-col gap-4 py-3 md:gap-4.5 md:py-0">
@@ -55,7 +69,7 @@ export function AccountsPage() {
         </Button>
       </div>
       {problem && (
-        <p role="alert" className="text-label text-danger">
+        <p role="alert" className="text-label text-warning">
           {problem}
         </p>
       )}
@@ -63,7 +77,7 @@ export function AccountsPage() {
       <div className="flex flex-col gap-5 md:flex-row md:items-start">
         <div className={(selected ? 'hidden md:flex' : 'flex') + ' flex-col gap-3.5 md:w-list-pane md:shrink-0'}>
           <Summary totals={balances.data} />
-          <section className="overflow-hidden rounded-xl border border-border bg-surface md:rounded-lg md:p-1.5">
+          <section className="overflow-hidden rounded-lg border border-border bg-surface md:p-1.5">
             {list.map((a) => (
               <AccountRow key={a.id} account={a} balance={balanceOf(a)} chosen={a.id === shown?.id} />
             ))}
@@ -92,6 +106,38 @@ export function AccountsPage() {
   )
 }
 
+/** The page's layout in grey while accounts and balances load */
+function AccountsSkeleton() {
+  return (
+    <div className="flex flex-col gap-4 py-3 md:gap-4.5 md:py-0">
+      <Skeleton className="hidden h-8 w-36 md:block" />
+      <div className="flex flex-col gap-5 md:flex-row md:items-start">
+        <div className="flex flex-col gap-3.5 md:w-list-pane md:shrink-0">
+          <div className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4.5 md:px-5">
+            <Skeleton className="h-3.5 w-36" />
+            <Skeleton className="h-9 w-44" />
+            <Skeleton className="h-3.5 w-full" />
+          </div>
+          <div className="rounded-lg border border-border bg-surface md:p-1.5">
+            <SkeletonRow />
+            <SkeletonRow />
+            <SkeletonRow />
+          </div>
+        </div>
+        <div className="hidden min-w-0 flex-1 flex-col gap-5 rounded-lg border border-border bg-surface p-6 md:flex">
+          <span className="flex items-center gap-3.5">
+            <Skeleton className="size-icon-grid rounded-full" />
+            <Skeleton className="h-6 w-40" />
+          </span>
+          <Skeleton className="h-9 w-48" />
+          <Skeleton className="h-4 w-full" />
+          <Skeleton className="h-4 w-full" />
+        </div>
+      </div>
+    </div>
+  )
+}
+
 /** The three totals come from the server */
 function Summary({ totals }: { totals: { balance: number; owed: number; netWorth: number } }) {
   const item = (label: string, amount: number) => (
@@ -102,7 +148,7 @@ function Summary({ totals }: { totals: { balance: number; owed: number; netWorth
   )
 
   return (
-    <section className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4.5 md:gap-2.5 md:rounded-lg md:px-5">
+    <section className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4.5 md:gap-2.5 md:px-5">
       <div className="flex flex-col gap-1 md:gap-2.5">
         <span className="text-label font-medium text-text-muted">After paying your card</span>
         <Money amount={totals.netWorth} className="text-figure leading-none font-bold" />
@@ -121,14 +167,14 @@ function AccountRow({ account: a, balance, chosen }: { account: Account; balance
       to={`/accounts/${a.id}`}
       className={
         'flex min-h-17 items-center gap-3 border-b border-divider px-3.5 py-2.5 text-text no-underline ' +
-        'md:min-h-16 md:rounded-md md:border-0 md:px-3 md:py-2 ' +
+        'md:min-h-14 md:rounded-md md:border-0 md:px-3 md:py-2 ' +
         (chosen ? 'md:bg-accent-tint' : 'md:hover:bg-surface-hover')
       }
     >
       <CategoryIcon icon={typeIcon(a.type)} />
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="truncate text-body font-medium">
-          {a.name} <span className="text-label font-normal text-text-faint">{mask(a)}</span>
+          {a.name} <span className="text-label font-normal text-text-muted">{mask(a)}</span>
         </span>
         <span className="truncate text-caption text-text-muted">{accountKind(a)}</span>
       </span>
@@ -175,7 +221,7 @@ function AccountDetail({ account: a, balance, accounts, run }: DetailProps) {
         <CategoryIcon icon={typeIcon(a.type)} size="grid" />
         <div className="flex min-w-0 flex-col gap-0.5">
           <h2 className="truncate text-title font-semibold">
-            {a.name} <span className="text-body font-normal text-text-faint">{mask(a)}</span>
+            {a.name} <span className="text-body font-normal text-text-muted">{mask(a)}</span>
           </h2>
           <span className="text-label text-text-muted">{accountKind(a)}</span>
         </div>
@@ -183,7 +229,7 @@ function AccountDetail({ account: a, balance, accounts, run }: DetailProps) {
       <div className="flex flex-col gap-0.5">
         <BalanceFigure account={a} balance={balance} className="text-figure font-bold" labelClassName="text-label" />
       </div>
-      <div className="flex flex-col gap-4 md:gap-1">
+      <div className="flex flex-col gap-4 md:gap-2">
         <Tabs
           label="Account"
           tabs={[
@@ -201,7 +247,7 @@ function AccountDetail({ account: a, balance, accounts, run }: DetailProps) {
           value={tab}
           onChange={setTab}
         />
-        <div className="overflow-hidden rounded-xl border border-border bg-surface md:rounded-none md:border-0">
+        <div className="overflow-hidden rounded-lg border border-border bg-surface md:rounded-none md:border-0">
           {tab === 'activity' ? (
             <RecentActivity account={a} accounts={accounts} />
           ) : (
@@ -221,9 +267,27 @@ function RecentActivity({ account: a, accounts }: { account: Account; accounts: 
 
   if (a.trackedBy === 'Balance')
     return <p className="px-3.5 py-4 text-body text-text-muted md:px-0">{a.name} is tracked by its balance, which comes later.</p>
-  if (recent.isError) return <p className="px-3.5 py-4 text-body text-danger md:px-0">Could not reach Finance.</p>
+  if (recent.isError || payees.isError || categories.isError)
+    return (
+      <LoadError
+        className="px-3.5 py-4 md:px-0"
+        busy={recent.isFetching || payees.isFetching || categories.isFetching}
+        onRetry={() => {
+          void recent.refetch()
+          void payees.refetch()
+          void categories.refetch()
+        }}
+      />
+    )
   // Labels need the payee and category names, so wait for all three
-  if (!recent.data || !payees.data || !categories.data) return null
+  if (!recent.data || !payees.data || !categories.data)
+    return (
+      <div className="flex flex-col md:-mx-3">
+        <SkeletonRow icon={false} />
+        <SkeletonRow icon={false} />
+        <SkeletonRow icon={false} />
+      </div>
+    )
 
   const name = (list: { id: string; name: string }[] | undefined, id: string | null | undefined) =>
     list?.find((x) => x.id === id)?.name
@@ -267,7 +331,7 @@ function RecentActivity({ account: a, accounts }: { account: Account; accounts: 
 function AccountSettings({ account: a, balance, run }: { account: Account; balance: number | null; run: Run }) {
   const actions = useAccountActions()
   const toast = useToast()
-  const row = 'flex min-h-13 items-center justify-between gap-3 border-b border-divider px-3.5 last:border-0 md:min-h-11.5 md:px-0'
+  const navigate = useNavigate()
 
   const setSaving = async (on: boolean) => {
     if (await run(() => actions.setCountsAsSaving(a, on)))
@@ -281,35 +345,46 @@ function AccountSettings({ account: a, balance, run }: { account: Account; balan
   const restore = async () => {
     if (await run(() => actions.restore(a.id))) toast(`Restored ${a.name}`, () => void run(() => actions.archive(a.id)))
   }
+  const remove = async () => {
+    if (!(await run(() => actions.remove(a.id)))) return
+    navigate('/accounts')
+    // A deleted id can't be reused, so Undo adds the same account again under a new one
+    const { name, type, class: accountClass, institution, currency, countsAsSaving, manualOnly, trackedBy, openingBalance, openingDate, lastFour } = a
+    const again = { id: crypto.randomUUID(), name, type, class: accountClass, institution, currency, countsAsSaving, manualOnly, trackedBy, openingBalance, openingDate, lastFour }
+    toast(`Deleted ${a.name}`, () => void run(() => actions.create(again)))
+  }
 
   return (
     <div className="flex flex-col">
-      <label className={row + ' cursor-pointer'}>
-        <span className="flex flex-col gap-0.5">
-          <span className="text-text-muted">Counts as saving</span>
-          <span className="text-caption text-text-muted">Moves into it count as saved</span>
-        </span>
-        <input
-          type="checkbox"
-          checked={a.countsAsSaving}
-          onChange={(e) => void setSaving(e.target.checked)}
-          className="size-4.5 cursor-pointer accent-accent"
-        />
+      <label className={SETTINGS_ROW + ' cursor-pointer'}>
+        <span className="text-text-muted">Counts as saving</span>
+        <Checkbox checked={a.countsAsSaving} onChange={(on) => void setSaving(on)} />
       </label>
-      <div className={row}>
+      <div className={SETTINGS_ROW}>
         <span className="text-text-muted">{a.archived ? 'Archived' : 'Archive account'}</span>
         {a.archived ? (
-          <Button variant="quiet" onClick={() => void restore()}>
+          <Button variant="secondary" size="small" onClick={() => void restore()}>
             Restore
           </Button>
         ) : (balance ?? 0) === 0 ? (
-          <Button variant="quiet" onClick={() => void archive()}>
+          <Button variant="warning" size="small" onClick={() => void archive()}>
             Archive
           </Button>
         ) : (
           <span className="text-label text-text-muted">Only at a $0 balance</span>
         )}
       </div>
+      {!a.hasHistory && (
+        <div className={SETTINGS_ROW}>
+          <span className="flex flex-col gap-0.5">
+            <span className="text-text-muted">Delete account</span>
+            <span className="text-caption text-text-muted">Only while it has no transactions</span>
+          </span>
+          <Button variant="danger" size="small" onClick={() => void remove()}>
+            Delete
+          </Button>
+        </div>
+      )}
     </div>
   )
 }

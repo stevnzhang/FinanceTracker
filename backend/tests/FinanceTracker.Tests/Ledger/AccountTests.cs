@@ -198,6 +198,8 @@ public class AccountTests(ApiFixture fixture)
     {
         using var api = await fixture.CreateSignedInBrowserAsync();
         var account = await api.CreateAccountAsync(LedgerApi.NewAccount(openingBalance: 100.00m));
+        Assert.False(account.HasHistory);
+        Assert.False((await api.GetFromJsonAsync<AccountResponse>($"/api/accounts/{account.Id}", LedgerApi.Json))!.HasHistory);
 
         var response = await api.SendAsync(HttpMethod.Delete, $"/api/accounts/{account.Id}");
 
@@ -217,6 +219,9 @@ public class AccountTests(ApiFixture fixture)
 
         await api.CreateTransferAsync(checking.Id, savings.Id, 5.00m);
 
+        var listed = await api.GetFromJsonAsync<List<AccountResponse>>("/api/accounts", LedgerApi.Json);
+        Assert.True(listed!.Single(a => a.Id == checking.Id).HasHistory);
+        Assert.True(listed!.Single(a => a.Id == savings.Id).HasHistory);
         await api.SendRefusedAsync(HttpMethod.Delete, $"/api/accounts/{checking.Id}", new { }, "id");
         await api.SendRefusedAsync(HttpMethod.Delete, $"/api/accounts/{savings.Id}", new { }, "id");
     }

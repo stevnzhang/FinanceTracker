@@ -5,15 +5,15 @@ using Microsoft.EntityFrameworkCore;
 
 namespace FinanceTracker.Api.Modules.Ledger.Features.ManageAccounts;
 
-/// <summary>An account; the opening balance and its date are set only when it is tracked by transactions</summary>
+/// <summary>An account; the opening balance and its date are set only when it is tracked by transactions; one with history can only be archived, not deleted</summary>
 public sealed record AccountResponse(
     Guid Id, string Name, AccountType Type, AccountClass Class, string? Institution, string Currency,
     bool CountsAsSaving, bool ManualOnly, TrackedBy TrackedBy, bool Archived, decimal? OpeningBalance, DateOnly? OpeningDate,
-    string? LastFour)
+    string? LastFour, bool HasHistory)
 {
-    public static AccountResponse From(Account a, Transaction? opening) =>
+    public static AccountResponse From(Account a, Transaction? opening, bool hasHistory) =>
         new(a.Id, a.Name, a.Type, a.Class, a.Institution, a.Currency, a.CountsAsSaving, a.ManualOnly, a.TrackedBy, a.ArchivedAt is not null,
-            opening?.Amount, opening?.Date, a.LastFour);
+            opening?.Amount, opening?.Date, a.LastFour, hasHistory);
 }
 
 public sealed record CreateAccountRequest(
@@ -44,8 +44,10 @@ public static class AccountEndpoints
             .Where(a => includeArchived || a.ArchivedAt == null)
             .OrderBy(a => a.Name)
             .ToListAsync();
-        var openings = await LedgerQueries.OpeningBalancesAsync(db, accounts.Select(a => a.Id).ToList());
-        return TypedResults.Ok(accounts.Select(a => AccountResponse.From(a, openings.GetValueOrDefault(a.Id))).ToList());
+        var ids = accounts.Select(a => a.Id).ToList();
+        var openings = await LedgerQueries.OpeningBalancesAsync(db, ids);
+        var withHistory = await LedgerQueries.AccountsWithHistoryAsync(db, ids);
+        return TypedResults.Ok(accounts.Select(a => AccountResponse.From(a, openings.GetValueOrDefault(a.Id), withHistory.Contains(a.Id))).ToList());
     }
 
     private static async Task<Results<Ok<AccountResponse>, NotFound>> GetAccount(Guid id, AppDbContext db) =>
@@ -71,7 +73,7 @@ public static class AccountEndpoints
             db.Add(openingTransaction);
         }
         await db.SaveChangesAsync();
-        return TypedResults.Created($"/api/accounts/{account.Id}", AccountResponse.From(account, openingTransaction));
+        return TypedResults.Created($"/api/accounts/{account.Id}", AccountResponse.From(account, openingTransaction, hasHistory: false));
     }
 
     /// <summary>Switching to balance tracking removes the opening balance; switching to transaction tracking adds one</summary>
@@ -105,7 +107,7 @@ public static class AccountEndpoints
             current.UpdateOpeningBalance(account, opening, await LedgerQueries.NextDayOrderAsync(db, opening.Date));
         }
         await db.SaveChangesAsync();
-        return TypedResults.Ok(AccountResponse.From(account, current));
+        return TypedResults.Ok(await ResponseAsync(db, account));
     }
 
     /// <summary>Only an account whose balance is zero can be archived; its history stays in reports</summary>
@@ -136,9 +138,7 @@ public static class AccountEndpoints
             return TypedResults.NotFound();
 
         var opening = (await LedgerQueries.OpeningBalancesAsync(db, [id])).GetValueOrDefault(id);
-        var openingId = opening?.Id ?? Guid.Empty;
-        var hasHistory = await db.Set<Transaction>()
-            .AnyAsync(t => (t.AccountId == id && t.Id != openingId) || t.TransferAccountId == id);
+        var hasHistory = (await LedgerQueries.AccountsWithHistoryAsync(db, [id])).Contains(id);
         var now = clock.GetUtcNow();
         account.Delete(hasHistory, now);
         opening?.DeleteOpeningBalance(now);
@@ -147,5 +147,6 @@ public static class AccountEndpoints
     }
 
     private static async Task<AccountResponse> ResponseAsync(AppDbContext db, Account account) =>
-        AccountResponse.From(account, (await LedgerQueries.OpeningBalancesAsync(db, [account.Id])).GetValueOrDefault(account.Id));
+        AccountResponse.From(account, (await LedgerQueries.OpeningBalancesAsync(db, [account.Id])).GetValueOrDefault(account.Id),
+            (await LedgerQueries.AccountsWithHistoryAsync(db, [account.Id])).Contains(account.Id));
 }

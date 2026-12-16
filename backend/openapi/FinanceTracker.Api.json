@@ -1690,7 +1690,8 @@
           "archived",
           "openingBalance",
           "openingDate",
-          "lastFour"
+          "lastFour",
+          "hasHistory"
         ],
         "type": "object",
         "properties": {
@@ -1747,6 +1748,9 @@
               "null",
               "string"
             ]
+          },
+          "hasHistory": {
+            "type": "boolean"
           }
         }
       },

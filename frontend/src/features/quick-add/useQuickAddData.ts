@@ -1,0 +1,102 @@
+import { useQueryClient } from '@tanstack/react-query'
+import type { components } from '../../api/schema'
+import { api } from '../../app/apiClient'
+import type { PickerOption } from '../../design/Picker'
+import { moneyText } from '../../design/moneyText'
+import { mask, typeIcon, type Account } from '../accounts/accountTypes'
+import { useBalances } from '../accounts/useAccountData'
+import { checked } from '../ledger/apiResult'
+import { ledgerKeys, useAccounts } from '../ledger/useLedger'
+
+export type Payee = components['schemas']['PayeeResponse']
+export type Category = components['schemas']['CategoryResponse']
+
+const LAST_ACCOUNT = 'quick-add-account'
+
+/** The account used last on this device, which the next entry starts with */
+export const rememberedAccount = () => localStorage.getItem(LAST_ACCOUNT)
+export const rememberAccount = (id: string) => localStorage.setItem(LAST_ACCOUNT, id)
+
+/** Open accounts as picker choices, each with its balance as of today */
+export function useAccountChoices(today: string) {
+  const accounts = useAccounts()
+  const balances = useBalances(today)
+  const open = (accounts.data ?? []).filter((a) => !a.archived)
+
+  const detail = (a: Account) => {
+    if (a.trackedBy === 'Balance') return 'Balance tracked later'
+    const balance = balances.data?.accounts.find((b) => b.accountId === a.id)?.balance ?? 0
+    return a.class === 'Liability' ? `You owe ${moneyText(-balance)}` : `Balance ${moneyText(balance)}`
+  }
+  const choice = (a: Account): PickerOption<string> => ({
+    value: a.id,
+    label: [a.name, mask(a)].filter(Boolean).join(' '),
+    detail: detail(a),
+    icon: typeIcon(a.type),
+  })
+  const owed = (id: string) => {
+    const a = open.find((x) => x.id === id)
+    const balance = balances.data?.accounts.find((b) => b.accountId === id)?.balance ?? 0
+    return a?.class === 'Liability' && balance < 0 ? -balance : null
+  }
+
+  const failed = accounts.isError || balances.isError
+  const retry = () => {
+    void accounts.refetch()
+    void balances.refetch()
+  }
+  const retrying = accounts.isFetching || balances.isFetching
+
+  return { ready: accounts.data !== undefined && balances.data !== undefined, failed, retry, retrying, accounts: open, choice, owed }
+}
+
+type Entry = {
+  accountId: string
+  date: string
+  /** Negative for money out */
+  amount: number
+  payeeId: string | null
+  payeeName: string
+  categoryId: string
+  notes: string | null
+}
+
+type Move = { fromAccountId: string; toAccountId: string; date: string; amount: number; notes: string | null }
+
+/** Saving from Quick add; each returns the new id so the toast can undo it */
+export function useQuickAddActions() {
+  const queryClient = useQueryClient()
+  const refresh = () =>
+    Promise.all([['balances'], ['transactions'], ledgerKeys.payees].map((queryKey) => queryClient.invalidateQueries({ queryKey })))
+
+  return {
+    addEntry: async (e: Entry) => {
+      let payeeId = e.payeeId
+      if (!payeeId) {
+        // A new payee keeps the category picked now as its usual one
+        payeeId = crypto.randomUUID()
+        checked(await api.POST('/api/payees', { body: { id: payeeId, name: e.payeeName, defaultCategoryId: e.categoryId } }))
+      }
+      const id = crypto.randomUUID()
+      const lines = [{ categoryId: e.categoryId, amount: e.amount }]
+      const body = { id, accountId: e.accountId, date: e.date, amount: e.amount, payeeId, notes: e.notes, originalAmount: null, originalCurrency: null, lines }
+      checked(await api.POST('/api/transactions', { body }))
+      await refresh()
+      return id
+    },
+    removeEntry: async (id: string) => {
+      checked(await api.DELETE('/api/transactions/{id}', { params: { path: { id } } }), true)
+      await refresh()
+    },
+    addMove: async (m: Move) => {
+      const id = crypto.randomUUID()
+      checked(await api.POST('/api/transfers', { body: { id, ...m } }))
+      await refresh()
+      return id
+    },
+    removeMove: async (id: string) => {
+      checked(await api.DELETE('/api/transfers/{id}', { params: { path: { id } } }), true)
+      await refresh()
+    },
+  }
+}
