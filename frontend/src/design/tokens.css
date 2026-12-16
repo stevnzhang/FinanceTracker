@@ -80,6 +80,7 @@
   --shadow-dialog: 0 24px 64px rgb(20 30 25 / 0.24);
   --shadow-fab: 0 4px 12px rgb(31 122 85 / 0.35);
   --shadow-segment: 0 1px 3px rgb(20 30 25 / 0.08);
+  --shadow-lifted: 0 10px 28px rgb(20 30 25 / 0.18);
 
   /* Spacing is a fixed 4px scale (p-1 = 4px, p-1.5 = 6px ...), not tied to the text size */
   --spacing: 4px;
@@ -101,7 +102,7 @@
   --spacing-icon-picker: 46px;
 
   /* Desktop transaction table: payee, category, account, amount; the dated one adds a date first when sorted by amount */
-  --grid-template-columns-transactions: minmax(0, 2.2fr) minmax(0, 1.4fr) minmax(0, 1.2fr) minmax(0, 1fr);
+  --grid-template-columns-transactions: 24px minmax(0, 2.2fr) minmax(0, 1.4fr) minmax(0, 1.2fr) minmax(0, 1fr);
   --grid-template-columns-transactions-dated: 92px minmax(0, 2.2fr) minmax(0, 1.4fr) minmax(0, 1.2fr) minmax(0, 1fr);
 
   /* Motion */

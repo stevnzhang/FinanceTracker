@@ -28,6 +28,7 @@ import { DAY_HEADER, FORM_ROW, FORM_ROW_LABEL, FORM_ROWS, LIST_CARD, SETTINGS_RO
 import { Picker } from './Picker'
 import { SegmentedControl } from './SegmentedControl'
 import { Skeleton, SkeletonRow } from './Skeleton'
+import { DropSlot } from './DropSlot'
 import { SortHeader } from './SortHeader'
 import { Tabs } from './Tabs'
 import { ToastHost } from './Toast'
@@ -131,6 +132,7 @@ const SHADOWS = [
   ['dialog', 'Dialogs and sheets', 'shadow-dialog'],
   ['fab', 'The phone + button', 'shadow-fab'],
   ['segment', 'The chosen segment', 'shadow-segment'],
+  ['lifted', 'A row being dragged', 'shadow-lifted'],
 ] as const
 const SIZES = [
   ['Touch target (phone)', 'At least 44px; rows 52–68px'],
@@ -1013,6 +1015,20 @@ function TransactionListDemo() {
               <TransactionListRow key={t.id} transaction={t} names={DEMO_NAMES} accountChosen={false} />
             ))}
           </div>
+        </div>
+      </Labelled>
+      <Labelled label="Moving a row · desktop picks it up by the grip handle (shown on hover or focus), phones by pressing and holding; the row lifts (shadow-lifted) and DropSlot shows where it will land, even on another day" stretch>
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-col rounded-lg border border-border bg-surface px-2 py-1.5">
+            <TransactionTableRow transaction={rows[1]} names={DEMO_NAMES} accountChosen={false} lifted />
+            <DropSlot size="table" />
+            <TransactionTableRow transaction={rows[2]} names={DEMO_NAMES} accountChosen={false} dragKey="c" grip={{ onPointerDown: () => {}, onKeyDown: () => {} }} />
+          </div>
+          <div className={LIST_CARD}>
+            <DropSlot size="list" />
+            <TransactionListRow transaction={rows[2]} names={DEMO_NAMES} accountChosen={false} />
+          </div>
+          <TransactionListRow transaction={rows[1]} names={DEMO_NAMES} accountChosen={false} lifted />
         </div>
       </Labelled>
     </>

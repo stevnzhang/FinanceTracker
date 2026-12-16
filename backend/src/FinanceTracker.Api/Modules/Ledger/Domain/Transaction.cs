@@ -191,23 +191,54 @@ public sealed partial class Transaction : Record
     /// <summary>Used when its payee is merged into another</summary>
     public void MoveToPayee(Payee into) => PayeeId = into.Id;
 
-    /// <summary>Moves a transaction to just before or just after another one on the same day; the rest of the day keeps its order</summary>
-    public static void Move(IReadOnlyCollection<Transaction> day, Transaction moving, Guid? beforeId, Guid? afterId)
+    /// <summary>
+    /// A drag and drop: puts the moving transactions (a transfer's two sides move as one) just before or just after another
+    /// transaction on the day, or at its end when neither is given; the rest of the day keeps its order
+    /// </summary>
+    public static void Move(IReadOnlyCollection<Transaction> day, IReadOnlyList<Transaction> moving, DateOnly date, Guid? beforeId, Guid? afterId)
     {
-        if ((beforeId is null) == (afterId is null))
+        if (beforeId is not null && afterId is not null)
             throw new LedgerRuleException("beforeId", "Send the transaction to go before or the one to go after, not both");
-        var field = beforeId is null ? "afterId" : "beforeId";
-        var targetId = beforeId ?? afterId!.Value;
-        if (targetId == moving.Id)
+        var field = afterId is null ? "beforeId" : "afterId";
+        var targetId = beforeId ?? afterId;
+        if (targetId is { } id && moving.Any(m => m.Id == id))
             throw new LedgerRuleException(field, "Pick a different transaction");
 
-        var ordered = day.OrderBy(t => t.DayOrder).ThenBy(t => t.CreatedAt).ToList();
-        var target = ordered.SingleOrDefault(t => t.Id == targetId)
-            ?? throw new LedgerRuleException(field, "That transaction isn't on the same day");
-        ordered.Remove(moving);
-        ordered.Insert(ordered.IndexOf(target) + (beforeId is null ? 1 : 0), moving);
+        var ordered = day.Where(t => t.Date == date && !moving.Contains(t)).OrderBy(t => t.DayOrder).ThenBy(t => t.CreatedAt).ToList();
+        var at = ordered.Count;
+        if (targetId is { } target)
+        {
+            var next = ordered.SingleOrDefault(t => t.Id == target)
+                ?? throw new LedgerRuleException(field, "That transaction isn't on that day");
+            // A transfer's two sides stay together, so a drop next to one goes before or after both
+            var pair = next.TransferGroupId is { } group ? ordered.FindAll(t => t.TransferGroupId == group) : [next];
+            at = afterId is null ? ordered.IndexOf(pair[0]) : ordered.IndexOf(pair[^1]) + 1;
+        }
+        ordered.InsertRange(at, moving);
         for (var i = 0; i < ordered.Count; i++)
             ordered[i].DayOrder = i;
+    }
+
+    /// <summary>Where the moving transactions sit now, as the move that puts them back: before the one after them, else after the one before, else just their day</summary>
+    public static MovePlace PlaceOf(IReadOnlyCollection<Transaction> day, IReadOnlyList<Transaction> moving)
+    {
+        var first = moving[0];
+        var ordered = day.Where(t => t.Date == first.Date).OrderBy(t => t.DayOrder).ThenBy(t => t.CreatedAt).ToList();
+        var at = ordered.IndexOf(first);
+        var next = ordered.Skip(at + 1).FirstOrDefault(t => !moving.Contains(t));
+        var previous = ordered.Take(at).LastOrDefault(t => !moving.Contains(t));
+        return next is not null ? new(next.Id, null, first.Date) : new(null, previous?.Id, first.Date);
+    }
+
+    /// <summary>A drag to another day changes the date; an opening balance or adjustment keeps its own, as does anything in an archived account</summary>
+    public void MoveToDate(Account account, IReadOnlyDictionary<Guid, Category> categories, DateOnly date)
+    {
+        if (date == Date)
+            return;
+        CheckCurrentAccount(account);
+        if (Lines.Any(l => l.CategoryId is { } id && categories.TryGetValue(id, out var c) && c.Role is CategoryRole.OpeningBalance or CategoryRole.BalanceAdjustment))
+            throw new LedgerRuleException("id", "Opening balances and adjustments keep their date");
+        Date = date;
     }
 
     // One order per day across all accounts; a transaction keeps its place unless it moves to another date, where it goes to the end
@@ -303,3 +334,6 @@ public sealed partial class Transaction : Record
     [GeneratedRegex("^[A-Z]{3}$")]
     private static partial Regex CurrencyPattern();
 }
+
+/// <summary>A place in the day order: just before one transaction, just after one, or at the end of a day</summary>
+public sealed record MovePlace(Guid? BeforeId, Guid? AfterId, DateOnly Date);

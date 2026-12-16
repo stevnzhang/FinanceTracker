@@ -5,11 +5,12 @@ import { api } from '../../app/apiClient'
 import { useToast } from '../../design/useToast'
 import { checked, RefusedError } from '../ledger/apiResult'
 import { ledgerKeys } from '../ledger/useLedger'
-import type { Transaction } from './useTransactions'
+import { rowKey, type Transaction } from './useTransactions'
 
 type EntryBody = components['schemas']['UpdateTransactionRequest']
 type TransferBody = components['schemas']['UpdateTransferRequest']
 type Page = components['schemas']['TransactionPage']
+type MoveBody = components['schemas']['MoveTransactionRequest']
 
 /** What an edit changes on a spending or income entry; a payee with no id is created */
 export type EntryChange = {
@@ -63,6 +64,36 @@ function asSide(t: Transaction, b: TransferBody): Transaction {
     : { ...common, accountId: b.fromAccountId, transferAccountId: b.toAccountId, amount: -b.amount }
 }
 
+/**
+ * The list with a row at the end of its day, where the server puts a row whose date changed.
+ * A list that isn't in date order (sorted by amount) keeps the row where it was
+ */
+function atDayEnd(items: Transaction[], row: Transaction): Transaction[] {
+  const rest = items.filter((x) => rowKey(x) !== rowKey(row))
+  const dates = rest.map((x) => x.date)
+  const newest = dates.every((d, i) => i === 0 || dates[i - 1] >= d)
+  const oldest = dates.every((d, i) => i === 0 || dates[i - 1] <= d)
+  if (!newest && !oldest) return items.map((x) => (rowKey(x) === rowKey(row) ? row : x))
+  let at = -1
+  for (let i = 0; i < rest.length; i++) if (rest[i].date === row.date) at = i + 1
+  if (at < 0) at = rest.findIndex((x) => (newest ? x.date < row.date : x.date > row.date))
+  rest.splice(at < 0 ? rest.length : at, 0, row)
+  return rest
+}
+
+/** The list with a row moved as the server will put it, or null when its new place isn't among the rows shown */
+function moved(items: Transaction[], t: Transaction, body: MoveBody): Transaction[] | null {
+  const self = items.find((x) => rowKey(x) === rowKey(t))
+  if (!self) return null
+  const targetId = body.beforeId ?? body.afterId
+  if (!targetId) return atDayEnd(items, { ...self, date: body.date ?? self.date })
+  const rest = items.filter((x) => rowKey(x) !== rowKey(t))
+  const target = rest.findIndex((x) => x.id === targetId)
+  if (target < 0) return null
+  rest.splice(target + (body.beforeId ? 0 : 1), 0, { ...self, date: rest[target].date })
+  return rest
+}
+
 const reason = (error: unknown) => (error instanceof RefusedError ? error.message : 'Could not reach Finance.')
 
 /** Saves edits from the list at once, shows each in the list before the server answers, and offers Undo */
@@ -74,13 +105,34 @@ export function useTransactionEdits() {
   const refresh = () => {
     for (const queryKey of [['transactions'], ['balances']]) void queryClient.invalidateQueries({ queryKey })
   }
-  const show = async (match: (t: Transaction) => boolean, update: (t: Transaction) => Transaction) => {
+  // Changes the rows in every loaded list before the server answers, keeping each page its size
+  const showIn = async (change: (items: Transaction[]) => Transaction[] | null) => {
     await queryClient.cancelQueries({ queryKey: ['transactions', 'search'] })
     queryClient.setQueriesData({ queryKey: ['transactions', 'search'] }, (data: unknown) => {
       if (!data || typeof data !== 'object' || !('pages' in data)) return data
       const list = data as InfiniteData<Page>
-      return { ...list, pages: list.pages.map((p) => ({ ...p, items: p.items.map((t) => (match(t) ? update(t) : t)) })) }
+      const items = change(list.pages.flatMap((p) => p.items))
+      if (!items) return data
+      let start = 0
+      return { ...list, pages: list.pages.map((p) => ({ ...p, items: items.slice(start, (start += p.items.length)) })) }
     })
+  }
+  // A row whose date changes also moves to its new day, so the list never shows one day twice
+  const show = (match: (t: Transaction) => boolean, update: (t: Transaction) => Transaction) =>
+    showIn((items) =>
+      items.filter(match).reduce((list, x) => {
+        const next = update(x)
+        return next.date === x.date ? list.map((y) => (y === x ? next : y)) : atDayEnd(list, next)
+      }, items),
+    )
+  const showMove = (t: Transaction, body: MoveBody) => showIn((items) => moved(items, t, body))
+  const postMove = async (t: Transaction, body: MoveBody) => {
+    await showMove(t, body)
+    try {
+      return checked(await api.POST('/api/transactions/{id}/move', { params: { path: { id: t.id } }, body }))
+    } finally {
+      refresh()
+    }
   }
 
   const putEntry = async (t: Transaction, body: EntryBody) => {
@@ -149,7 +201,14 @@ export function useTransactionEdits() {
     })
   }
 
-  return { changeEntry, changeTransfer, problem, dismiss: () => setProblem(null) }
+  /** A drag and drop; Undo puts it back where it was, on its old day */
+  const move = (t: Transaction, body: MoveBody, message: string) =>
+    attempt(async () => {
+      const { undo } = await postMove(t, body)
+      toast(message, () => void attempt(async () => void (await postMove(t, undo))))
+    })
+
+  return { changeEntry, changeTransfer, move, problem, dismiss: () => setProblem(null) }
 }
 
 export type TransactionEdits = ReturnType<typeof useTransactionEdits>

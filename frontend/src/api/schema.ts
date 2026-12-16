@@ -637,6 +637,12 @@ export interface components {
             beforeId: null | string;
             /** Format: uuid */
             afterId: null | string;
+            /** Format: date */
+            date?: null | string;
+        };
+        MoveTransactionResponse: {
+            day: components["schemas"]["TransactionResponse"][];
+            undo: components["schemas"]["MoveTransactionRequest"];
         };
         PayeeResponse: {
             /** Format: uuid */
@@ -1969,7 +1975,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TransactionResponse"][];
+                    "application/json": components["schemas"]["MoveTransactionResponse"];
                 };
             };
             /** @description Bad Request */

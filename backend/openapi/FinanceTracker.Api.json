@@ -1512,10 +1512,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/TransactionResponse"
-                  }
+                  "$ref": "#/components/schemas/MoveTransactionResponse"
                 }
               }
             }
@@ -2402,6 +2399,31 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "date": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          }
+        }
+      },
+      "MoveTransactionResponse": {
+        "required": [
+          "day",
+          "undo"
+        ],
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TransactionResponse"
+            }
+          },
+          "undo": {
+            "$ref": "#/components/schemas/MoveTransactionRequest"
           }
         }
       },

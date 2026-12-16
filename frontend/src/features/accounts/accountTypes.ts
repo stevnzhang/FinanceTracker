@@ -40,9 +40,9 @@ export const TYPE_CHOICES: TypeChoice[] = [
   { type: 'Other', class: null, trackedBy: 'Transactions', countsAsSaving: false, placeholder: 'Name it' },
 ]
 
-/** The type line under an account's name, such as "Savings · counts as saving" */
+/** The type line under an account's name, such as "Savings · Chase" */
 export function accountKind(a: Account): string {
-  return [typeLabel(a.type), a.countsAsSaving && 'counts as saving', a.institution, a.archived && 'archived']
+  return [typeLabel(a.type), a.institution, a.archived && 'archived']
     .filter(Boolean)
     .join(' · ')
 }

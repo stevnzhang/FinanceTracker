@@ -4,6 +4,7 @@ using FinanceTracker.Api.Modules.Ledger.Domain;
 using FinanceTracker.Api.Modules.Ledger.Features.ManageAccounts;
 using FinanceTracker.Api.Modules.Ledger.Features.ManageCategories;
 using FinanceTracker.Api.Modules.Ledger.Features.ManageTransactions;
+using FinanceTracker.Api.Modules.Ledger.Features.ManageTransfers;
 using FinanceTracker.Tests.Platform;
 
 namespace FinanceTracker.Tests.Ledger;
@@ -219,7 +220,7 @@ public class TransactionTests(ApiFixture fixture)
         var t4 = await api.CreateTransactionAsync(LedgerApi.NewTransaction(visa.Id, -4.00m, date: day));
 
         // Filtered to Visa, T4 is dropped above T1
-        await api.SendOkAsync<List<TransactionResponse>>(HttpMethod.Post, $"/api/transactions/{t4.Id}/move", new MoveTransactionRequest(t1.Id, null));
+        await api.SendOkAsync<MoveTransactionResponse>(HttpMethod.Post, $"/api/transactions/{t4.Id}/move", new MoveTransactionRequest(t1.Id, null));
 
         Assert.Equal([t4.Id, t1.Id, t2.Id, t3.Id], await DayOrderAsync(api, day, t1, t2, t3, t4));
         Assert.Equal([t4.Id, t1.Id], (await api.TransactionsAsync(visa.Id)).Where(t => t.Date == day).Select(t => t.Id));
@@ -235,23 +236,117 @@ public class TransactionTests(ApiFixture fixture)
         var second = await api.CreateTransactionAsync(LedgerApi.NewTransaction(account.Id, -2.00m, date: day));
         var third = await api.CreateTransactionAsync(LedgerApi.NewTransaction(account.Id, -3.00m, date: day));
 
-        await api.SendOkAsync<List<TransactionResponse>>(HttpMethod.Post, $"/api/transactions/{first.Id}/move", new MoveTransactionRequest(null, second.Id));
+        await api.SendOkAsync<MoveTransactionResponse>(HttpMethod.Post, $"/api/transactions/{first.Id}/move", new MoveTransactionRequest(null, second.Id));
 
         Assert.Equal([second.Id, first.Id, third.Id], await DayOrderAsync(api, day, first, second, third));
     }
 
     [Fact]
-    public async Task R30_A_transaction_moves_only_next_to_one_on_the_same_day()
+    public async Task R30_A_move_needs_a_place_and_another_transaction_to_go_next_to()
     {
         using var api = await fixture.CreateSignedInBrowserAsync();
         var account = await api.CreateAccountAsync();
         var moving = await api.CreateTransactionAsync(LedgerApi.NewTransaction(account.Id, -1.00m, date: new DateOnly(2027, 3, 3)));
-        var otherDay = await api.CreateTransactionAsync(LedgerApi.NewTransaction(account.Id, -2.00m, date: new DateOnly(2027, 3, 4)));
+        var other = await api.CreateTransactionAsync(LedgerApi.NewTransaction(account.Id, -2.00m, date: new DateOnly(2027, 3, 3)));
         var url = $"/api/transactions/{moving.Id}/move";
 
-        await api.SendRefusedAsync(HttpMethod.Post, url, new MoveTransactionRequest(otherDay.Id, null), "beforeId");
         await api.SendRefusedAsync(HttpMethod.Post, url, new MoveTransactionRequest(moving.Id, null), "beforeId");
         await api.SendRefusedAsync(HttpMethod.Post, url, new MoveTransactionRequest(null, null), "beforeId");
+        await api.SendRefusedAsync(HttpMethod.Post, url, new MoveTransactionRequest(other.Id, other.Id), "beforeId");
+        await api.SendRefusedAsync(HttpMethod.Post, url, new MoveTransactionRequest(Guid.NewGuid(), null), "beforeId");
+    }
+
+    [Fact]
+    public async Task R30_Dragging_to_another_day_changes_the_date_and_puts_it_where_it_was_dropped()
+    {
+        using var api = await fixture.CreateSignedInBrowserAsync();
+        var account = await api.CreateAccountAsync();
+        var (oldDay, newDay) = (new DateOnly(2027, 3, 5), new DateOnly(2027, 3, 6));
+        var moving = await api.CreateTransactionAsync(LedgerApi.NewTransaction(account.Id, -1.00m, date: oldDay));
+        var first = await api.CreateTransactionAsync(LedgerApi.NewTransaction(account.Id, -2.00m, date: newDay));
+        var second = await api.CreateTransactionAsync(LedgerApi.NewTransaction(account.Id, -3.00m, date: newDay));
+
+        var moved = await api.SendOkAsync<MoveTransactionResponse>(HttpMethod.Post, $"/api/transactions/{moving.Id}/move", new MoveTransactionRequest(second.Id, null));
+
+        Assert.Equal(newDay, moved.Day.Single(t => t.Id == moving.Id).Date);
+        Assert.Equal([first.Id, moving.Id, second.Id], await DayOrderAsync(api, newDay, first, moving, second));
+        Assert.Empty(await DayOrderAsync(api, oldDay, moving));
+    }
+
+    [Fact]
+    public async Task R30_Dropped_on_a_day_with_no_neighbour_it_goes_to_the_end_of_that_day()
+    {
+        using var api = await fixture.CreateSignedInBrowserAsync();
+        var account = await api.CreateAccountAsync();
+        var newDay = new DateOnly(2027, 3, 8);
+        var already = await api.CreateTransactionAsync(LedgerApi.NewTransaction(account.Id, -2.00m, date: newDay));
+        var moving = await api.CreateTransactionAsync(LedgerApi.NewTransaction(account.Id, -1.00m, date: new DateOnly(2027, 3, 7)));
+
+        await api.SendOkAsync<MoveTransactionResponse>(HttpMethod.Post, $"/api/transactions/{moving.Id}/move", new MoveTransactionRequest(null, null, newDay));
+
+        Assert.Equal([already.Id, moving.Id], await DayOrderAsync(api, newDay, already, moving));
+    }
+
+    [Fact]
+    public async Task R30_Undo_puts_a_moved_transaction_back_in_its_place_and_on_its_day()
+    {
+        using var api = await fixture.CreateSignedInBrowserAsync();
+        var account = await api.CreateAccountAsync();
+        var (day, alone, newDay) = (new DateOnly(2027, 3, 10), new DateOnly(2027, 3, 11), new DateOnly(2027, 3, 12));
+        var t1 = await api.CreateTransactionAsync(LedgerApi.NewTransaction(account.Id, -1.00m, date: day));
+        var t2 = await api.CreateTransactionAsync(LedgerApi.NewTransaction(account.Id, -2.00m, date: day));
+        var t3 = await api.CreateTransactionAsync(LedgerApi.NewTransaction(account.Id, -3.00m, date: day));
+        var lonely = await api.CreateTransactionAsync(LedgerApi.NewTransaction(account.Id, -4.00m, date: alone));
+        var there = await api.CreateTransactionAsync(LedgerApi.NewTransaction(account.Id, -5.00m, date: newDay));
+
+        var moved = await api.SendOkAsync<MoveTransactionResponse>(HttpMethod.Post, $"/api/transactions/{t2.Id}/move", new MoveTransactionRequest(there.Id, null));
+        await api.SendOkAsync<MoveTransactionResponse>(HttpMethod.Post, $"/api/transactions/{t2.Id}/move", moved.Undo);
+        Assert.Equal([t1.Id, t2.Id, t3.Id], await DayOrderAsync(api, day, t1, t2, t3));
+
+        // Alone on its day, it goes back by its date
+        var away = await api.SendOkAsync<MoveTransactionResponse>(HttpMethod.Post, $"/api/transactions/{lonely.Id}/move", new MoveTransactionRequest(null, there.Id));
+        Assert.Equal(new MoveTransactionRequest(null, null, alone), away.Undo);
+        await api.SendOkAsync<MoveTransactionResponse>(HttpMethod.Post, $"/api/transactions/{lonely.Id}/move", away.Undo);
+        Assert.Equal([lonely.Id], await DayOrderAsync(api, alone, lonely));
+    }
+
+    [Fact]
+    public async Task R30_A_transfer_moves_as_one_with_its_two_sides_together()
+    {
+        using var api = await fixture.CreateSignedInBrowserAsync();
+        var (checking, visa) = (await api.CreateAccountAsync(), await api.CreateAccountAsync());
+        var newDay = new DateOnly(2027, 3, 14);
+        var first = await api.CreateTransactionAsync(LedgerApi.NewTransaction(checking.Id, -1.00m, date: newDay));
+        var second = await api.CreateTransactionAsync(LedgerApi.NewTransaction(visa.Id, -2.00m, date: newDay));
+        var transfer = await api.CreateTransferAsync(checking.Id, visa.Id, 50.00m, new DateOnly(2027, 3, 13));
+        var (outgoing, incoming) = (transfer.Legs.Single(l => l.Amount < 0), transfer.Legs.Single(l => l.Amount > 0));
+
+        await api.SendOkAsync<MoveTransactionResponse>(HttpMethod.Post, $"/api/transactions/{incoming.Id}/move", new MoveTransactionRequest(null, first.Id));
+
+        Assert.Equal([first.Id, incoming.Id, outgoing.Id, second.Id], await DayOrderAsync(api, newDay, first, second, outgoing, incoming));
+        var moved = await api.GetFromJsonAsync<TransferResponse>($"/api/transfers/{transfer.Id}", LedgerApi.Json);
+        Assert.Equal(newDay, moved!.Date);
+        Assert.All(moved.Legs, l => Assert.Equal(newDay, l.Date));
+
+        // Dropped next to either side, another transaction goes around both
+        await api.SendOkAsync<MoveTransactionResponse>(HttpMethod.Post, $"/api/transactions/{second.Id}/move", new MoveTransactionRequest(outgoing.Id, null));
+        Assert.Equal([first.Id, second.Id, incoming.Id, outgoing.Id], await DayOrderAsync(api, newDay, first, second, outgoing, incoming));
+    }
+
+    [Fact]
+    public async Task R30_Opening_balances_and_archived_accounts_keep_their_dates_when_dragged()
+    {
+        using var api = await fixture.CreateSignedInBrowserAsync();
+        var account = await api.CreateAccountAsync(LedgerApi.NewAccount(openingBalance: 100.00m));
+        var opening = Assert.Single(await api.TransactionsAsync(account.Id));
+        var elsewhere = await api.CreateTransactionAsync(LedgerApi.NewTransaction(account.Id, -1.00m, date: new DateOnly(2027, 3, 15)));
+        await api.SendRefusedAsync(HttpMethod.Post, $"/api/transactions/{opening.Id}/move", new MoveTransactionRequest(elsewhere.Id, null), "id");
+
+        var closed = await api.CreateAccountAsync();
+        var old = await api.CreateTransactionAsync(LedgerApi.NewTransaction(closed.Id, -2.00m, date: new DateOnly(2027, 3, 16)));
+        await api.CreateTransactionAsync(LedgerApi.NewTransaction(closed.Id, 2.00m, date: new DateOnly(2027, 3, 16)));
+        await api.SendOkAsync<AccountResponse>(HttpMethod.Post, $"/api/accounts/{closed.Id}/archive");
+        await api.SendRefusedAsync(HttpMethod.Post, $"/api/transactions/{old.Id}/move", new MoveTransactionRequest(elsewhere.Id, null), "id");
     }
 
     // The order of the given transactions in the all-accounts list for that day

@@ -16,6 +16,7 @@ export const ICONS = {
   check: ['M5 12.5l4.5 4.5L19 7.5'],
   retry: ['M21 12a9 9 0 1 1-9-9c2.5 0 4.9 1 6.7 2.7L21 8M21 3v5h-5'],
   note: ['M4 4h16v12H8l-4 4z'],
+  calendar: ['M5 5h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM4 10h16M8 3v4M16 3v4'],
   sort: ['M8 9l4-4 4 4M8 15l4 4 4-4'],
   sortDown: ['M12 5v14M6 13l6 6 6-6'],
   sortUp: ['M12 19V5M6 11l6-6 6 6'],
@@ -23,6 +24,7 @@ export const ICONS = {
   filter: ['M3 5h18M6 12h12M10 19h4'],
   chevronDown: ['m6 9 6 6 6-6'],
   all: ['M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z'],
+  grip: ['M9 6m-1 0a1 1 0 1 0 2 0a1 1 0 1 0-2 0M15 6m-1 0a1 1 0 1 0 2 0a1 1 0 1 0-2 0M9 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0-2 0M15 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0-2 0M9 18m-1 0a1 1 0 1 0 2 0a1 1 0 1 0-2 0M15 18m-1 0a1 1 0 1 0 2 0a1 1 0 1 0-2 0'],
 
   // Categories
   rent: ['M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z'],

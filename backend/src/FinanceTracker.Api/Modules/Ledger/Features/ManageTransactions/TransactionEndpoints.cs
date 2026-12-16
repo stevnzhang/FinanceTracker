@@ -24,8 +24,11 @@ public sealed record UpdateTransactionRequest(
     Guid AccountId, DateOnly Date, decimal Amount, Guid? PayeeId, string? Notes, decimal? OriginalAmount, string? OriginalCurrency,
     List<LineInput> Lines);
 
-/// <summary>Exactly one of the two: the transaction to go just before, or the one to go just after</summary>
-public sealed record MoveTransactionRequest(Guid? BeforeId, Guid? AfterId);
+/// <summary>The transaction to go just before, or the one to go just after, on any day; with neither, the end of the given day</summary>
+public sealed record MoveTransactionRequest(Guid? BeforeId, Guid? AfterId, DateOnly? Date = null);
+
+/// <summary>The day it landed on, in its new order, and the move that puts it back where it was</summary>
+public sealed record MoveTransactionResponse(List<TransactionResponse> Day, MoveTransactionRequest Undo);
 
 public static class TransactionEndpoints
 {
@@ -102,17 +105,38 @@ public static class TransactionEndpoints
         return TypedResults.NoContent();
     }
 
-    /// <summary>A drag and drop: puts the transaction just before or after the one it was dropped next to, even in a filtered list; returns the whole day in its new order</summary>
-    private static async Task<Results<Ok<List<TransactionResponse>>, NotFound>> MoveTransaction(
+    /// <summary>A drag and drop, even to another day, which changes the date; a transfer's two sides move as one</summary>
+    private static async Task<Results<Ok<MoveTransactionResponse>, NotFound>> MoveTransaction(
         Guid id, MoveTransactionRequest request, AppDbContext db)
     {
-        if (await db.Set<Transaction>().FindAsync(id) is not { } moving)
+        if (await LedgerQueries.FindTransactionAsync(db, id) is not { } dragged)
             return TypedResults.NotFound();
 
-        var day = await db.Set<Transaction>().Include(t => t.AllLines).Where(t => t.Date == moving.Date).ToListAsync();
-        Transaction.Move(day, moving, request.BeforeId, request.AfterId);
+        // The side dragged goes first and the other side of a transfer right after it
+        var moving = dragged.TransferGroupId is { } group
+            ? (await db.Set<Transaction>().Include(t => t.AllLines).Where(t => t.TransferGroupId == group).ToListAsync()).OrderBy(t => t.Id != dragged.Id).ToList()
+            : [dragged];
+        var targetId = request.BeforeId ?? request.AfterId;
+        var date = targetId is { } target
+            ? (await db.Set<Transaction>().FindAsync(target))?.Date
+                ?? throw new LedgerRuleException(request.BeforeId is null ? "afterId" : "beforeId", "That transaction doesn't exist")
+            : request.Date ?? throw new LedgerRuleException("beforeId", "Send the transaction to go before or after, or a day");
+
+        var undo = Transaction.PlaceOf(await db.Set<Transaction>().Where(t => t.Date == dragged.Date).ToListAsync(), moving);
+        if (date != dragged.Date)
+        {
+            var accountIds = moving.Select(t => t.AccountId).ToList();
+            var accounts = await db.Set<Account>().Where(a => accountIds.Contains(a.Id)).ToDictionaryAsync(a => a.Id);
+            var categories = await LedgerQueries.CategoriesAsync(db);
+            foreach (var t in moving)
+                t.MoveToDate(accounts[t.AccountId], categories, date);
+        }
+        var day = (await db.Set<Transaction>().Include(t => t.AllLines).Where(t => t.Date == date).ToListAsync()).Union(moving).ToList();
+        Transaction.Move(day, moving, date, request.BeforeId, request.AfterId);
         await db.SaveChangesAsync();
-        return TypedResults.Ok(day.OrderBy(t => t.DayOrder).Select(TransactionResponse.From).ToList());
+        return TypedResults.Ok(new MoveTransactionResponse(
+            day.OrderBy(t => t.DayOrder).Select(TransactionResponse.From).ToList(),
+            new MoveTransactionRequest(undo.BeforeId, undo.AfterId, undo.Date)));
     }
 
     private static async Task<TransactionDetails> DetailsAsync(

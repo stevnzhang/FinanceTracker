@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Button } from '../../design/Button'
-import { addDays, dayHeader, monthLabel, shortDay } from '../../design/dates'
+import { addDays, dayHeader, entryDate, monthLabel, shortDay } from '../../design/dates'
+import { DropSlot } from '../../design/DropSlot'
 import { FilterChip, type FilterGroup } from '../../design/FilterChip'
 import type { OptionGroup } from '../../design/GroupedList'
 import { Icon } from '../../design/Icon'
@@ -18,11 +19,14 @@ import { useAccountChoices, type Category } from '../quick-add/useQuickAddData'
 import type { RowEditor } from './EditCells'
 import { EditTransaction } from './EditTransaction'
 import { PhoneFilterBar } from './PhoneFilters'
-import { TransactionListRow, TransactionTableHeader, TransactionTableRow, type RowNames } from './TransactionRow'
+import { canChange, rowLabel, type RowNames } from './rowText'
+import { TransactionListRow, TransactionTableHeader, TransactionTableRow } from './TransactionRow'
+import { useRowDrag, type DragDay, type DropTarget, type MoveBody } from './useRowDrag'
 import { TYPE_OPTIONS, useFilterChoices, type SetFilters } from './useFilterChoices'
 import { useTransactionEdits, type EditProblem } from './useTransactionEdits'
 import {
   byDay,
+  rowKey,
   useTransactionFilters,
   useTransactionList,
   useTransactionMonths,
@@ -40,9 +44,6 @@ function dayLabel(day: string, today: string, short: boolean) {
 }
 
 const NEXT_SORT: Record<SortOrder, SortOrder> = { newest: 'high', oldest: 'high', high: 'low', low: 'newest' }
-
-// A transfer is listed once, by either side, so its group keeps the row in place while an edit swaps the side shown
-const rowKey = (t: Transaction) => t.transferGroupId ?? t.id
 
 /** The categories an entry can be given, as the desktop Category cell lists them */
 function categoryGroups(categories: Category[]): OptionGroup<string>[] {
@@ -88,6 +89,7 @@ export function TransactionsPage() {
           entryAccounts: choices.accounts.filter((a) => a.trackedBy === 'Transactions').map(choices.choice),
           transferAccounts: choices.accounts.map(choices.choice),
           accountName: (id) => names.accounts.get(id)?.name ?? 'Another account',
+          today,
         }
       : undefined
 
@@ -121,6 +123,16 @@ export function TransactionsPage() {
     <MoreRows loading={list.isFetchingNextPage} failed={list.isFetchNextPageError} onMore={() => void list.fetchNextPage()} />
   )
   const dimmed = list.isPlaceholderData ? 'opacity-60' : ''
+  const days: DragDay[] = amountSort ? [] : byDay(items)
+  const drag = useRowDrag({
+    days,
+    bottomInset: desktop ? 0 : parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--spacing-tabbar')) || 0,
+    onDrop: (t: Transaction, move: MoveBody, date: string) => {
+      const label = names ? rowLabel(t, names) : 'transaction'
+      void edits.move(t, move, date === t.date ? `Moved ${label}` : `Moved ${label} to ${entryDate(date, today)}`)
+    },
+  })
+  const status = names && drag.dragging && drag.target && !drag.ghost ? keyboardStatus(rowLabel(drag.dragging, names), drag.target, days, names, today) : ''
 
   if (!desktop) {
     let rows
@@ -136,13 +148,26 @@ export function TransactionsPage() {
         </div>
       )
     else
-      rows = byDay(items).map((day) => (
-        <div key={day.date} className="flex flex-col">
+      rows = days.map((day) => (
+        <div key={day.date} data-day={day.date} className="flex flex-col">
           <h2 className={DAY_HEADER}>{dayLabel(day.date, today, true)}</h2>
           <div className={LIST_CARD}>
-            {day.items.map((t) => (
-              <TransactionListRow key={rowKey(t)} transaction={t} names={names} accountChosen={accountChosen} onOpen={setEditing} />
-            ))}
+            {drag.layout(day).map((entry) =>
+              entry.kind === 'row' ? (
+                <TransactionListRow
+                  key={rowKey(entry.t)}
+                  transaction={entry.t}
+                  names={names}
+                  accountChosen={accountChosen}
+                  onOpen={setEditing}
+                  dragKey={rowKey(entry.t)}
+                  press={drag.press(entry.t)}
+                  hidden={entry.hidden}
+                />
+              ) : (
+                <DropSlot key="drop" size="list" />
+              ),
+            )}
           </div>
         </div>
       ))
@@ -153,10 +178,23 @@ export function TransactionsPage() {
         <PhoneFilterBar filters={filters} sort={sort} set={set} today={today} />
         <Summary filters={filters} className="text-caption" />
         {edits.problem && <ProblemLine problem={edits.problem} onDismiss={edits.dismiss} />}
-        <section aria-label="Transactions" aria-busy={list.isFetching} className={'flex flex-col gap-1.5 transition-opacity ' + dimmed}>
+        <section
+          ref={drag.listRef}
+          aria-label="Transactions"
+          aria-busy={list.isFetching}
+          className={'flex flex-col gap-1.5 transition-opacity ' + dimmed}
+        >
           {rows}
           {more && <div className={LIST_CARD}>{more}</div>}
+          {ready && !amountSort && items.some((t) => canChange(t, names)) && (
+            <p className="pt-1.5 text-center text-caption text-text-muted">Press and hold a row, then drag it to move it, even to another day</p>
+          )}
         </section>
+        {drag.ghost && names && (
+          <div className="pointer-events-none fixed z-10" style={{ top: drag.ghost.top, left: drag.ghost.left, width: drag.ghost.width }}>
+            <TransactionListRow transaction={drag.ghost.t} names={names} accountChosen={accountChosen} lifted />
+          </div>
+        )}
         {editing && names && <EditTransaction key={editing.id} transaction={editing} names={names} edits={edits} onClose={() => setEditing(null)} />}
       </div>
     )
@@ -175,13 +213,28 @@ export function TransactionsPage() {
       </div>
     )
   else
-    body = byDay(items).map((day) => (
-      <div key={day.date} className="border-b border-border last:border-0">
+    body = days.map((day) => (
+      <div key={day.date} data-day={day.date} className="border-b border-border last:border-0">
         <h2 className={DAY_HEADER}>{dayLabel(day.date, today, false)}</h2>
         <div className="flex flex-col px-2 pb-1.5">
-          {day.items.map((t) => (
-            <TransactionTableRow key={rowKey(t)} transaction={t} names={names} accountChosen={accountChosen} editor={editor} />
-          ))}
+          {drag.layout(day).map((entry) =>
+            entry.kind === 'slot' ? (
+              <DropSlot key="drop" size="table" />
+            ) : entry.kind === 'lifted' ? (
+              <TransactionTableRow key="drop" transaction={entry.t} names={names} accountChosen={accountChosen} lifted />
+            ) : (
+              <TransactionTableRow
+                key={rowKey(entry.t)}
+                transaction={entry.t}
+                names={names}
+                accountChosen={accountChosen}
+                editor={drag.dragging ? undefined : editor}
+                dragKey={rowKey(entry.t)}
+                grip={drag.grip(entry.t)}
+                hidden={entry.hidden}
+              />
+            ),
+          )}
         </div>
       </div>
     ))
@@ -203,13 +256,33 @@ export function TransactionsPage() {
         <Summary filters={filters} className="text-label" />
       </div>
       {edits.problem && <ProblemLine problem={edits.problem} onDismiss={edits.dismiss} />}
-      <section aria-label="Transactions" aria-busy={list.isFetching} className={'rounded-lg border border-border bg-surface transition-opacity ' + dimmed}>
+      <section
+        ref={drag.listRef}
+        aria-label="Transactions"
+        aria-busy={list.isFetching}
+        className={'rounded-lg border border-border bg-surface transition-opacity ' + dimmed}
+      >
         <TransactionTableHeader amountSort={amountSort} onSortAmount={() => set({ sort: NEXT_SORT[sort] })} />
         {body}
         {more}
       </section>
+      <p aria-live="assertive" className="sr-only">
+        {status}
+      </p>
+      {drag.ghost && names && (
+        <div className="pointer-events-none fixed z-10" style={{ top: drag.ghost.top, left: drag.ghost.left, width: drag.ghost.width }}>
+          <TransactionTableRow transaction={drag.ghost.t} names={names} accountChosen={accountChosen} lifted />
+        </div>
+      )}
     </div>
   )
+}
+
+/** Read out while a row is moved from the keyboard: where it would land */
+function keyboardStatus(label: string, target: DropTarget, days: DragDay[], names: RowNames, today: string) {
+  const day = entryDate(target.date, today)
+  const below = days.find((d) => d.date === target.date)?.items.find((t) => rowKey(t) === target.before)
+  return below ? `Moving ${label}: before ${rowLabel(below, names)}, ${day}` : `Moving ${label}: end of ${day}`
 }
 
 /** Phone: the title with Search and Settings; Search opens a box under it, kept open while it holds a search */

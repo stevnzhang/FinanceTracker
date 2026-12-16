@@ -1,5 +1,7 @@
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { signedAmountValue } from '../../design/amount'
+import { DatePicker } from '../../design/DatePicker'
+import { entryDate } from '../../design/dates'
 import { CELL_INPUT, CellButton, CellInput } from '../../design/EditableCell'
 import { GroupedList, type OptionGroup } from '../../design/GroupedList'
 import { Icon } from '../../design/Icon'
@@ -22,6 +24,7 @@ export type RowEditor = {
   /** Accounts a transfer can use: every open one */
   transferAccounts: PickerOption<string>[]
   accountName: (id: string) => string
+  today: string
 }
 
 type CellProps = { transaction: Transaction; editor: RowEditor }
@@ -170,6 +173,33 @@ export function AccountCell({ transaction: t, editor, label }: CellProps & { lab
         </CellButton>
       )}
     </Picker>
+  )
+}
+
+/** Date: a calendar button shown on row hover or focus; a new day saves at once, the row goes to the end of that day, and Undo puts it back in its place */
+export function DateCell({ transaction: t, editor, label }: CellProps & { label: string }) {
+  const pick = (date: string) => {
+    if (date === t.date) return
+    const message = `Moved ${label} to ${entryDate(date, editor.today)}`
+    void editor.edits.move(t, { beforeId: null, afterId: null, date }, message)
+  }
+  return (
+    <DatePicker title="Date" value={t.date} today={editor.today} onChange={pick}>
+      {(trigger) => (
+        <button
+          type="button"
+          {...trigger}
+          aria-label={`Date: ${entryDate(t.date, editor.today)}`}
+          title="Change date"
+          className={
+            'flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-sm text-text-muted hover:bg-surface-subtle hover:text-text focus-visible:opacity-100 ' +
+            (trigger['aria-expanded'] ? 'bg-surface-subtle text-text opacity-100' : 'opacity-0 group-hover:opacity-100')
+          }
+        >
+          <Icon name="calendar" size={16} />
+        </button>
+      )}
+    </DatePicker>
   )
 }
 

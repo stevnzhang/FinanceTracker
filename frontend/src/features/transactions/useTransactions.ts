@@ -123,6 +123,9 @@ export function useTransactionMonths(today: string) {
   return months
 }
 
+/** A transfer is listed once, by either side, so its group keeps the row in place while an edit swaps the side shown */
+export const rowKey = (t: Transaction) => t.transferGroupId ?? t.id
+
 /** Groups a list already in date order under its days, keeping the order within each day */
 export function byDay(items: Transaction[]): { date: string; items: Transaction[] }[] {
   const days: { date: string; items: Transaction[] }[] = []

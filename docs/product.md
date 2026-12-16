@@ -35,7 +35,7 @@ MoSCoW applies to the **budgeting release**. Every feature has a stable ID; test
 | F-CAT-01 | Categories, managed in Settings: add, rename, pick an icon, kind (Income/Expense/Transfer/Equity), fixed/flexible flag on Expense categories (R05), archive the ones you don't use (hidden from pickers, history kept), merge (R17) |
 | F-PAY-01 | Payees: create, rename, merge, default category |
 | F-RUL-01 | Categorization rules: ordered, deterministic, match on description → payee and/or category; never override manual choices |
-| F-TXN-01 | Transactions: create, edit, delete (soft); drag to reorder within a day (R30) |
+| F-TXN-01 | Transactions: create, edit, delete (soft); drag to reorder, even onto another day (R30) |
 | F-TXN-03 | Transfers between accounts (linked pairs) |
 | F-TXN-04 | Search by payee/description; filter by date, account, category, kind, status; sort by date and amount; efficient loading of long histories. *Desktop is always newest first, and its only sort is by amount from the column header; the phone's Sort sheet also offers Oldest first (D146). The status filter waits for the Inbox (M5).* |
 | F-TXN-05 | Transaction detail panel, including change history |
