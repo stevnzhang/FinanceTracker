@@ -1,0 +1,205 @@
+import { useEffect, useId, useState, type FormEvent } from 'react'
+import { Button } from '../../design/Button'
+import { CategoryIcon } from '../../design/CategoryIcon'
+import { DatePicker } from '../../design/DatePicker'
+import { entryDate } from '../../design/dates'
+import { Field, Input } from '../../design/Input'
+import { DROPDOWN_BUTTON } from '../../design/Menu'
+import { Money } from '../../design/Money'
+import { Picker, type PickerOption } from '../../design/Picker'
+import { useToday } from '../ledger/useLedger'
+import { TransferFields } from '../quick-add/TransferFields'
+import { useAccountChoices } from '../quick-add/useQuickAddData'
+import { describe, type RowNames } from './rowText'
+import { TransactionHistory } from './TransactionHistory'
+import { transferBody, type EntryChange, type TransactionEdits, type TransferChange } from './useTransactionEdits'
+import type { Transaction } from './useTransactions'
+
+type DetailsPanelProps = {
+  transaction: Transaction
+  names: RowNames
+  edits: TransactionEdits
+  onClose: () => void
+}
+
+/**
+ * Desktop: a transaction's date, account, notes and history beside the list. Changes wait for Save, like the phone's edit screen;
+ * a field left alone follows the row, so a change made in the row meanwhile is never undone
+ */
+export function DetailsPanel({ transaction: t, names, edits, onClose }: DetailsPanelProps) {
+  const formId = useId()
+  const titleId = useId()
+  const today = useToday()
+  const choices = useAccountChoices(today)
+  const text = describe(t, names)
+  const sides = text.transfer ? transferBody(t) : null
+
+  const [date, setDate] = useState<string | null>(null)
+  const [accountId, setAccountId] = useState<string | null>(null)
+  const [fromId, setFromId] = useState<string | null>(null)
+  const [toId, setToId] = useState<string | null>(null)
+  const [note, setNote] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  const shown = {
+    date: date ?? t.date,
+    accountId: accountId ?? t.accountId,
+    fromId: fromId ?? sides?.fromAccountId ?? '',
+    toId: toId ?? sides?.toAccountId ?? '',
+    notes: (note ?? t.notes ?? '').trim() || null,
+  }
+  const entry: EntryChange = {}
+  const move: TransferChange = {}
+  if (shown.date !== t.date) entry.date = move.date = shown.date
+  if (shown.notes !== t.notes) entry.notes = move.notes = shown.notes
+  if (sides) {
+    if (shown.fromId !== sides.fromAccountId) move.fromAccountId = shown.fromId
+    if (shown.toId !== sides.toAccountId) move.toAccountId = shown.toId
+  } else if (shown.accountId !== t.accountId) entry.accountId = shown.accountId
+  const changed = Object.keys(sides ? move : entry).length > 0
+  const valid = !sides || (shown.fromId !== '' && shown.toId !== '' && shown.fromId !== shown.toId)
+
+  // Esc closes like Cancel, unless a list or calendar inside is open
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || document.querySelector('dialog[open], :popover-open')) return
+      edits.dismiss()
+      onClose()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [edits, onClose])
+
+  const cancel = () => {
+    edits.dismiss()
+    onClose()
+  }
+
+  const save = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!changed || !valid || busy) return
+    setBusy(true)
+    const saved = sides
+      ? await edits.changeTransfer(t, move, `Saved ${text.payee}`)
+      : await edits.changeEntry(t, entry, `Saved ${text.payee}`)
+    setBusy(false)
+    if (saved) onClose()
+  }
+
+  const remove = async () => {
+    setBusy(true)
+    const removed = await edits.remove(t, text.payee)
+    setBusy(false)
+    if (removed) onClose()
+  }
+
+  const options = choices.accounts.map(choices.choice)
+  const entryOptions = choices.accounts.filter((a) => a.trackedBy === 'Transactions' || a.id === t.accountId).map(choices.choice)
+  const pick = (id: string) => options.find((o) => o.value === id)
+
+  return (
+    <aside
+      aria-labelledby={titleId}
+      className="sticky top-7 flex max-h-details-max w-details shrink-0 flex-col self-start overflow-hidden rounded-lg border border-border bg-surface"
+    >
+      <header className="flex items-start justify-between gap-2 px-5 pt-5 pb-3">
+        <h2 id={titleId} className="min-w-0 truncate pt-1.5 text-heading font-semibold">
+          {text.payee}
+        </h2>
+        <button
+          type="button"
+          aria-label="Close"
+          onClick={cancel}
+          className="flex size-8.5 shrink-0 cursor-pointer items-center justify-center rounded-md bg-surface-subtle text-title leading-none text-text-secondary hover:bg-segment-track"
+        >
+          ×
+        </button>
+      </header>
+      <form id={formId} onSubmit={save} className="flex min-h-0 flex-auto flex-col gap-3.5 overflow-y-auto px-5 pb-5">
+        <span className="text-figure font-bold tracking-tight">
+          {text.transfer ? <Money amount={Math.abs(t.amount)} transfer /> : <Money amount={t.amount} signed transfer={text.neutral} />}
+        </span>
+        <Field label="Date">
+          <DatePicker title="Date" value={shown.date} today={today} onChange={setDate}>
+            {(trigger) => (
+              <button type="button" {...trigger} className={DROPDOWN_BUTTON}>
+                <span className="min-w-0 flex-1 truncate">{entryDate(shown.date, today)}</span>
+                <span aria-hidden="true" className="text-caption text-text-faint">
+                  ▾
+                </span>
+              </button>
+            )}
+          </DatePicker>
+        </Field>
+        {sides ? (
+          <TransferFields
+            options={options}
+            from={pick(shown.fromId)}
+            to={pick(shown.toId)}
+            onFrom={setFromId}
+            onTo={setToId}
+            onSwap={() => {
+              setFromId(shown.toId)
+              setToId(shown.fromId)
+            }}
+          />
+        ) : (
+          <AccountField label="Account" title="Account" options={entryOptions} value={pick(shown.accountId)} onChange={setAccountId} />
+        )}
+        <Field label="Notes">
+          <Input value={note ?? t.notes ?? ''} onChange={(e) => setNote(e.target.value)} placeholder="Optional" />
+        </Field>
+        {edits.problem && (
+          <p role="alert" className="text-caption text-warning">
+            Not saved: {edits.problem.message}
+          </p>
+        )}
+        <div className="border-t border-divider pt-3.5">
+          <TransactionHistory transaction={t} />
+        </div>
+        <div className="border-t border-divider pt-3.5">
+          <Button variant="danger" disabled={busy} onClick={remove}>
+            Delete transaction
+          </Button>
+        </div>
+      </form>
+      <footer className="flex justify-end gap-2 border-t border-border px-5 py-3">
+        <Button variant="secondary" onClick={cancel}>
+          Cancel
+        </Button>
+        <Button type="submit" form={formId} disabled={!changed || !valid || busy}>
+          Save
+        </Button>
+      </footer>
+    </aside>
+  )
+}
+
+type AccountFieldProps = {
+  label: string
+  title: string
+  options: PickerOption<string>[]
+  value: PickerOption<string> | undefined
+  onChange: (id: string) => void
+}
+
+/** A labelled account dropdown, its balance under it */
+function AccountField({ label, title, options, value, onChange }: AccountFieldProps) {
+  return (
+    <div className="flex flex-col gap-1.5 text-label text-text-muted">
+      <span className="font-medium">{label}</span>
+      <Picker title={title} options={options} value={value?.value ?? null} onChange={onChange}>
+        {(trigger) => (
+          <button type="button" aria-label={`${label}: ${value?.label ?? 'choose an account'}`} {...trigger} className={DROPDOWN_BUTTON}>
+            {value?.icon && <CategoryIcon icon={value.icon} size="menu" />}
+            <span className="min-w-0 flex-1 truncate">{value?.label ?? 'Choose'}</span>
+            <span aria-hidden="true" className="text-caption text-text-faint">
+              ▾
+            </span>
+          </button>
+        )}
+      </Picker>
+      {value?.detail && <span className="text-caption">{value.detail}</span>}
+    </div>
+  )
+}

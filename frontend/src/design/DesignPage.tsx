@@ -574,6 +574,7 @@ function ChoicesSection() {
         </Labelled>
         <Labelled label="SortHeader · a table column that sorts; each click moves on, and off again" stretch>
           <SortHeaderDemo />
+      <TooltipDemo />
         </Labelled>
         <Labelled label="Checkbox · the whole label is the tap target" stretch>
           <div className="flex flex-col gap-3">
@@ -642,6 +643,19 @@ function SortHeaderDemo() {
     <div className="flex">
       <SortHeader label="Amount" direction={direction} title={titles[direction ?? 'none']} onClick={() => setDirection(next[direction ?? 'none'])} />
     </div>
+  )
+}
+
+function TooltipDemo() {
+  return (
+    <Labelled label="Tooltip · add data-tooltip to any element; shows the moment it is hovered or focused from the keyboard (desktop). Never the native title attribute">
+      <div className="flex">
+        <Button variant="secondary" size="small" data-tooltip="Dinner with Alex">
+          <Icon name="note" size={16} />
+          Hover me
+        </Button>
+      </div>
+    </Labelled>
   )
 }
 
@@ -837,7 +851,7 @@ function PatternsSection() {
   return (
     <Section id="patterns" title="Patterns" note="How the pieces combine on a screen.">
       <div className="grid gap-5 md:grid-cols-2">
-        <Labelled label="Form rows (phone edit screens) · a card of rows, the label on the left and a box filling the rest; quiet boxes and dropdowns show their border once touched" stretch>
+        <Labelled label="Form rows (phone edit screens) · a card of rows, the label on the left and a box filling the rest; quiet boxes show their border once touched, and quiet dropdowns stay borderless while their sheet is open" stretch>
           <div className={FORM_ROWS}>
             <label className={FORM_ROW}>
               <span className={FORM_ROW_LABEL}>Payee</span>
@@ -1002,7 +1016,27 @@ function TransactionListDemo() {
           {!direction && <h4 className={DAY_HEADER}>{dayHeader(day, today)}</h4>}
           <div className="flex flex-col px-2 pb-1.5">
             {shown.map((t) => (
-              <TransactionTableRow key={t.id} transaction={t} names={DEMO_NAMES} accountChosen={false} date={direction ? shortDay(t.date, today) : undefined} />
+              <TransactionTableRow
+                key={t.id}
+                transaction={t}
+                names={DEMO_NAMES}
+                accountChosen={false}
+                date={direction ? shortDay(t.date, today) : undefined}
+                details={{ open: false, onOpen: () => {} }}
+              />
+            ))}
+          </div>
+        </div>
+      </Labelled>
+      <Labelled
+        label="Details (desktop) · the Details button opens the details panel (details wide, beside the list, staying in view as it scrolls); while it is open the Account column hides and the button keeps only its icon. The panel is a form like the phone's edit screen: Date, Account (From and To for a transfer), Notes, History (5 newest, then Show all), Delete transaction, and Cancel and Save pinned at its foot"
+        stretch
+      >
+        <div className="overflow-hidden rounded-lg border border-border bg-surface">
+          <TransactionTableHeader amountSort={null} onSortAmount={() => {}} narrow />
+          <div className="flex flex-col px-2 py-1.5">
+            {rows.map((t) => (
+              <TransactionTableRow key={t.id} transaction={t} names={DEMO_NAMES} accountChosen={false} narrow details={{ open: t.id === 'b', onOpen: () => {} }} />
             ))}
           </div>
         </div>

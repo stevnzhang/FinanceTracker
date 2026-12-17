@@ -20,6 +20,8 @@ import { CategoryGrid } from '../quick-add/CategoryGrid'
 import { PayeeField } from '../quick-add/PayeeField'
 import { TransferFields } from '../quick-add/TransferFields'
 import { payeeNamed, useAccountChoices, type Category } from '../quick-add/useQuickAddData'
+import { rowLabel } from './rowText'
+import { TransactionHistory } from './TransactionHistory'
 import type { RowNames } from './TransactionRow'
 import { transferBody, type EntryChange, type TransactionEdits, type TransferChange } from './useTransactionEdits'
 import type { Transaction } from './useTransactions'
@@ -115,6 +117,13 @@ export function EditTransaction({ transaction: t, names, edits, onClose }: EditT
     if (saved) onClose()
   }
 
+  const remove = async () => {
+    setBusy(true)
+    const removed = await edits.remove(t, rowLabel(t, names))
+    setBusy(false)
+    if (removed) onClose()
+  }
+
   const dropdownEnd = (
     <span aria-hidden="true" className="text-caption text-text-faint">
       ▾
@@ -163,7 +172,6 @@ export function EditTransaction({ transaction: t, names, edits, onClose }: EditT
             setFromId(toId)
             setToId(fromId)
           }}
-          desktop={false}
         />
       )}
 
@@ -252,6 +260,13 @@ export function EditTransaction({ transaction: t, names, edits, onClose }: EditT
           Not saved: {edits.problem.message}
         </p>
       )}
+
+      <div className="rounded-lg border border-border bg-surface px-4 py-3.5">
+        <TransactionHistory transaction={t} />
+      </div>
+      <Button variant="danger" className="w-full" disabled={busy} onClick={remove}>
+        Delete transaction
+      </Button>
     </form>
   )
 

@@ -54,6 +54,15 @@ export function shortDay(day: string, today: string): string {
   return format(day, { month: 'short', day: 'numeric', ...yearIfOther(day, today) })
 }
 
+/** When a change was saved, in the given time zone: "Today, 3:42 PM", "Yesterday, 8:15 PM" or "Jan 27, 9:03 AM" */
+export function changedAt(instant: string, timeZone: string, today: string): string {
+  const moment = new Date(instant)
+  const day = todayIn(timeZone, moment)
+  const time = formatter('en-US', { timeZone, hour: 'numeric', minute: '2-digit' }).format(moment)
+  const near = day === today ? 'Today' : day === addDays(today, -1) ? 'Yesterday' : null
+  return `${near ?? shortDay(day, today)}, ${time}`
+}
+
 function asUtc(day: string): Date {
   return new Date(`${day}T00:00:00Z`)
 }

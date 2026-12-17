@@ -40,6 +40,7 @@ public static class TransactionEndpoints
         transactions.MapPost("", CreateTransaction).WithName("CreateTransaction");
         transactions.MapPut("/{id:guid}", UpdateTransaction).WithName("UpdateTransaction");
         transactions.MapDelete("/{id:guid}", DeleteTransaction).WithName("DeleteTransaction");
+        transactions.MapPost("/{id:guid}/restore", RestoreTransaction).WithName("RestoreTransaction");
         transactions.MapPost("/{id:guid}/move", MoveTransaction).WithName("MoveTransaction");
     }
 
@@ -103,6 +104,23 @@ public static class TransactionEndpoints
         transaction.Delete(account, await LedgerQueries.CategoriesAsync(db), clock.GetUtcNow());
         await db.SaveChangesAsync();
         return TypedResults.NoContent();
+    }
+
+    /// <summary>Undoes a delete: the same transaction comes back in its old place in its day; safe to repeat</summary>
+    private static async Task<Results<Ok<TransactionResponse>, NotFound>> RestoreTransaction(Guid id, AppDbContext db)
+    {
+        if (await LedgerQueries.WithDeletedAsync(db, t => t.Id == id) is not [var transaction])
+            return TypedResults.NotFound();
+
+        var account = await db.Set<Account>().SingleOrDefaultAsync(a => a.Id == transaction.AccountId)
+            ?? throw new LedgerRuleException("id", "Its account was deleted");
+        if (transaction.DeletedAt is not null || transaction.IsTransfer)
+        {
+            transaction.Restore(account, await LedgerQueries.CategoriesAsync(db));
+            await LedgerQueries.PutBackAsync(db, [transaction]);
+            await db.SaveChangesAsync();
+        }
+        return TypedResults.Ok(TransactionResponse.From(transaction));
     }
 
     /// <summary>A drag and drop, even to another day, which changes the date; a transfer's two sides move as one</summary>

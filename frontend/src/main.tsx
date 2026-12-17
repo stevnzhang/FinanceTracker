@@ -12,6 +12,7 @@ import { SettingsPage } from './features/settings/SettingsPage'
 import { AccountsPage } from './features/accounts/AccountsPage'
 import { TransactionsPage } from './features/transactions/TransactionsPage'
 import { ToastProvider } from './design/Toast'
+import { Tooltips } from './design/Tooltips'
 
 const queryClient = new QueryClient()
 
@@ -35,6 +36,7 @@ createRoot(document.getElementById('root')!).render(
           </Routes>
         </BrowserRouter>
       </ToastProvider>
+      <Tooltips />
     </QueryClientProvider>
   </StrictMode>,
 )

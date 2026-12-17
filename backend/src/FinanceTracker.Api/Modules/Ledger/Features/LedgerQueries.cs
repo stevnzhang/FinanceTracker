@@ -21,6 +21,18 @@ internal static class LedgerQueries
     public static Task<Transaction?> FindTransactionAsync(AppDbContext db, Guid id) =>
         db.Set<Transaction>().Include(t => t.AllLines).SingleOrDefaultAsync(t => t.Id == id);
 
+    /// <summary>Transactions including deleted ones, with every line, for undoing a delete</summary>
+    public static Task<List<Transaction>> WithDeletedAsync(AppDbContext db, System.Linq.Expressions.Expression<Func<Transaction, bool>> where) =>
+        db.Set<Transaction>().IgnoreQueryFilters().Include(t => t.AllLines).Where(where).ToListAsync();
+
+    /// <summary>Puts restored transactions back in their old place among the rest of their day</summary>
+    public static async Task PutBackAsync(AppDbContext db, IReadOnlyList<Transaction> restored)
+    {
+        var date = restored[0].Date;
+        var day = (await db.Set<Transaction>().Where(t => t.Date == date).ToListAsync()).Union(restored).ToList();
+        Transaction.PutBack(day, restored);
+    }
+
     /// <summary>The opening balance of each listed account that has one</summary>
     public static async Task<Dictionary<Guid, Transaction>> OpeningBalancesAsync(AppDbContext db, IReadOnlyCollection<Guid> accountIds)
     {

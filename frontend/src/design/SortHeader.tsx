@@ -16,7 +16,7 @@ export function SortHeader({ label, direction, title, onClick }: SortHeaderProps
       type="button"
       onClick={onClick}
       aria-label={title}
-      title={title}
+      data-tooltip={title}
       className={
         'flex h-7 cursor-pointer items-center gap-1 rounded-sm pr-2.5 pl-1.5 text-caption font-semibold ' +
         (direction ? 'bg-accent-tint text-accent-strong' : 'text-text-muted hover:bg-surface-hover')

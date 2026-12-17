@@ -46,7 +46,7 @@ export function CategoryGrid({ groups, value, onChange, hint, hideLabel = false 
                   type="button"
                   aria-pressed={on}
                   onClick={() => onChange(c.id)}
-                  title={c.name}
+                  data-tooltip={c.name}
                   className="flex min-w-0 cursor-pointer flex-col items-center gap-1.5"
                 >
                   <CategoryIcon icon={iconOf(c)} selected={on} size="picker" />

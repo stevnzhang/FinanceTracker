@@ -1,4 +1,5 @@
 import type { HTMLAttributes, KeyboardEvent, PointerEvent } from 'react'
+import { Button } from '../../design/Button'
 import { CategoryIcon } from '../../design/CategoryIcon'
 import { CellText } from '../../design/EditableCell'
 import { Icon } from '../../design/Icon'
@@ -38,13 +39,21 @@ function Amount({ transaction: t, text, accountChosen }: { transaction: Transact
   return <Money amount={t.amount} signed transfer={text.neutral} className="font-semibold" />
 }
 
-type TableRowProps = RowProps & { date?: string; editor?: RowEditor; grip?: GripHandlers }
+type TableRowProps = RowProps & {
+  date?: string
+  editor?: RowEditor
+  grip?: GripHandlers
+  /** Opens the details panel; open marks the row whose details are showing */
+  details?: { open: boolean; onOpen: (t: Transaction) => void }
+  /** While the details panel is open the account column is left out */
+  narrow?: boolean
+}
 
 /**
- * Desktop table row: drag handle, payee with its icon and note, category, account, amount; date first (and no handle) when sorted by amount.
+ * Desktop table row: drag handle, payee with its icon and note, category, account, amount, Details; date first (and no handle) when sorted by amount.
  * With an editor, each cell changes in place
  */
-export function TransactionTableRow({ transaction: t, names, accountChosen, date, editor, grip, dragKey, lifted, hidden }: TableRowProps) {
+export function TransactionTableRow({ transaction: t, names, accountChosen, date, editor, grip, details, narrow, dragKey, lifted, hidden }: TableRowProps) {
   const text = describe(t, names)
   const edit = text.editable ? editor : undefined
   const amount = <Amount transaction={t} text={text} accountChosen={accountChosen} />
@@ -53,7 +62,7 @@ export function TransactionTableRow({ transaction: t, names, accountChosen, date
     <div
       data-row={hidden ? undefined : dragKey}
       data-lifted={lifted || undefined}
-      className={`${hidden ? 'hidden' : 'grid'} group h-12 items-center gap-x-1 rounded-md pr-3 ${date ? 'grid-cols-transactions-dated' : 'grid-cols-transactions'} ${lifted ? 'border border-border-control bg-surface shadow-lifted' : 'hover:bg-surface-hover'}`}
+      className={`${hidden ? 'hidden' : 'grid'} group h-12 items-center gap-x-1 rounded-md pr-3 ${columns(!!date, !!narrow)} ${lifted ? 'border border-border-control bg-surface shadow-lifted' : details?.open ? 'bg-accent-tint' : 'hover:bg-surface-hover'}`}
     >
       {date ? (
         <span className="pl-3 text-label whitespace-nowrap text-text-muted">{date}</span>
@@ -66,7 +75,7 @@ export function TransactionTableRow({ transaction: t, names, accountChosen, date
           type="button"
           data-grip
           aria-label={`Move ${text.payee}`}
-          title="Drag to move, or press Space"
+          data-tooltip="Drag to move, or press Space"
           {...grip}
           className="flex h-8 w-6 cursor-grab touch-none items-center justify-center rounded-sm text-text-faint opacity-0 group-hover:opacity-100 hover:text-text-muted focus-visible:opacity-100"
         >
@@ -83,7 +92,13 @@ export function TransactionTableRow({ transaction: t, names, accountChosen, date
           <CellText className={payeeLook}>{text.payee}</CellText>
         )}
         {t.notes && (
-          <span role="img" aria-label={`Note: ${t.notes}`} title={t.notes} className="flex size-7 shrink-0 items-center justify-center text-text-muted">
+          <span
+            role="img"
+            aria-label={`Note: ${t.notes}`}
+            data-tooltip={t.notes}
+            tabIndex={0}
+            className="flex size-7 shrink-0 items-center justify-center rounded-sm text-text-muted hover:bg-surface-hover hover:text-text"
+          >
             <Icon name="note" size={16} />
           </span>
         )}
@@ -94,7 +109,7 @@ export function TransactionTableRow({ transaction: t, names, accountChosen, date
       ) : (
         <CellText className={text.transfer ? 'text-text-muted' : ''}>{text.category}</CellText>
       )}
-      {edit ? (
+      {narrow ? null : edit ? (
         text.transfer ? (
           <TransferCell transaction={t} editor={edit} label={text.account} />
         ) : (
@@ -110,9 +125,36 @@ export function TransactionTableRow({ transaction: t, names, accountChosen, date
       ) : (
         <CellText align="end">{amount}</CellText>
       )}
+      {details && text.editable && !lifted ? (
+        <span className="flex justify-end">
+          <Button
+            variant="secondary"
+            size="small"
+            aria-label={`Details for ${text.payee}`}
+            aria-expanded={details.open}
+            data-tooltip={narrow ? 'Details' : undefined}
+            onClick={() => details.onOpen(t)}
+          >
+            <Icon name="panel" size={16} />
+            {!narrow && 'Details'}
+          </Button>
+        </span>
+      ) : (
+        <span />
+      )}
     </div>
   )
 }
+
+/** The table's columns: a date first when sorted by amount, and no account column while the details panel is open */
+const columns = (dated: boolean, narrow: boolean) =>
+  dated
+    ? narrow
+      ? 'grid-cols-transactions-dated-narrow'
+      : 'grid-cols-transactions-dated'
+    : narrow
+      ? 'grid-cols-transactions-narrow'
+      : 'grid-cols-transactions'
 
 /** Phone list row: icon, payee over category and account, amount; the date leads the second line when sorted by amount. A row that can be changed opens with a tap and ends in › */
 type ListRowProps = RowProps & { date?: string; onOpen?: (t: Transaction) => void; press?: PressHandlers }
@@ -163,23 +205,25 @@ type HeaderProps = {
   /** desc is High to Low, asc Low to High */
   amountSort: 'desc' | 'asc' | null
   onSortAmount: () => void
+  narrow?: boolean
 }
 
 const SORT_TITLES = { desc: 'Amount: High to Low', asc: 'Amount: Low to High' } as const
 
 /** The desktop table's column names; Amount sorts, and a Date column appears while it does */
-export function TransactionTableHeader({ amountSort, onSortAmount }: HeaderProps) {
+export function TransactionTableHeader({ amountSort, onSortAmount, narrow = false }: HeaderProps) {
   return (
     <div
-      className={`sticky top-0 z-1 grid h-10 items-center gap-x-1 rounded-t-lg border-b border-border bg-surface pr-5 pl-2 text-caption font-semibold text-text-muted ${amountSort ? 'grid-cols-transactions-dated' : 'grid-cols-transactions'}`}
+      className={`sticky top-0 z-1 grid h-10 items-center gap-x-1 rounded-t-lg border-b border-border bg-surface pr-5 pl-2 text-caption font-semibold text-text-muted ${columns(!!amountSort, narrow)}`}
     >
       {amountSort ? <span className="pl-3">Date</span> : <span />}
       <span className={amountSort ? 'pl-16' : 'pl-13'}>Payee</span>
       <span className="pl-2.5">Category</span>
-      <span className="pl-2.5">Account</span>
+      {!narrow && <span className="pl-2.5">Account</span>}
       <span className="flex justify-end">
         <SortHeader label="Amount" direction={amountSort} title={amountSort ? SORT_TITLES[amountSort] : 'Sort by amount'} onClick={onSortAmount} />
       </span>
+      <span />
     </div>
   )
 }

@@ -190,7 +190,7 @@ export function DateCell({ transaction: t, editor, label }: CellProps & { label:
           type="button"
           {...trigger}
           aria-label={`Date: ${entryDate(t.date, editor.today)}`}
-          title="Change date"
+          data-tooltip="Change date"
           className={
             'flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-sm text-text-muted hover:bg-surface-subtle hover:text-text focus-visible:opacity-100 ' +
             (trigger['aria-expanded'] ? 'bg-surface-subtle text-text opacity-100' : 'opacity-0 group-hover:opacity-100')
@@ -290,7 +290,7 @@ function TransferPanel({ options, from, to, onSet, onClose }: TransferPanelProps
         <button
           type="button"
           aria-label="Swap From and To"
-          title="Swap From and To"
+          data-tooltip="Swap From and To"
           onClick={() => onSet(to, from)}
           className="flex size-8 cursor-pointer items-center justify-center rounded-full border border-border-control bg-surface text-text-secondary hover:bg-surface-hover"
         >

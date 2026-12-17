@@ -55,13 +55,13 @@ function Sidebar() {
     >
       <div className="mb-3 flex h-8 items-center px-3 text-heading font-bold">{collapsed ? 'F' : 'Finance'}</div>
       {PLACES.map((p) => (
-        <NavLink key={p.path} to={p.path} end={p.path === '/'} title={p.label} className={item}>
+        <NavLink key={p.path} to={p.path} end={p.path === '/'} aria-label={p.label} data-tooltip={collapsed ? p.label : undefined} className={item}>
           <Icon name={p.icon} />
           {!collapsed && <span>{p.label}</span>}
         </NavLink>
       ))}
       <div className="flex-1" />
-      <NavLink to={SETTINGS.path} title={SETTINGS.label} className={item}>
+      <NavLink to={SETTINGS.path} aria-label={SETTINGS.label} data-tooltip={collapsed ? SETTINGS.label : undefined} className={item}>
         <Icon name={SETTINGS.icon} />
         {!collapsed && <span>{SETTINGS.label}</span>}
       </NavLink>

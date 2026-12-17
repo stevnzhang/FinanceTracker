@@ -114,6 +114,10 @@ export function useRowDrag({ days, onDrop, bottomInset = 0 }: Options) {
   useEffect(() => {
     if (!pointerDrag) return
     let y = latest.current.drag?.pointer?.y ?? 0
+    // Nothing on the page gets selected while a finger or the mouse drags a row
+    const root = document.documentElement
+    root.classList.add('select-none')
+    window.getSelection()?.removeAllRanges()
     const follow = () =>
       setDrag((d) => (d?.pointer ? { ...d, pointer: { ...d.pointer, y }, target: targetAt(y) ?? d.target } : d))
     const move = (e: PointerEvent) => {
@@ -141,6 +145,7 @@ export function useRowDrag({ days, onDrop, bottomInset = 0 }: Options) {
     window.addEventListener('pointercancel', cancel)
     window.addEventListener('keydown', key)
     return () => {
+      root.classList.remove('select-none')
       cancelAnimationFrame(frame)
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', up)

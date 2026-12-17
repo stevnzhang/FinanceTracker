@@ -39,6 +39,8 @@ export function PayeeField({ value, onType, onPick, payees, frequent, categoryNa
   const pick = (p: Payee) => {
     onPick(p)
     setActive(-1)
+    // A picked payee is all the field needs, so the phone keyboard goes away and Save is in sight
+    if (!desktop && document.activeElement instanceof HTMLElement) document.activeElement.blur()
   }
   const keys = (e: KeyboardEvent) => {
     if (!showList) return

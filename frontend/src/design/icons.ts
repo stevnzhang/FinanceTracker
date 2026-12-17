@@ -17,6 +17,7 @@ export const ICONS = {
   retry: ['M21 12a9 9 0 1 1-9-9c2.5 0 4.9 1 6.7 2.7L21 8M21 3v5h-5'],
   note: ['M4 4h16v12H8l-4 4z'],
   calendar: ['M5 5h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM4 10h16M8 3v4M16 3v4'],
+  panel: ['M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM15 4v16'],
   sort: ['M8 9l4-4 4 4M8 15l4 4 4-4'],
   sortDown: ['M12 5v14M6 13l6 6 6-6'],
   sortUp: ['M12 19V5M6 11l6-6 6 6'],

@@ -97,13 +97,17 @@
   /* Desktop dialogs sit 96px from the top and keep 32px clear below */
   --spacing-dialog-max: calc(100dvh - 128px);
   --spacing-list-pane: 340px;
+  --spacing-details: 320px;
+  --spacing-details-max: calc(100dvh - 166px);
   --spacing-icon-list: 40px;
   --spacing-icon-grid: 44px;
   --spacing-icon-picker: 46px;
 
-  /* Desktop transaction table: payee, category, account, amount; the dated one adds a date first when sorted by amount */
-  --grid-template-columns-transactions: 24px minmax(0, 2.2fr) minmax(0, 1.4fr) minmax(0, 1.2fr) minmax(0, 1fr);
-  --grid-template-columns-transactions-dated: 92px minmax(0, 2.2fr) minmax(0, 1.4fr) minmax(0, 1.2fr) minmax(0, 1fr);
+  /* Desktop transaction table: payee, category, account, amount, Details; the dated one adds a date first when sorted by amount, and the narrow ones drop the account while the details panel is open */
+  --grid-template-columns-transactions: 24px minmax(0, 2.2fr) minmax(0, 1.4fr) minmax(0, 1.2fr) minmax(0, 1fr) 100px;
+  --grid-template-columns-transactions-dated: 92px minmax(0, 2.2fr) minmax(0, 1.4fr) minmax(0, 1.2fr) minmax(0, 1fr) 100px;
+  --grid-template-columns-transactions-narrow: 24px minmax(0, 2.2fr) minmax(0, 1.4fr) minmax(0, 1fr) 48px;
+  --grid-template-columns-transactions-dated-narrow: 92px minmax(0, 2.2fr) minmax(0, 1.4fr) minmax(0, 1fr) 48px;
 
   /* Motion */
   --default-transition-duration: 120ms;
@@ -127,6 +131,16 @@
     --fs-title: 22px;
     --fs-body: 14px;
     --fs-field: 14px;
+  }
+}
+
+/* Phones are portrait only: turned sideways, the app hides behind a note to turn the phone upright */
+@media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
+  #root {
+    display: none;
+  }
+  #upright {
+    display: flex;
   }
 }
 

@@ -5,6 +5,7 @@ using FinanceTracker.Api.Modules.Ledger.Features.ManagePayees;
 using FinanceTracker.Api.Modules.Ledger.Features.ManageTransactions;
 using FinanceTracker.Api.Modules.Ledger.Features.ManageTransfers;
 using FinanceTracker.Api.Modules.Ledger.Features.SearchTransactions;
+using FinanceTracker.Api.Modules.Ledger.Features.TransactionHistory;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -23,6 +24,7 @@ public static class LedgerModule
         ledger.MapPayeeEndpoints();
         ledger.MapSearchTransactionsEndpoints();
         ledger.MapTransactionEndpoints();
+        ledger.MapTransactionHistoryEndpoints();
         ledger.MapTransferEndpoints();
     }
 

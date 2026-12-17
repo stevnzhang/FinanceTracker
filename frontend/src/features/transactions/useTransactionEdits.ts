@@ -208,7 +208,30 @@ export function useTransactionEdits() {
       toast(message, () => void attempt(async () => void (await postMove(t, undo))))
     })
 
-  return { changeEntry, changeTransfer, move, problem, dismiss: () => setProblem(null) }
+  /** Deletes a transaction, or both sides of a transfer; Undo brings back the same one in its old place */
+  const remove = (t: Transaction, label: string) =>
+    attempt(async () => {
+      const group = t.transferGroupId
+      await showIn((items) => items.filter((x) => (group ? x.transferGroupId !== group : x.id !== t.id)))
+      try {
+        if (group) checked(await api.DELETE('/api/transfers/{id}', { params: { path: { id: group } } }), true)
+        else checked(await api.DELETE('/api/transactions/{id}', { params: { path: { id: t.id } } }), true)
+      } finally {
+        refresh()
+      }
+      toast(`Deleted ${label}`, () =>
+        void attempt(async () => {
+          try {
+            if (group) checked(await api.POST('/api/transfers/{id}/restore', { params: { path: { id: group } } }))
+            else checked(await api.POST('/api/transactions/{id}/restore', { params: { path: { id: t.id } } }))
+          } finally {
+            refresh()
+          }
+        }),
+      )
+    })
+
+  return { changeEntry, changeTransfer, move, remove, problem, dismiss: () => setProblem(null) }
 }
 
 export type TransactionEdits = ReturnType<typeof useTransactionEdits>

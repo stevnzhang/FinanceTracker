@@ -207,7 +207,6 @@ export function QuickAddForm({ onClose }: { onClose: () => void }) {
                 }
               : undefined
           }
-          desktop={desktop}
         />
       ) : (
         <>

@@ -32,6 +32,7 @@ public static class TransferEndpoints
         transfers.MapPost("", CreateTransfer).WithName("CreateTransfer");
         transfers.MapPut("/{id:guid}", UpdateTransfer).WithName("UpdateTransfer");
         transfers.MapDelete("/{id:guid}", DeleteTransfer).WithName("DeleteTransfer");
+        transfers.MapPost("/{id:guid}/restore", RestoreTransfer).WithName("RestoreTransfer");
     }
 
     private static async Task<Results<Ok<TransferResponse>, NotFound>> GetTransfer(Guid id, AppDbContext db) =>
@@ -83,10 +84,32 @@ public static class TransferEndpoints
             return TypedResults.NotFound();
 
         var accounts = await LegAccountsAsync(db, legs);
+        // One time for both legs, so undoing the delete knows they went together
+        var now = clock.GetUtcNow();
         foreach (var leg in legs)
-            leg.DeleteLeg(accounts[leg.AccountId], clock.GetUtcNow());
+            leg.DeleteLeg(accounts[leg.AccountId], now);
         await db.SaveChangesAsync();
         return TypedResults.NoContent();
+    }
+
+    /// <summary>Undoes a delete: both legs come back together in their old place; safe to repeat</summary>
+    private static async Task<Results<Ok<TransferResponse>, NotFound>> RestoreTransfer(Guid id, AppDbContext db)
+    {
+        var all = await LedgerQueries.WithDeletedAsync(db, t => t.TransferGroupId == id);
+        if (all.Count == 0)
+            return TypedResults.NotFound();
+        if (all.Any(l => l.DeletedAt is null))
+            return TypedResults.Ok(TransferResponse.From(id, all.Where(l => l.DeletedAt is null).ToList()));
+
+        // Legs removed earlier by an edit stay removed; only those deleted with the transfer come back
+        var deletedAt = all.Max(l => l.DeletedAt);
+        var legs = all.Where(l => l.DeletedAt == deletedAt).ToList();
+        var accounts = await LegAccountsAsync(db, legs);
+        foreach (var leg in legs)
+            leg.RestoreLeg(accounts.GetValueOrDefault(leg.AccountId) ?? throw new LedgerRuleException("id", "Its account was deleted"));
+        await LedgerQueries.PutBackAsync(db, legs);
+        await db.SaveChangesAsync();
+        return TypedResults.Ok(TransferResponse.From(id, legs));
     }
 
     private static Task<List<Transaction>> LegsAsync(AppDbContext db, Guid id) =>

@@ -13,8 +13,8 @@ const DROPDOWN_BOX =
 
 export const DROPDOWN_BUTTON = DROPDOWN_BOX + ' border-border-control'
 
-/** No border until hovered or open, like a quiet Input, for the rows of an edit screen */
-export const DROPDOWN_BUTTON_QUIET = DROPDOWN_BOX + ' border-transparent hover:border-border-control aria-expanded:border-border-control'
+/** No border until hovered, even while its sheet is open, like a quiet Input, for the rows of an edit screen */
+export const DROPDOWN_BUTTON_QUIET = DROPDOWN_BOX + ' border-transparent hover:border-border-control'
 
 type MenuOptionProps = {
   id?: string

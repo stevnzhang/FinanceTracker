@@ -118,7 +118,7 @@ Each milestone ends with something usable or verifiable.
 | M1 | Design (**done 2026-12-14**, D98) | Design tokens chosen; mockups of every core screen (desktop + phone) approved |
 | M2 | Scaffolding + platform (**done 2026-12-14**, D109) | Repo layout, Docker Compose, API + frontend skeletons, login, HTTPS via Tailscale works on the iPhone, backup + restore tested |
 | M3 | Ledger core (**done 2026-12-14**, D118) | Accounts, categories, payees, transactions (split-ready lines), transfers, change log; the test ledger (ledger-rules §4) passes |
-| M4 | Transaction UI | Quick add (spending, income and transfers), transaction list, search/filter, detail panel, Accounts screen without import (D119); adding a transaction takes under 10 seconds |
+| M4 | Transaction UI (**done 2026-12-17**, D172) | Quick add (spending, income and transfers), transaction list, search/filter, detail panel, Accounts screen without import (D119); adding a transaction takes under 10 seconds |
 | M5 | Import | CSV mapping profiles, dedupe review, Review inbox, provisional merge, transfer matching, batch undo |
 | M6 | Settings | Every Settings section from the approved mockups, desktop and phone: Categories, Payees & auto-categorize, Data & backups, Sign-in & security, General, Keyboard shortcuts (D92–D94, D97, D119) |
 | M7 | Dashboard | All F-DSH features; one month's totals match my real statements (checked by eye) |

@@ -17,6 +17,7 @@ import { useAccounts, useCategories, usePayees, useToday } from '../ledger/useLe
 import { useQuickAdd } from '../quick-add/useQuickAdd'
 import { useAccountChoices, type Category } from '../quick-add/useQuickAddData'
 import type { RowEditor } from './EditCells'
+import { DetailsPanel } from './DetailsPanel'
 import { EditTransaction } from './EditTransaction'
 import { PhoneFilterBar } from './PhoneFilters'
 import { canChange, rowLabel, type RowNames } from './rowText'
@@ -67,6 +68,7 @@ export function TransactionsPage() {
   const choices = useAccountChoices(today)
   const edits = useTransactionEdits()
   const [editing, setEditing] = useState<Transaction | null>(null)
+  const [detailsKey, setDetailsKey] = useState<string | null>(null)
 
   const names = useMemo<RowNames | null>(
     () =>
@@ -132,6 +134,10 @@ export function TransactionsPage() {
       void edits.move(t, move, date === t.date ? `Moved ${label}` : `Moved ${label} to ${entryDate(date, today)}`)
     },
   })
+  // The panel follows the row in the list, so it closes when the row is deleted or filtered out
+  const detailed = desktop && detailsKey ? items.find((t) => rowKey(t) === detailsKey) : undefined
+  const narrow = !!detailed
+  const details = (t: Transaction) => ({ open: rowKey(t) === detailsKey, onOpen: (x: Transaction) => setDetailsKey(rowKey(x)) })
   const status = names && drag.dragging && drag.target && !drag.ghost ? keyboardStatus(rowLabel(drag.dragging, names), drag.target, days, names, today) : ''
 
   if (!desktop) {
@@ -182,7 +188,7 @@ export function TransactionsPage() {
           ref={drag.listRef}
           aria-label="Transactions"
           aria-busy={list.isFetching}
-          className={'flex flex-col gap-1.5 transition-opacity ' + dimmed}
+          className={'flex flex-col gap-1.5 transition-opacity select-none [-webkit-touch-callout:none] ' + dimmed}
         >
           {rows}
           {more && <div className={LIST_CARD}>{more}</div>}
@@ -208,7 +214,16 @@ export function TransactionsPage() {
     body = (
       <div className="flex flex-col px-2 py-1.5">
         {items.map((t) => (
-          <TransactionTableRow key={rowKey(t)} transaction={t} names={names} accountChosen={accountChosen} date={shortDay(t.date, today)} editor={editor} />
+          <TransactionTableRow
+            key={rowKey(t)}
+            transaction={t}
+            names={names}
+            accountChosen={accountChosen}
+            date={shortDay(t.date, today)}
+            editor={editor}
+            details={details(t)}
+            narrow={narrow}
+          />
         ))}
       </div>
     )
@@ -221,7 +236,7 @@ export function TransactionsPage() {
             entry.kind === 'slot' ? (
               <DropSlot key="drop" size="table" />
             ) : entry.kind === 'lifted' ? (
-              <TransactionTableRow key="drop" transaction={entry.t} names={names} accountChosen={accountChosen} lifted />
+              <TransactionTableRow key="drop" transaction={entry.t} names={names} accountChosen={accountChosen} narrow={narrow} lifted />
             ) : (
               <TransactionTableRow
                 key={rowKey(entry.t)}
@@ -229,6 +244,8 @@ export function TransactionsPage() {
                 names={names}
                 accountChosen={accountChosen}
                 editor={drag.dragging ? undefined : editor}
+                details={drag.dragging ? undefined : details(entry.t)}
+                narrow={narrow}
                 dragKey={rowKey(entry.t)}
                 grip={drag.grip(entry.t)}
                 hidden={entry.hidden}
@@ -256,22 +273,27 @@ export function TransactionsPage() {
         <Summary filters={filters} className="text-label" />
       </div>
       {edits.problem && <ProblemLine problem={edits.problem} onDismiss={edits.dismiss} />}
-      <section
-        ref={drag.listRef}
-        aria-label="Transactions"
-        aria-busy={list.isFetching}
-        className={'rounded-lg border border-border bg-surface transition-opacity ' + dimmed}
-      >
-        <TransactionTableHeader amountSort={amountSort} onSortAmount={() => set({ sort: NEXT_SORT[sort] })} />
-        {body}
-        {more}
-      </section>
+      <div className="flex items-start gap-4">
+        <section
+          ref={drag.listRef}
+          aria-label="Transactions"
+          aria-busy={list.isFetching}
+          className={'min-w-0 flex-1 rounded-lg border border-border bg-surface transition-opacity ' + dimmed}
+        >
+          <TransactionTableHeader amountSort={amountSort} onSortAmount={() => set({ sort: NEXT_SORT[sort] })} narrow={narrow} />
+          {body}
+          {more}
+        </section>
+        {detailed && names && (
+          <DetailsPanel key={detailsKey} transaction={detailed} names={names} edits={edits} onClose={() => setDetailsKey(null)} />
+        )}
+      </div>
       <p aria-live="assertive" className="sr-only">
         {status}
       </p>
       {drag.ghost && names && (
         <div className="pointer-events-none fixed z-10" style={{ top: drag.ghost.top, left: drag.ghost.left, width: drag.ghost.width }}>
-          <TransactionTableRow transaction={drag.ghost.t} names={names} accountChosen={accountChosen} lifted />
+          <TransactionTableRow transaction={drag.ghost.t} names={names} accountChosen={accountChosen} narrow={narrow} lifted />
         </div>
       )}
     </div>

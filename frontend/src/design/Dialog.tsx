@@ -30,8 +30,9 @@ export function Dialog({ open, onClose, title, fullHeight = false, action, child
     if (open && !dialog?.open) {
       dialog?.style.removeProperty('transform')
       dialog?.showModal()
-      // autoFocus runs while the dialog is still hidden, so the field to start in is marked data-autofocus
-      dialog?.querySelector<HTMLElement>('[data-autofocus]')?.focus()
+      // autoFocus runs while the dialog is still hidden, so the field to start in is marked data-autofocus; without one the dialog itself takes the focus, never ×
+      const start = dialog?.querySelector<HTMLElement>('[data-autofocus]') ?? dialog
+      start?.focus()
     }
     if (!open && dialog?.open) dialog.close()
   }, [open])
@@ -66,12 +67,13 @@ export function Dialog({ open, onClose, title, fullHeight = false, action, child
     <dialog
       ref={ref}
       aria-labelledby={titleId}
+      tabIndex={-1}
       // React passes a nested dialog's close up the tree, so only this dialog's own close counts
       onClose={(e) => e.target === e.currentTarget && onClose()}
       // A click on the dialog element itself is a click on the backdrop
       onClick={(e) => e.target === e.currentTarget && onClose()}
       className={
-        'mx-0 mt-auto mb-0 w-full max-w-none flex-col overflow-hidden rounded-t-sheet bg-surface text-text shadow-dialog backdrop:bg-overlay open:flex ' +
+        'mx-0 mt-auto mb-0 w-full max-w-none flex-col overflow-hidden rounded-t-sheet bg-surface text-text shadow-dialog outline-none backdrop:bg-overlay open:flex ' +
         'md:mx-auto md:mt-24 md:h-fit md:max-h-dialog-max md:w-dialog md:rounded-xl ' +
         (fullHeight ? 'h-full' : '')
       }

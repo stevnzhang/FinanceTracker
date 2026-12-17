@@ -166,6 +166,50 @@ public sealed partial class Transaction : Record
     /// <summary>Removes the opening balance of an account that switches to balance tracking</summary>
     public void DeleteOpeningBalance(DateTimeOffset now) => Remove(now);
 
+    /// <summary>Undoes a delete of a categorized transaction; transfers come back their own way and opening balances never do</summary>
+    public void Restore(Account account, IReadOnlyDictionary<Guid, Category> categories)
+    {
+        if (IsTransfer)
+            throw new LedgerRuleException("id", "This is a transfer; restore it as a transfer");
+        if (_lines.Any(l => l.CategoryId is { } id && categories.TryGetValue(id, out var category) && category.Role == CategoryRole.OpeningBalance))
+            throw new LedgerRuleException("id", "This is the account's opening balance; change it from the account");
+        RestoreIn(account);
+    }
+
+    /// <summary>Undoes the delete of one leg of a transfer being restored</summary>
+    public void RestoreLeg(Account account)
+    {
+        if (!IsTransfer)
+            throw new InvalidOperationException("Not a transfer leg");
+        RestoreIn(account);
+    }
+
+    // Lines removed earlier by an edit stay removed; only those deleted with the transaction come back
+    private void RestoreIn(Account account)
+    {
+        if (DeletedAt is not { } deletedAt)
+            return;
+        CheckCurrentAccount(account);
+        if (account.TrackedBy != TrackedBy.Transactions)
+            throw new LedgerRuleException("id", "This account is tracked by its balance, so it has no transactions");
+        foreach (var line in _lines.Where(l => l.DeletedAt == deletedAt))
+            line.DeletedAt = null;
+        DeletedAt = null;
+    }
+
+    /// <summary>Puts restored transactions back where they were in their day: before the first one that came after them</summary>
+    public static void PutBack(IReadOnlyCollection<Transaction> day, IReadOnlyList<Transaction> restored)
+    {
+        var moving = restored.OrderBy(t => t.DayOrder).ThenBy(t => t.CreatedAt).ToList();
+        var first = moving[0];
+        var next = day
+            .Where(t => t.Date == first.Date && !restored.Contains(t))
+            .Where(t => t.DayOrder > first.DayOrder || (t.DayOrder == first.DayOrder && t.CreatedAt > first.CreatedAt))
+            .OrderBy(t => t.DayOrder).ThenBy(t => t.CreatedAt)
+            .FirstOrDefault();
+        Move(day, moving, first.Date, next?.Id, null);
+    }
+
     private void DeleteFrom(Account account, DateTimeOffset now)
     {
         CheckCurrentAccount(account);
