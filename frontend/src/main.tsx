@@ -10,6 +10,7 @@ import { LoginPage } from './features/auth/LoginPage'
 import { RequireSession } from './features/auth/RequireSession'
 import { SettingsPage } from './features/settings/SettingsPage'
 import { AccountsPage } from './features/accounts/AccountsPage'
+import { InboxPage } from './features/inbox/InboxPage'
 import { TransactionsPage } from './features/transactions/TransactionsPage'
 import { ToastProvider } from './design/Toast'
 import { Tooltips } from './design/Tooltips'
@@ -26,7 +27,7 @@ createRoot(document.getElementById('root')!).render(
             <Route element={<RequireSession><AppShell /></RequireSession>}>
               <Route index element={<PlaceholderPage title="Home" milestone="M7" />} />
               <Route path="transactions" element={<TransactionsPage />} />
-              <Route path="inbox" element={<PlaceholderPage title="Inbox" milestone="M5" />} />
+              <Route path="inbox" element={<InboxPage />} />
               <Route path="accounts" element={<AccountsPage />} />
               <Route path="accounts/:accountId" element={<AccountsPage />} />
               <Route path="settings" element={<SettingsPage />} />

@@ -7,6 +7,7 @@ import { Field, Input } from '../../design/Input'
 import { DROPDOWN_BUTTON } from '../../design/Menu'
 import { Money } from '../../design/Money'
 import { Picker, type PickerOption } from '../../design/Picker'
+import { FromYourBank } from '../inbox/FromYourBank'
 import { useToday } from '../ledger/useLedger'
 import { TransferFields } from '../quick-add/TransferFields'
 import { useAccountChoices } from '../quick-add/useQuickAddData'
@@ -154,6 +155,7 @@ export function DetailsPanel({ transaction: t, names, edits, onClose }: DetailsP
             Not saved: {edits.problem.message}
           </p>
         )}
+        <FromYourBank transactionId={t.id} framed="panel" />
         <div className="border-t border-divider pt-3.5">
           <TransactionHistory transaction={t} />
         </div>

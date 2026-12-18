@@ -16,10 +16,12 @@ type GroupedListProps<T extends string> = {
   value: T | null
   onPick: (value: T | null) => void
   onClose: () => void
+  /** Which edge of the trigger the list lines up with; end for a trigger at the right edge of the page */
+  align?: 'start' | 'end'
 }
 
 /** A desktop dropdown list in groups, as the filter and category menus: arrow keys move through every row, Enter picks, Esc or a click outside closes */
-export function GroupedList<T extends string>({ label, allLabel, groups, value, onPick, onClose }: GroupedListProps<T>) {
+export function GroupedList<T extends string>({ label, allLabel, groups, value, onPick, onClose, align = 'start' }: GroupedListProps<T>) {
   const listId = useId()
   const rows: (T | null)[] = [...(allLabel ? [null] : []), ...groups.flatMap((g) => g.options.map((o) => o.value))]
   const [active, setActive] = useState(() => Math.max(0, rows.indexOf(value)))
@@ -54,7 +56,7 @@ export function GroupedList<T extends string>({ label, allLabel, groups, value, 
   }
 
   return (
-    <Popover role="listbox" label={label} align="start" width="w-60 overflow-y-auto" onClose={onClose} onKeyDown={keys} activeDescendant={`${listId}-${active}`}>
+    <Popover role="listbox" label={label} align={align} width="w-60 overflow-y-auto" onClose={onClose} onKeyDown={keys} activeDescendant={`${listId}-${active}`}>
       {allLabel && option(null, allLabel)}
       {groups.map((g, gi) => (
         <Fragment key={g.label ?? gi}>

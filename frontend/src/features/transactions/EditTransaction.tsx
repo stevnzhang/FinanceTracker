@@ -15,6 +15,7 @@ import { FORM_ROW, FORM_ROW_LABEL, FORM_ROWS } from '../../design/patterns'
 import { Picker } from '../../design/Picker'
 import { SegmentedControl } from '../../design/SegmentedControl'
 import { Skeleton } from '../../design/Skeleton'
+import { FromYourBank } from '../inbox/FromYourBank'
 import { useCategories, usePayees, useToday } from '../ledger/useLedger'
 import { CategoryGrid } from '../quick-add/CategoryGrid'
 import { PayeeField } from '../quick-add/PayeeField'
@@ -261,6 +262,7 @@ export function EditTransaction({ transaction: t, names, edits, onClose }: EditT
         </p>
       )}
 
+      <FromYourBank transactionId={t.id} framed="card" />
       <div className="rounded-lg border border-border bg-surface px-4 py-3.5">
         <TransactionHistory transaction={t} />
       </div>

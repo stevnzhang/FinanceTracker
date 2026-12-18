@@ -2,7 +2,9 @@ import { useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { Icon } from '../design/Icon'
 import type { IconName } from '../design/icons'
+import { NAV_BADGE } from '../design/patterns'
 import { ToastHost } from '../design/Toast'
+import { useInboxCount } from '../features/inbox/useInbox'
 import { QuickAddProvider } from '../features/quick-add/QuickAddProvider'
 import { useQuickAdd } from '../features/quick-add/useQuickAdd'
 
@@ -13,6 +15,7 @@ const PLACES: { path: string; label: string; icon: IconName }[] = [
   { path: '/inbox', label: 'Inbox', icon: 'inbox' },
   { path: '/accounts', label: 'Accounts', icon: 'accounts' },
 ]
+const INBOX = '/inbox'
 const SETTINGS = { path: '/settings', label: 'Settings', icon: 'settings' as const }
 const COLLAPSED_KEY = 'nav-collapsed'
 
@@ -41,8 +44,9 @@ function Sidebar() {
     localStorage.setItem(COLLAPSED_KEY, collapsed ? '0' : '1')
     setCollapsed(!collapsed)
   }
+  const waiting = useInboxCount().data ?? 0
   const item = ({ isActive }: { isActive: boolean }) =>
-    'flex h-10 items-center gap-3 rounded-md px-3 no-underline ' +
+    'relative flex h-10 items-center gap-3 rounded-md px-3 no-underline ' +
     (isActive ? 'bg-accent-tint font-semibold text-accent-strong' : 'text-text-secondary hover:bg-surface-hover')
 
   return (
@@ -55,9 +59,17 @@ function Sidebar() {
     >
       <div className="mb-3 flex h-8 items-center px-3 text-heading font-bold">{collapsed ? 'F' : 'Finance'}</div>
       {PLACES.map((p) => (
-        <NavLink key={p.path} to={p.path} end={p.path === '/'} aria-label={p.label} data-tooltip={collapsed ? p.label : undefined} className={item}>
+        <NavLink
+          key={p.path}
+          to={p.path}
+          end={p.path === '/'}
+          aria-label={p.path === INBOX && waiting > 0 ? `${p.label}, ${waiting} waiting` : p.label}
+          data-tooltip={collapsed ? p.label : undefined}
+          className={item}
+        >
           <Icon name={p.icon} />
-          {!collapsed && <span>{p.label}</span>}
+          {!collapsed && <span className={p.path === INBOX && waiting > 0 ? 'flex-1' : ''}>{p.label}</span>}
+          {p.path === INBOX && waiting > 0 && <span className={NAV_BADGE + (collapsed ? ' absolute top-0.5 right-1' : '')}>{countText(waiting)}</span>}
         </NavLink>
       ))}
       <div className="flex-1" />
@@ -108,6 +120,9 @@ export function SettingsLink() {
   )
 }
 
+/** The waiting count as the badge shows it */
+const countText = (count: number) => (count > 99 ? '99+' : String(count))
+
 /** Phone: Home · Transactions · ( + ) · Inbox · Accounts */
 function TabBar() {
   const tab = ({ isActive }: { isActive: boolean }) =>
@@ -115,11 +130,19 @@ function TabBar() {
     (isActive ? 'font-semibold text-accent' : 'text-text-muted')
   const [first, second, ...rest] = PLACES
   const quickAdd = useQuickAdd()
+  const waiting = useInboxCount().data ?? 0
 
   const link = (p: (typeof PLACES)[number]) => (
-    <NavLink key={p.path} to={p.path} end={p.path === '/'} className={tab}>
+    <NavLink
+      key={p.path}
+      to={p.path}
+      end={p.path === '/'}
+      aria-label={p.path === INBOX && waiting > 0 ? `${p.label}, ${waiting} waiting` : undefined}
+      className={(state) => 'relative ' + tab(state)}
+    >
       <Icon name={p.icon} size={22} />
       {p.label}
+      {p.path === INBOX && waiting > 0 && <span className={NAV_BADGE + ' absolute top-0 right-3'}>{countText(waiting)}</span>}
     </NavLink>
   )
 

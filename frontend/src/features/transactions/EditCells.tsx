@@ -59,7 +59,7 @@ export function PayeeCell({ transaction: t, editor, label, className }: CellProp
 type PayeeInputProps = { initial: string; payees: Payee[]; onDone: (payee: { id: string | null; name: string } | null) => void }
 
 // Enter picks the highlighted suggestion or saves the typed name; Esc closes the suggestions, then the box
-function PayeeInput({ initial, payees, onDone }: PayeeInputProps) {
+export function PayeeInput({ initial, payees, onDone }: PayeeInputProps) {
   const listId = useId()
   const [text, setText] = useState(initial)
   const [active, setActive] = useState(-1)

@@ -116,7 +116,7 @@ public static class AccountEndpoints
         if (await db.Set<Account>().FindAsync(id) is not { } account)
             return TypedResults.NotFound();
 
-        account.Archive(await db.Set<Transaction>().Where(t => t.AccountId == id).SumAsync(t => t.Amount), clock.GetUtcNow());
+        account.Archive(await db.Set<Transaction>().Where(t => t.AccountId == id && !t.IsWaiting).SumAsync(t => t.Amount), clock.GetUtcNow());
         await db.SaveChangesAsync();
         return TypedResults.Ok(await ResponseAsync(db, account));
     }

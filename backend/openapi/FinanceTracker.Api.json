@@ -1839,6 +1839,838 @@
         }
       }
     },
+    "/api/imports/preview": {
+      "post": {
+        "tags": [
+          "Imports"
+        ],
+        "operationId": "PreviewImport",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportForm"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportForm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreviewResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/imports": {
+      "post": {
+        "tags": [
+          "Imports"
+        ],
+        "operationId": "ImportFiles",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportForm"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportForm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/accounts/{accountId}/imports": {
+      "get": {
+        "tags": [
+          "Imports"
+        ],
+        "operationId": "ListAccountImports",
+        "parameters": [
+          {
+            "name": "accountId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ImportBatchResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/imports/{id}/undo": {
+      "post": {
+        "tags": [
+          "Imports"
+        ],
+        "operationId": "UndoImport",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/imports/{id}/restore": {
+      "post": {
+        "tags": [
+          "Imports"
+        ],
+        "operationId": "RestoreImport",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/import-formats": {
+      "get": {
+        "tags": [
+          "Imports"
+        ],
+        "operationId": "ListImportFormats",
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ImportFormatResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/accounts/{accountId}/import-format": {
+      "delete": {
+        "tags": [
+          "Imports"
+        ],
+        "operationId": "ForgetImportFormat",
+        "parameters": [
+          {
+            "name": "accountId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/accounts/{accountId}/import-format/restore": {
+      "post": {
+        "tags": [
+          "Imports"
+        ],
+        "operationId": "RestoreImportFormat",
+        "parameters": [
+          {
+            "name": "accountId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/transactions/{transactionId}/bank-record": {
+      "get": {
+        "tags": [
+          "Inbox"
+        ],
+        "operationId": "GetBankRecord",
+        "parameters": [
+          {
+            "name": "transactionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankRecordResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/inbox": {
+      "get": {
+        "tags": [
+          "Inbox"
+        ],
+        "operationId": "GetInbox",
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InboxResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/inbox/count": {
+      "get": {
+        "tags": [
+          "Inbox"
+        ],
+        "operationId": "GetInboxCount",
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InboxCountResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/inbox/confirm": {
+      "post": {
+        "tags": [
+          "Inbox"
+        ],
+        "operationId": "ConfirmInbox",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfirmResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/inbox/confirm/undo": {
+      "post": {
+        "tags": [
+          "Inbox"
+        ],
+        "operationId": "UndoConfirmInbox",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UndoConfirmRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/inbox/{transactionId}/keep": {
+      "post": {
+        "tags": [
+          "Inbox"
+        ],
+        "operationId": "KeepInboxDuplicate",
+        "parameters": [
+          {
+            "name": "transactionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/inbox/{transactionId}/keep/undo": {
+      "post": {
+        "tags": [
+          "Inbox"
+        ],
+        "operationId": "UndoKeepInboxDuplicate",
+        "parameters": [
+          {
+            "name": "transactionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/inbox/{transactionId}/remove": {
+      "post": {
+        "tags": [
+          "Inbox"
+        ],
+        "operationId": "RemoveInboxDuplicate",
+        "parameters": [
+          {
+            "name": "transactionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RemoveResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/inbox/{transactionId}/remove/undo": {
+      "post": {
+        "tags": [
+          "Inbox"
+        ],
+        "operationId": "UndoRemoveInboxDuplicate",
+        "parameters": [
+          {
+            "name": "transactionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/inbox/{transactionId}/merge": {
+      "post": {
+        "tags": [
+          "Inbox"
+        ],
+        "operationId": "MergeInboxItem",
+        "parameters": [
+          {
+            "name": "transactionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MergeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MergeResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/inbox/{transactionId}/merge/undo": {
+      "post": {
+        "tags": [
+          "Inbox"
+        ],
+        "operationId": "UndoMergeInboxItem",
+        "parameters": [
+          {
+            "name": "transactionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MergeResponse"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/inbox/{transactionId}/separate": {
+      "post": {
+        "tags": [
+          "Inbox"
+        ],
+        "operationId": "KeepInboxItemSeparate",
+        "parameters": [
+          {
+            "name": "transactionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/inbox/{transactionId}/separate/undo": {
+      "post": {
+        "tags": [
+          "Inbox"
+        ],
+        "operationId": "UndoKeepInboxItemSeparate",
+        "parameters": [
+          {
+            "name": "transactionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
     "/api/reports/summary": {
       "get": {
         "tags": [
@@ -2081,6 +2913,62 @@
           "Other"
         ]
       },
+      "BankNameChangeDto": {
+        "required": [
+          "name",
+          "payeeId",
+          "previousPayeeId"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "payeeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "previousPayeeId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "BankRecordResponse": {
+        "required": [
+          "status",
+          "description",
+          "importedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/BankRecordStatus"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "importedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "BankRecordStatus": {
+        "enum": [
+          "FromBank",
+          "Waiting"
+        ]
+      },
       "CategoryAmount": {
         "required": [
           "categoryId",
@@ -2167,6 +3055,116 @@
           "BalanceAdjustment",
           null
         ]
+      },
+      "ColumnChoice": {
+        "required": [
+          "roles",
+          "purchasesPositive",
+          "dateLayout"
+        ],
+        "type": "object",
+        "properties": {
+          "roles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ColumnRole"
+            }
+          },
+          "purchasesPositive": {
+            "type": "boolean"
+          },
+          "dateLayout": {
+            "type": "string"
+          }
+        }
+      },
+      "ColumnRole": {
+        "enum": [
+          "Date",
+          "Description",
+          "Amount",
+          "MoneyOut",
+          "MoneyIn",
+          "Ignore",
+          "Category"
+        ]
+      },
+      "ConfirmItem": {
+        "required": [
+          "transactionId",
+          "payeeName",
+          "categoryId"
+        ],
+        "type": "object",
+        "properties": {
+          "transactionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "payeeName": {
+            "type": "string"
+          },
+          "categoryId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "ConfirmRequest": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConfirmItem"
+            }
+          }
+        }
+      },
+      "ConfirmResponse": {
+        "required": [
+          "confirmed",
+          "transactionIds",
+          "createdPayeeIds",
+          "usualChanges",
+          "bankNameChanges"
+        ],
+        "type": "object",
+        "properties": {
+          "confirmed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "transactionIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "createdPayeeIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "usualChanges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UsualChangeDto"
+            }
+          },
+          "bankNameChanges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BankNameChangeDto"
+            }
+          }
+        }
       },
       "CreateAccountRequest": {
         "required": [
@@ -2392,6 +3390,44 @@
           }
         }
       },
+      "ExistingTransaction": {
+        "required": [
+          "payeeName",
+          "categoryName",
+          "description",
+          "date",
+          "accountName",
+          "waiting"
+        ],
+        "type": "object",
+        "properties": {
+          "payeeName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "categoryName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "description": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "accountName": {
+            "type": "string"
+          },
+          "waiting": {
+            "type": "boolean"
+          }
+        }
+      },
       "HealthResponse": {
         "required": [
           "status"
@@ -2523,6 +3559,434 @@
           }
         }
       },
+      "IFormFile": {
+        "type": "string",
+        "format": "binary"
+      },
+      "IFormFileCollection": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/IFormFile"
+        }
+      },
+      "ImportAccount": {
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "ImportBatchResponse": {
+        "required": [
+          "id",
+          "fileName",
+          "importedAt",
+          "added"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "importedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "added": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ImportedBatch": {
+        "required": [
+          "id",
+          "accountId",
+          "accountName",
+          "fileName",
+          "added"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "accountId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "accountName": {
+            "type": "string"
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "added": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ImportFileStatus": {
+        "enum": [
+          "Ready",
+          "NeedsColumns",
+          "Error"
+        ]
+      },
+      "ImportForm": {
+        "type": "object",
+        "properties": {
+          "files": {
+            "$ref": "#/components/schemas/IFormFileCollection"
+          },
+          "mappings": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ImportFormatResponse": {
+        "required": [
+          "accountId"
+        ],
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "ImportResponse": {
+        "required": [
+          "batches",
+          "toReview",
+          "alreadyImported",
+          "merged"
+        ],
+        "type": "object",
+        "properties": {
+          "batches": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportedBatch"
+            }
+          },
+          "toReview": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "alreadyImported": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "merged": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ImportRowTag": {
+        "enum": [
+          "PossibleDuplicate",
+          "AlreadyImported",
+          null
+        ]
+      },
+      "InboxCountResponse": {
+        "required": [
+          "count"
+        ],
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "InboxDuplicate": {
+        "required": [
+          "transactionId",
+          "accountId",
+          "accountName",
+          "date",
+          "amount",
+          "description",
+          "payeeId",
+          "payeeName",
+          "newPayee",
+          "categoryId",
+          "reason",
+          "existing"
+        ],
+        "type": "object",
+        "properties": {
+          "transactionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "accountId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "accountName": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "amount": {
+            "type": "number",
+            "format": "double"
+          },
+          "description": {
+            "type": "string"
+          },
+          "payeeId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "payeeName": {
+            "type": "string"
+          },
+          "newPayee": {
+            "type": "boolean"
+          },
+          "categoryId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/SuggestionReason"
+          },
+          "existing": {
+            "$ref": "#/components/schemas/ExistingTransaction"
+          }
+        }
+      },
+      "InboxItem": {
+        "required": [
+          "transactionId",
+          "accountId",
+          "accountName",
+          "date",
+          "amount",
+          "description",
+          "payeeId",
+          "payeeName",
+          "newPayee",
+          "categoryId",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "transactionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "accountId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "accountName": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "amount": {
+            "type": "number",
+            "format": "double"
+          },
+          "description": {
+            "type": "string"
+          },
+          "payeeId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "payeeName": {
+            "type": "string"
+          },
+          "newPayee": {
+            "type": "boolean"
+          },
+          "categoryId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/SuggestionReason"
+          }
+        }
+      },
+      "InboxMerge": {
+        "required": [
+          "transactionId",
+          "accountId",
+          "accountName",
+          "date",
+          "amount",
+          "description",
+          "payeeId",
+          "payeeName",
+          "newPayee",
+          "categoryId",
+          "reason",
+          "candidates"
+        ],
+        "type": "object",
+        "properties": {
+          "transactionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "accountId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "accountName": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "amount": {
+            "type": "number",
+            "format": "double"
+          },
+          "description": {
+            "type": "string"
+          },
+          "payeeId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "payeeName": {
+            "type": "string"
+          },
+          "newPayee": {
+            "type": "boolean"
+          },
+          "categoryId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/SuggestionReason"
+          },
+          "candidates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/YourEntry"
+            }
+          }
+        }
+      },
+      "InboxResponse": {
+        "required": [
+          "needsYou",
+          "duplicates",
+          "merges",
+          "looksRight",
+          "lastImport"
+        ],
+        "type": "object",
+        "properties": {
+          "needsYou": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InboxItem"
+            }
+          },
+          "duplicates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InboxDuplicate"
+            }
+          },
+          "merges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InboxMerge"
+            }
+          },
+          "looksRight": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InboxItem"
+            }
+          },
+          "lastImport": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LastImport"
+              }
+            ]
+          }
+        }
+      },
+      "LastImport": {
+        "required": [
+          "date",
+          "accountNames"
+        ],
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "accountNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "LineInput": {
         "required": [
           "categoryId",
@@ -2586,6 +4050,61 @@
           "intoId": {
             "type": "string",
             "format": "uuid"
+          }
+        }
+      },
+      "MergeRequest": {
+        "required": [
+          "entryId"
+        ],
+        "type": "object",
+        "properties": {
+          "entryId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "MergeResponse": {
+        "required": [
+          "entryId",
+          "waitingTransactionId",
+          "removedAt",
+          "previousDate",
+          "previousAmount",
+          "bankNameChange"
+        ],
+        "type": "object",
+        "properties": {
+          "entryId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "waitingTransactionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "removedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "previousDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "previousAmount": {
+            "type": "number",
+            "format": "double"
+          },
+          "bankNameChange": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BankNameChangeDto"
+              }
+            ]
           }
         }
       },
@@ -2742,6 +4261,179 @@
           }
         }
       },
+      "PreviewColumns": {
+        "required": [
+          "header",
+          "sample",
+          "mapping"
+        ],
+        "type": "object",
+        "properties": {
+          "header": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "sample": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "mapping": {
+            "$ref": "#/components/schemas/ColumnChoice"
+          }
+        }
+      },
+      "PreviewFile": {
+        "required": [
+          "fileName",
+          "status",
+          "error",
+          "accountId",
+          "accountName",
+          "columns",
+          "rows",
+          "toImport"
+        ],
+        "type": "object",
+        "properties": {
+          "fileName": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ImportFileStatus"
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "accountId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "accountName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "columns": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PreviewColumns"
+              }
+            ]
+          },
+          "rows": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/PreviewRow"
+            }
+          },
+          "toImport": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "PreviewResponse": {
+        "required": [
+          "files",
+          "accounts"
+        ],
+        "type": "object",
+        "properties": {
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PreviewFile"
+            }
+          },
+          "accounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportAccount"
+            }
+          }
+        }
+      },
+      "PreviewRow": {
+        "required": [
+          "line",
+          "date",
+          "description",
+          "amount",
+          "tag"
+        ],
+        "type": "object",
+        "properties": {
+          "line": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "description": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number",
+            "format": "double"
+          },
+          "tag": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ImportRowTag"
+              }
+            ]
+          }
+        }
+      },
+      "RemoveResponse": {
+        "required": [
+          "removedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "removedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "RestoreRequest": {
+        "required": [
+          "removedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "removedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "SessionResponse": {
         "required": [
           "signedIn",
@@ -2800,6 +4492,14 @@
             "type": "boolean"
           }
         }
+      },
+      "SuggestionReason": {
+        "enum": [
+          "UsualForPayee",
+          "FromBank",
+          "NewPayee",
+          "None"
+        ]
       },
       "TrackedBy": {
         "enum": [
@@ -2998,6 +4698,43 @@
           }
         }
       },
+      "UndoConfirmRequest": {
+        "required": [
+          "transactionIds",
+          "createdPayeeIds",
+          "usualChanges",
+          "bankNameChanges"
+        ],
+        "type": "object",
+        "properties": {
+          "transactionIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "createdPayeeIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "usualChanges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UsualChangeDto"
+            }
+          },
+          "bankNameChanges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BankNameChangeDto"
+            }
+          }
+        }
+      },
       "UpdateAccountRequest": {
         "required": [
           "name",
@@ -3192,6 +4929,77 @@
             ]
           }
         }
+      },
+      "UsualChangeDto": {
+        "required": [
+          "payeeId",
+          "previousCategoryId"
+        ],
+        "type": "object",
+        "properties": {
+          "payeeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "previousCategoryId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "YourEntry": {
+        "required": [
+          "transactionId",
+          "payeeName",
+          "categoryName",
+          "split",
+          "transferAccountName",
+          "date",
+          "accountName",
+          "amount"
+        ],
+        "type": "object",
+        "properties": {
+          "transactionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "payeeName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "categoryName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "split": {
+            "type": "boolean"
+          },
+          "transferAccountName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "accountName": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number",
+            "format": "double"
+          }
+        }
       }
     }
   },
@@ -3216,6 +5024,12 @@
     },
     {
       "name": "Transfers"
+    },
+    {
+      "name": "Imports"
+    },
+    {
+      "name": "Inbox"
     },
     {
       "name": "Reports"

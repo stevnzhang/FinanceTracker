@@ -3,8 +3,8 @@ import type { IconName } from './icons'
 
 type CategoryIconProps = {
   icon: IconName
-  /** Income uses solid green; transfers grey */
-  kind?: 'expense' | 'income' | 'transfer'
+  /** Income uses solid green; transfers grey; unknown (no category yet) a warning tint */
+  kind?: 'expense' | 'income' | 'transfer' | 'unknown'
   /** Selected in a picker: solid green */
   selected?: boolean
   /** list 40px · grid 44px · picker 46px · menu 28px and row 32px on desktop, 40px on phone */
@@ -19,7 +19,9 @@ export function CategoryIcon({ icon, kind = 'expense', selected = false, size = 
       ? 'bg-accent text-on-accent'
       : kind === 'transfer'
         ? 'bg-transfer text-transfer-ink'
-        : 'bg-icon-circle text-accent'
+        : kind === 'unknown'
+          ? 'bg-warning-tint text-warning'
+          : 'bg-icon-circle text-accent'
 
   return (
     <span className={`inline-flex shrink-0 items-center justify-center rounded-full ${SIZES[size]} ${colors}`}>

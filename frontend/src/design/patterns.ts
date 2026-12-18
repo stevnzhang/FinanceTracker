@@ -21,3 +21,21 @@ export const FORM_ROWS = 'flex flex-col divide-y divide-divider rounded-lg borde
 export const FORM_ROW = 'flex min-h-16 items-center gap-2 px-2.5 py-1.5'
 
 export const FORM_ROW_LABEL = 'w-20 shrink-0 pl-1 text-body text-text-muted'
+
+/** The count on the Inbox place in the sidebar and tab bar */
+export const NAV_BADGE = 'rounded-full bg-accent px-1.5 py-px text-micro font-semibold text-on-accent'
+
+/** A small pill that marks a row that is unusual; add TAG_WARNING or TAG_DASHED */
+const TAG = 'inline-flex items-center rounded-full border px-2 py-0.5 text-micro font-semibold whitespace-nowrap'
+
+/** Needs a look, such as "Possible duplicate" */
+export const TAG_WARNING = TAG + ' border-transparent bg-warning-tint text-warning'
+
+/** Left out, such as "Already imported": no fill, a dashed edge */
+export const TAG_DASHED = TAG + ' border-dashed border-border-control text-text-muted'
+
+/** Where CSV files are dropped; add DROP_ZONE_OVER while a file is held over it */
+export const DROP_ZONE =
+  'flex h-50 flex-col items-center justify-center gap-3 rounded-lg border-2 border-dashed border-border-control bg-surface-hover'
+
+export const DROP_ZONE_OVER = 'border-accent bg-accent-tint'

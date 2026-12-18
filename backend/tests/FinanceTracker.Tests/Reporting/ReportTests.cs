@@ -1,5 +1,6 @@
 using System.Net;
 using FinanceTracker.Api.Modules.Ledger.Domain;
+using FinanceTracker.Api.Modules.Ledger.Public;
 using FinanceTracker.Tests.Ledger;
 using FinanceTracker.Tests.Platform;
 using Microsoft.EntityFrameworkCore;
@@ -11,20 +12,24 @@ namespace FinanceTracker.Tests.Reporting;
 public class ReportTests(ApiFixture fixture)
 {
     [Fact]
-    public async Task R32_An_uncategorized_import_counts_as_flexible_spending()
+    public async Task R32_An_import_waiting_in_the_Inbox_counts_in_no_total()
     {
         using var api = await fixture.CreateSignedInBrowserAsync();
         var account = await api.CreateAccountAsync();
         var day = new DateOnly(2031, 5, 1);
-        var transaction = await api.CreateTransactionAsync(LedgerApi.NewTransaction(account.Id, -12.00m, date: day));
+        await api.CreateTransactionAsync(LedgerApi.NewTransaction(account.Id, -12.00m, date: day));
 
-        // Imports aren't built yet, so the line is cleared the way an import with no suggestion would leave it
         await using (var db = fixture.CreateDb())
-            await db.Database.ExecuteSqlAsync($"""UPDATE "TransactionLines" SET "CategoryId" = NULL WHERE "TransactionId" = {transaction.Id}""");
+        {
+            await new LedgerImports(db).AddWaitingAsync(account.Id, [new ImportedLine(Guid.NewGuid(), day, -30.00m)], default);
+            await db.SaveChangesAsync();
+        }
 
         var summary = await api.SummaryAsync(day, day);
         Assert.Equal((12.00m, 12.00m), (summary.Spending, summary.FlexibleSpending));
-        Assert.Equal([(null, 12.00m)], summary.SpendingByCategory.Select(c => (c.CategoryId, c.Amount)));
+        Assert.DoesNotContain(summary.SpendingByCategory, c => c.CategoryId is null);
+        Assert.Equal(-12.00m, (await api.BalancesAsync(day)).Accounts.Single(a => a.AccountId == account.Id).Balance);
+        Assert.Single(await api.TransactionsAsync(account.Id), t => t.Date == day);
     }
 
     [Fact]

@@ -34,6 +34,9 @@ public sealed class Payee : Record
         DefaultCategoryId = category?.Id;
     }
 
+    /// <summary>Puts a usual category back as it was, even if it has been archived since</summary>
+    internal void RestoreDefaultCategory(Guid? categoryId) => DefaultCategoryId = categoryId;
+
     /// <summary>Clears a usual category that was archived, so it isn't suggested any more</summary>
     public void ForgetDefaultCategory() => DefaultCategoryId = null;
 

@@ -1,8 +1,8 @@
 import type { ButtonHTMLAttributes } from 'react'
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
-  /** primary: the one main action on a screen; warning: archive, sign out; danger: deletes */
-  variant?: 'primary' | 'secondary' | 'quiet' | 'warning' | 'danger'
+  /** primary: the one main action on a screen; warning: archive, sign out; danger: deletes; attention: a choice still missing, such as Choose category */
+  variant?: 'primary' | 'secondary' | 'quiet' | 'warning' | 'danger' | 'attention'
   /** small: an action inside a row, such as Archive; large: the full-width main action at the bottom of a phone sheet or the sign-in card */
   size?: 'default' | 'small' | 'large'
 }
@@ -25,6 +25,7 @@ const VARIANTS = {
   quiet: 'text-accent hover:text-accent-strong hover:bg-accent-tint disabled:text-text-faint',
   warning: 'border border-border-control bg-surface text-warning hover:bg-surface-hover disabled:text-text-faint',
   danger: 'border border-border-control bg-surface text-danger hover:bg-danger-tint disabled:text-text-faint',
+  attention: 'border border-dashed border-warning/40 bg-warning-tint text-warning hover:border-warning disabled:text-text-faint',
 } as const
 
 export function Button({ variant = 'primary', size = 'default', className, type = 'button', ...props }: ButtonProps) {

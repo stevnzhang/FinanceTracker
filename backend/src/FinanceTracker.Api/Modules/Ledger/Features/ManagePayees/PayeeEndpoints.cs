@@ -115,6 +115,8 @@ public static class PayeeEndpoints
         payee.MergeInto(target, clock.GetUtcNow());
         foreach (var transaction in await db.Set<Transaction>().Where(t => t.PayeeId == id).ToListAsync())
             transaction.MoveToPayee(target);
+        foreach (var bankName in await db.Set<PayeeBankName>().Where(b => b.PayeeId == id).ToListAsync())
+            bankName.PayeeId = target.Id;
         await db.SaveChangesAsync();
         return TypedResults.Ok(PayeeResponse.From(target));
     }

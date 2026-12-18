@@ -19,11 +19,11 @@ internal static class LedgerQueries
         (await db.Set<Transaction>().Where(t => t.Date == date).MaxAsync(t => (int?)t.DayOrder) ?? -1) + 1;
 
     public static Task<Transaction?> FindTransactionAsync(AppDbContext db, Guid id) =>
-        db.Set<Transaction>().Include(t => t.AllLines).SingleOrDefaultAsync(t => t.Id == id);
+        db.Set<Transaction>().Include(t => t.AllLines).SingleOrDefaultAsync(t => t.Id == id && !t.IsWaiting);
 
-    /// <summary>Transactions including deleted ones, with every line, for undoing a delete</summary>
+    /// <summary>Transactions including deleted ones but not imports waiting for review, with every line, for undoing a delete</summary>
     public static Task<List<Transaction>> WithDeletedAsync(AppDbContext db, System.Linq.Expressions.Expression<Func<Transaction, bool>> where) =>
-        db.Set<Transaction>().IgnoreQueryFilters().Include(t => t.AllLines).Where(where).ToListAsync();
+        db.Set<Transaction>().IgnoreQueryFilters().Include(t => t.AllLines).Where(t => !t.IsWaiting).Where(where).ToListAsync();
 
     /// <summary>Puts restored transactions back in their old place among the rest of their day</summary>
     public static async Task PutBackAsync(AppDbContext db, IReadOnlyList<Transaction> restored)

@@ -92,6 +92,27 @@ source adapter → normalize → dedupe / match → apply rules → Review inbox
 
 A new source, such as another bank's CSV or a bank-sync provider, is **one new adapter**. Every later step is shared.
 
+**What exists now (Ingestion, step 1):**
+- **CSV adapter:** the module's own reader (`CsvReader`). The header row is matched to the account's saved column format, one per account. A file with no match gets a guessed column layout to confirm. Signs are converted to the account's point of view (R03).
+- **Tables:** `ImportFormats` holds the saved column layout per account. `ImportBatches` holds one row per file, with `UndoneAt` set when it is undone. `ImportRecords` keeps every row as received, with its outcome (Added, PossibleDuplicate or AlreadyImported) and the transaction made from it.
+- **Reaching the ledger:** Ingestion calls only `Modules/Ledger/Public/LedgerImports`, which adds waiting transactions, removes them and restores them. It never saves. The caller saves, so one import is one database transaction.
+- **Preview and import:** both run the same planner and receive the files each time. Nothing is stored between the two steps.
+- **Upload endpoints:** preview and import skip antiforgery tokens, because the session cookie is SameSite=Strict and HttpOnly.
+
+**What exists now (Inbox, step 2):**
+- **Bank names:** the Ledger's `PayeeBankNames` table holds the bank names each payee has learned (one payee per name). Merging a payee moves its bank names to the payee it is merged into.
+- **Matching:** `Matching.Suggest` in Ingestion's Domain works out each waiting import's payee, category and Inbox section **when the Inbox loads** (R40, R16). Nothing is stored until you confirm, so a fix updates every other waiting item at once.
+- **Reaching the ledger:** Ingestion calls `Modules/Ledger/Public/LedgerInbox` to read payees, categories and waiting transactions, and to confirm them. Confirming finds or creates the payee, saves the bank name and usual category on it (R33), and returns a receipt that undo sends back. It never saves.
+- **Broken rules:** `LedgerRuleFilter` in the Ledger's Public folder turns a broken ledger rule into a 400 for the Ledger's endpoints and the Inbox's.
+- **Details panel:** the "From your bank" line comes from Ingestion's `/api/transactions/{id}/bank-record`, so the Ledger never knows about imports.
+
+**What exists now (provisional merge, step 3):**
+- **Provisional entries:** a transaction carries `FromBank`, set when it came from a file or a bank record merged into it. Your own live entries without it (opening balances aside) are provisional (R22).
+- **Finding matches:** Ingestion's `MergeFinder` asks `Modules/Ledger/Public/LedgerMerges` for provisional entries once per account, only between the rows' earliest and latest dates ±5 days, and `MergeMatching` picks exact matches, or a same-payee tip when there are none.
+- **Merging:** an import row with one match that no other row claims merges during the import; the rest are offered in the Inbox's Possible duplicates when it loads. The record keeps the entry's previous date and amount, so undoing the import, or the merge, puts them back.
+- **Waiting for your bank:** `/api/transactions/{id}/bank-record` answers FromBank, Waiting (provisional, in an account with imports) or 404.
+- **Still to come:** transfer matching, as step 4.
+
 ---
 
 ## 5. Data conventions
@@ -104,7 +125,7 @@ A new source, such as another bank's CSV or a bank-sync provider, is **one new a
 - **Invariants are enforced twice:** in domain code, and in PostgreSQL. The database has foreign keys, CHECK constraints, and a deferred constraint trigger requiring the lines to sum to the transaction amount (R02) and transfer pairs to sum to zero (R07). A bug cannot write bad data.
 
 ## 6. Reporting
-Totals are computed **in SQL** over `numeric`, using category kind (R05). They are never computed by loading rows and summing in C# or JavaScript. Pending (R13) and Equity rows are excluded by shared query helpers, so every report applies the same rules. The shared helper is the `ReportLines` database view, owned by the Ledger and named in `Modules/Ledger/Public`: one row per line that isn't deleted, with its category kind (Uncategorized counts as Expense) and the accounts' saving flags. Reporting reads only that view, never the Ledger's tables.
+Totals are computed **in SQL** over `numeric`, using category kind (R05). They are never computed by loading rows and summing in C# or JavaScript. Pending (R13), Equity and Inbox-waiting (R32) rows are excluded by shared query helpers, so every report applies the same rules. The shared helper is the `ReportLines` database view, owned by the Ledger and named in `Modules/Ledger/Public`: one row per line that isn't deleted and isn't an import waiting in the Inbox (R32), with its category kind and the accounts' saving flags. Reporting reads only that view, never the Ledger's tables.
 
 ## 7. API and frontend contract
 - REST + OpenAPI. The TypeScript client and types are **generated** from the OpenAPI document. The frontend never hand-writes request or response types.

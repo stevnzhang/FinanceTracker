@@ -11,6 +11,10 @@ type DialogProps = {
   fullHeight?: boolean
   /** A small action beside ×, such as Clear on a filter sheet */
   action?: ReactNode
+  /** Desktop: the dialog is 760px wide instead of 480px */
+  wide?: boolean
+  /** Pinned below the scrolling content, such as Back and Continue */
+  footer?: ReactNode
   children: ReactNode
 }
 
@@ -18,12 +22,13 @@ type DialogProps = {
 const CLOSE_AFTER_PX = 96
 
 /** A centred dialog on desktop and a bottom sheet on phones; the header stays put while the content scrolls */
-export function Dialog({ open, onClose, title, fullHeight = false, action, children }: DialogProps) {
+export function Dialog({ open, onClose, title, fullHeight = false, action, wide = false, footer, children }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
   const desktop = useIsDesktop()
   const [scrolled, setScrolled] = useState(false)
   const drag = useRef<{ startY: number; moved: number } | null>(null)
+  const pressedOutside = useRef(false)
 
   useEffect(() => {
     const dialog = ref.current
@@ -70,11 +75,13 @@ export function Dialog({ open, onClose, title, fullHeight = false, action, child
       tabIndex={-1}
       // React passes a nested dialog's close up the tree, so only this dialog's own close counts
       onClose={(e) => e.target === e.currentTarget && onClose()}
-      // A click on the dialog element itself is a click on the backdrop
-      onClick={(e) => e.target === e.currentTarget && onClose()}
+      // A click on the backdrop closes only if the press started there too, so dragging a text selection past the edge doesn't
+      onPointerDown={(e) => (pressedOutside.current = e.target === e.currentTarget)}
+      onClick={(e) => e.target === e.currentTarget && pressedOutside.current && onClose()}
       className={
         'mx-0 mt-auto mb-0 w-full max-w-none flex-col overflow-hidden rounded-t-sheet bg-surface text-text shadow-dialog outline-none backdrop:bg-overlay open:flex ' +
-        'md:mx-auto md:mt-24 md:h-fit md:max-h-dialog-max md:w-dialog md:rounded-xl ' +
+        'md:mx-auto md:mt-24 md:h-fit md:max-h-dialog-max md:rounded-xl ' +
+        (wide ? 'md:w-dialog-wide ' : 'md:w-dialog ') +
         (fullHeight ? 'h-full' : '')
       }
     >
@@ -113,6 +120,9 @@ export function Dialog({ open, onClose, title, fullHeight = false, action, child
       >
         {open && children}
       </div>
+      {open && footer && (
+        <div className="flex shrink-0 justify-end gap-2 border-t border-divider bg-surface px-5 py-3 md:px-6 md:py-3.5">{footer}</div>
+      )}
       {open && <ToastHost />}
     </dialog>
   )

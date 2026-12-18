@@ -1,0 +1,53 @@
+import type { ReactNode } from 'react'
+import { Button } from '../../design/Button'
+import { CategoryIcon } from '../../design/CategoryIcon'
+import { shortDay } from '../../design/dates'
+import { Icon } from '../../design/Icon'
+import { LIST_CARD } from '../../design/patterns'
+import type { Category } from '../quick-add/useQuickAddData'
+import type { InboxView } from './InboxPage'
+import { iconOf, joinNames } from './inboxRows'
+
+/** The item's category icon in its round circle; a warning-tinted question mark while it has none */
+export function ItemIcon({ category, size }: { category: Category | undefined; size: 'row' | 'list' }) {
+  if (!category) return <CategoryIcon icon="unknown" kind="unknown" size={size} />
+  return <CategoryIcon icon={iconOf(category)} kind={category.kind === 'Income' ? 'income' : 'expense'} size={size} />
+}
+
+/** Says once what waiting means for the numbers */
+export function NoteCard() {
+  return (
+    <div className="flex items-start gap-2.5 rounded-lg border border-border bg-surface px-3.5 py-2.5 text-label text-text-secondary md:items-center">
+      <Icon name="info" size={16} className="mt-px text-text-muted md:mt-0" />
+      <span>Nothing here counts on Home or in your balances until you confirm it.</span>
+    </div>
+  )
+}
+
+/** The empty Inbox: a check, when the last import was and, on desktop, a way to import more */
+export function AllCaughtUp({ view, action }: { view: InboxView; action?: ReactNode }) {
+  const last = view.lastImport
+  return (
+    <div className={`${LIST_CARD} flex flex-col items-center gap-2.5 px-4 py-12 text-center md:px-5 md:py-16`}>
+      <span aria-hidden="true" className="flex size-13 items-center justify-center rounded-full bg-accent-tint text-accent">
+        <Icon name="check" size={22} />
+      </span>
+      <span className="text-heading font-semibold">All caught up</span>
+      {last && (
+        <span className="text-body text-text-muted">
+          Last import {shortDay(last.date, view.today)} · {joinNames(last.accountNames)}
+        </span>
+      )}
+      {action}
+    </div>
+  )
+}
+
+/** The Inbox's import button, which opens the same dialog as Accounts */
+export function ImportButton({ onClick, className }: { onClick: () => void; className?: string }) {
+  return (
+    <Button variant="secondary" className={className} onClick={onClick}>
+      Import CSV
+    </Button>
+  )
+}

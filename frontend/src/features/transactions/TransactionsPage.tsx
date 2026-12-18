@@ -453,7 +453,7 @@ function FilterBar({ filters, today, set, narrowed, onClear }: FilterBarProps) {
 }
 
 /** A save that failed: the reason, Try again when the server couldn't be reached, and Dismiss */
-function ProblemLine({ problem, onDismiss }: { problem: EditProblem; onDismiss: () => void }) {
+export function ProblemLine({ problem, onDismiss }: { problem: EditProblem; onDismiss: () => void }) {
   return (
     <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-label text-warning">
       <span>Not saved: {problem.message}</span>

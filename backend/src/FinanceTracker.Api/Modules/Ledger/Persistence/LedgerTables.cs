@@ -58,6 +58,19 @@ internal sealed class PayeeTable : IEntityTypeConfiguration<Payee>
     }
 }
 
+internal sealed class PayeeBankNameTable : IEntityTypeConfiguration<PayeeBankName>
+{
+    public void Configure(EntityTypeBuilder<PayeeBankName> bankName)
+    {
+        bankName.ToTable("PayeeBankNames");
+        bankName.ConfigureRecord();
+        bankName.Property(b => b.Name).HasMaxLength(PayeeBankName.MaxLength);
+        bankName.HasOne<Payee>().WithMany().HasForeignKey(b => b.PayeeId).OnDelete(DeleteBehavior.Restrict);
+        bankName.HasIndex(b => b.Name).IsUnique().HasFilter("\"DeletedAt\" IS NULL");
+        bankName.HasIndex(b => b.PayeeId);
+    }
+}
+
 // Lines adding up to the amount and transfer legs cancelling out are checked by deferred triggers added in the migration
 
 internal sealed class TransactionTable : IEntityTypeConfiguration<Transaction>
@@ -75,6 +88,8 @@ internal sealed class TransactionTable : IEntityTypeConfiguration<Transaction>
         });
         transaction.ConfigureRecord();
         transaction.Property(t => t.Amount).HasPrecision(19, 4);
+        transaction.Property(t => t.IsWaiting).HasDefaultValue(false);
+        transaction.Property(t => t.FromBank).HasDefaultValue(false);
         transaction.Property(t => t.OriginalAmount).HasPrecision(19, 4);
         transaction.Property(t => t.OriginalCurrency).HasMaxLength(3).IsFixedLength();
         transaction.Property(t => t.Notes).HasMaxLength(Transaction.MaxNotesLength);

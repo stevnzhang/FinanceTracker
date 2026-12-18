@@ -32,6 +32,7 @@
   --color-warning: #a4511b;
   --color-danger: #b42318;
   --color-danger-tint: #fdeceb;
+  --color-warning-tint: #fbf1e9;
   --color-chart-usual: #bfc6c1;
   --color-chart-today: #7a847e;
   --color-toast: #1b1f1c;
@@ -94,6 +95,7 @@
   --spacing-touch: 44px;
   --spacing-content: 1120px;
   --spacing-dialog: 480px;
+  --spacing-dialog-wide: 760px;
   /* Desktop dialogs sit 96px from the top and keep 32px clear below */
   --spacing-dialog-max: calc(100dvh - 128px);
   --spacing-list-pane: 340px;
@@ -108,6 +110,13 @@
   --grid-template-columns-transactions-dated: 92px minmax(0, 2.2fr) minmax(0, 1.4fr) minmax(0, 1.2fr) minmax(0, 1fr) 100px;
   --grid-template-columns-transactions-narrow: 24px minmax(0, 2.2fr) minmax(0, 1.4fr) minmax(0, 1fr) 48px;
   --grid-template-columns-transactions-dated-narrow: 92px minmax(0, 2.2fr) minmax(0, 1.4fr) minmax(0, 1fr) 48px;
+
+  /* Import check step: date, description, tag, amount */
+  --grid-template-columns-import-rows: 88px minmax(0, 1fr) 150px 110px;
+
+  /* Desktop Inbox rows: payee, date and account, amount, then the actions (category and Confirm, or Keep both and Remove); every section shares these columns so they line up */
+  --grid-template-columns-inbox-needs: minmax(0, 1fr) 130px 110px 320px;
+  --grid-template-columns-inbox-looks-right: minmax(0, 1fr) 130px 110px 222px 82px;
 
   /* Motion */
   --default-transition-duration: 120ms;

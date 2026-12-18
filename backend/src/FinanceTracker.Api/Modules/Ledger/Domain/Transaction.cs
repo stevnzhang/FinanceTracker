@@ -67,6 +67,12 @@ public sealed partial class Transaction : Record
     /// <summary>Position within its day across all accounts, which also decides each account's running balance within that day</summary>
     public int DayOrder { get; private set; }
 
+    /// <summary>An import that hasn't been reviewed yet: it counts in no total and the transaction list leaves it out</summary>
+    public bool IsWaiting { get; private set; }
+
+    /// <summary>True once a bank record is part of it, whether it came from a file or merged with an entry you made</summary>
+    public bool FromBank { get; private set; }
+
     public Guid? TransferGroupId { get; private set; }
 
     /// <summary>For a transfer, the account on the other side</summary>
@@ -91,6 +97,17 @@ public sealed partial class Transaction : Record
         return transaction;
     }
 
+    /// <summary>A line from a bank file: waiting for review, with one line that has no category and no payee</summary>
+    public static Transaction CreateImported(Guid id, Account account, DateOnly date, decimal amount, int nextDayOrder)
+    {
+        var cents = Money.Cents(amount, "amount");
+        var transaction = new Transaction { Id = id, IsWaiting = true, FromBank = true };
+        transaction.Place(account, date, nextDayOrder);
+        transaction.Amount = cents;
+        transaction.AddLine().Set(null, cents);
+        return transaction;
+    }
+
     /// <summary>Archived categories and payees the transaction already had may stay, but new picks must be active</summary>
     public void UpdateCategorized(
         Account currentAccount, TransactionDetails details, IReadOnlyDictionary<Guid, Category> categories, int nextDayOrder, DateTimeOffset now)
@@ -102,6 +119,36 @@ public sealed partial class Transaction : Record
             throw new LedgerRuleException("id", "This is the account's opening balance; change it from the account");
 
         ApplyCategorized(details, categories, nextDayOrder, now);
+    }
+
+    /// <summary>Reviewing an import: it gets its payee and category and counts from now on, keeping its date, amount and place in the day</summary>
+    public void Confirm(Payee payee, Category category)
+    {
+        if (!IsWaiting)
+            throw new LedgerRuleException("id", "That transaction isn't waiting for review");
+        if (payee.IsArchived)
+            throw new LedgerRuleException("payeeName", "Pick an active payee");
+        if (category.IsBuiltIn || category.IsArchived)
+            throw new LedgerRuleException("categoryId", "Pick an active income or spending category");
+
+        PayeeId = payee.Id;
+        Lines.Single().Set(category.Id, Amount);
+        IsWaiting = false;
+    }
+
+    /// <summary>Undoes a review: back to waiting with no payee and no category, unless it was split or made a transfer since</summary>
+    public void Unconfirm()
+    {
+        if (IsWaiting)
+            return;
+        if (IsTransfer)
+            throw new LedgerRuleException("id", "That transaction was turned into a transfer");
+        if (Lines.Count() != 1)
+            throw new LedgerRuleException("id", "That transaction was split since");
+
+        PayeeId = null;
+        Lines.Single().Set(null, Amount);
+        IsWaiting = true;
     }
 
     /// <summary>The entry an account starts with; it is never income</summary>
@@ -130,6 +177,59 @@ public sealed partial class Transaction : Record
 
     public bool IsOpeningBalance(IReadOnlyDictionary<Guid, Category> categories) =>
         Lines.Any(l => l.CategoryId is { } id && categories.TryGetValue(id, out var category) && category.Role == CategoryRole.OpeningBalance);
+
+    /// <summary>Your own entry that no bank record has matched yet: live, not waiting, not an opening balance</summary>
+    public bool IsProvisional(IReadOnlyDictionary<Guid, Category> categories) =>
+        DeletedAt is null && !IsWaiting && !FromBank && !IsOpeningBalance(categories);
+
+    /// <summary>Why a bank record with this amount can't merge into the entry, or null when it can</summary>
+    public string? WhyNotMerge(IReadOnlyDictionary<Guid, Category> categories, decimal amount)
+    {
+        if (!IsProvisional(categories))
+            return "That entry can't take a bank record";
+        if (amount != Amount && (IsTransfer || Lines.Count() != 1))
+            return "That entry's amount can't change";
+        return null;
+    }
+
+    /// <summary>
+    /// A bank record merges into the entry: the bank's date and amount win, except that a transfer keeps its date;
+    /// everything else stays as you entered it. Returns the date and amount it had
+    /// </summary>
+    public (DateOnly Date, decimal Amount) MergeBankRecord(
+        Account account, IReadOnlyDictionary<Guid, Category> categories, DateOnly date, decimal amount, int nextDayOrder)
+    {
+        CheckCurrentAccount(account);
+        var cents = Money.Cents(amount, "amount");
+        if (WhyNotMerge(categories, cents) is { } why)
+            throw new LedgerRuleException("entryId", why);
+
+        var previous = (Date, Amount);
+        TakeBankValues(account, IsTransfer ? Date : date, cents, nextDayOrder);
+        FromBank = true;
+        return previous;
+    }
+
+    /// <summary>Puts the entry back as it was before a bank record merged into it; an amount changed to a split or transfer since stays</summary>
+    public void UndoMergeBankRecord(Account account, DateOnly date, decimal amount, int nextDayOrder)
+    {
+        CheckCurrentAccount(account);
+        if (!FromBank)
+            return;
+        TakeBankValues(account, IsTransfer ? Date : date, !IsTransfer && Lines.Count() == 1 ? amount : Amount, nextDayOrder);
+        FromBank = false;
+    }
+
+    private void TakeBankValues(Account account, DateOnly date, decimal amount, int nextDayOrder)
+    {
+        if (date != Date)
+            Place(account, date, nextDayOrder);
+        if (amount == Amount)
+            return;
+        var line = Lines.Single();
+        Amount = amount;
+        line.Set(line.CategoryId, amount);
+    }
 
     internal static Transaction NewTransferLeg(Guid groupId) => new() { Id = Guid.CreateVersion7(), TransferGroupId = groupId };
 
@@ -269,8 +369,8 @@ public sealed partial class Transaction : Record
         var first = moving[0];
         var ordered = day.Where(t => t.Date == first.Date).OrderBy(t => t.DayOrder).ThenBy(t => t.CreatedAt).ToList();
         var at = ordered.IndexOf(first);
-        var next = ordered.Skip(at + 1).FirstOrDefault(t => !moving.Contains(t));
-        var previous = ordered.Take(at).LastOrDefault(t => !moving.Contains(t));
+        var next = ordered.Skip(at + 1).FirstOrDefault(t => !moving.Contains(t) && !t.IsWaiting);
+        var previous = ordered.Take(at).LastOrDefault(t => !moving.Contains(t) && !t.IsWaiting);
         return next is not null ? new(next.Id, null, first.Date) : new(null, previous?.Id, first.Date);
     }
 

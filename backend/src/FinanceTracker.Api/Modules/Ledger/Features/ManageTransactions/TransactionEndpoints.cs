@@ -50,6 +50,7 @@ public static class TransactionEndpoints
     {
         var transactions = await db.Set<Transaction>()
             .Include(t => t.AllLines)
+            .Where(t => !t.IsWaiting)
             .Where(t => accountId == null || t.AccountId == accountId)
             .Where(t => from == null || t.Date >= from)
             .Where(t => to == null || t.Date <= to)
@@ -136,7 +137,7 @@ public static class TransactionEndpoints
             : [dragged];
         var targetId = request.BeforeId ?? request.AfterId;
         var date = targetId is { } target
-            ? (await db.Set<Transaction>().FindAsync(target))?.Date
+            ? (await db.Set<Transaction>().SingleOrDefaultAsync(t => t.Id == target && !t.IsWaiting))?.Date
                 ?? throw new LedgerRuleException(request.BeforeId is null ? "afterId" : "beforeId", "That transaction doesn't exist")
             : request.Date ?? throw new LedgerRuleException("beforeId", "Send the transaction to go before or after, or a day");
 
@@ -153,7 +154,7 @@ public static class TransactionEndpoints
         Transaction.Move(day, moving, date, request.BeforeId, request.AfterId);
         await db.SaveChangesAsync();
         return TypedResults.Ok(new MoveTransactionResponse(
-            day.OrderBy(t => t.DayOrder).Select(TransactionResponse.From).ToList(),
+            day.Where(t => !t.IsWaiting).OrderBy(t => t.DayOrder).Select(TransactionResponse.From).ToList(),
             new MoveTransactionRequest(undo.BeforeId, undo.AfterId, undo.Date)));
     }
 

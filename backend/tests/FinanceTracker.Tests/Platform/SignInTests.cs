@@ -146,15 +146,18 @@ public class SignInTests(ApiFixture fixture) : IAsyncLifetime
             var url = Regex.Replace(endpoint.RoutePattern.RawText!, @"\{[^}]+\}", Guid.NewGuid().ToString()).TrimEnd('/');
             foreach (var method in endpoint.Metadata.GetMetadata<HttpMethodMetadata>()!.HttpMethods)
             {
-                // Endpoints that read JSON only match requests that send JSON
+                // Endpoints match only the content type they read: JSON, or a form for uploads
                 var response = await browser.SendAsync(new HttpRequestMessage(new HttpMethod(method), url)
                 {
-                    Content = method is "POST" or "PUT" ? JsonContent.Create(new { }) : null,
+                    Content = method is "POST" or "PUT" ? (ReadsForm(endpoint) ? new MultipartFormDataContent() : JsonContent.Create(new { })) : null,
                 });
                 Assert.True(response.StatusCode == HttpStatusCode.Unauthorized, $"{method} {url} answered {(int)response.StatusCode}");
             }
         }
     }
+
+    private static bool ReadsForm(RouteEndpoint endpoint) =>
+        endpoint.Metadata.GetMetadata<Microsoft.AspNetCore.Http.Metadata.IAcceptsMetadata>()?.ContentTypes.Contains("multipart/form-data") == true;
 
     [Fact]
     public async Task Sign_out_ends_this_session()

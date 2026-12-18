@@ -4,14 +4,17 @@ import type { components } from '../../api/schema'
 import { Button } from '../../design/Button'
 import { CategoryIcon } from '../../design/CategoryIcon'
 import { Checkbox } from '../../design/Checkbox'
-import { shortDay } from '../../design/dates'
+import { shortDay, todayIn } from '../../design/dates'
 import { LoadError } from '../../design/LoadError'
 import { Money } from '../../design/Money'
 import { SETTINGS_ROW } from '../../design/patterns'
 import { Skeleton, SkeletonRow } from '../../design/Skeleton'
 import { Tabs } from '../../design/Tabs'
+import { useIsDesktop } from '../../design/useIsDesktop'
 import { useToast } from '../../design/useToast'
-import { useAccounts, useCategories, usePayees, useToday } from '../ledger/useLedger'
+import { ImportDialog } from '../import/ImportDialog'
+import { useAccountImports, useImportActions, useImportFormats } from '../import/useImport'
+import { useAccounts, useCategories, usePayees, useTimeZone, useToday } from '../ledger/useLedger'
 import { AddAccountDialog } from './AddAccountDialog'
 import { accountKind, mask, typeIcon, type Account } from './accountTypes'
 import { useAccountActions, useBalances, useRecentTransactions } from './useAccountData'
@@ -28,6 +31,7 @@ export function AccountsPage() {
   const accounts = useAccounts()
   const balances = useBalances(today)
   const [adding, setAdding] = useState(false)
+  const [importing, setImporting] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
 
   const list = [...(accounts.data ?? [])].sort((a, b) => Number(a.archived) - Number(b.archived))
@@ -64,9 +68,12 @@ export function AccountsPage() {
     <div className="flex flex-col gap-4 py-3 md:gap-4.5 md:py-0">
       <div className="hidden items-center justify-between md:flex">
         <h1 className="text-title font-semibold">Accounts</h1>
-        <Button variant="secondary" onClick={() => setAdding(true)}>
-          + Add account
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button variant="secondary" onClick={() => setAdding(true)}>
+            + Add account
+          </Button>
+          <Button onClick={() => setImporting(true)}>Import CSV</Button>
+        </div>
       </div>
       {problem && (
         <p role="alert" className="text-label text-warning">
@@ -102,6 +109,7 @@ export function AccountsPage() {
       </div>
 
       <AddAccountDialog open={adding} onClose={() => setAdding(false)} onAdded={(id) => navigate(`/accounts/${id}`)} />
+      {importing && <ImportDialog onClose={() => setImporting(false)} />}
     </div>
   )
 }
@@ -207,7 +215,7 @@ function BalanceFigure(props: { account: Account; balance: number | null; classN
 type DetailProps = { account: Account; balance: number | null; accounts: Account[]; run: Run }
 
 function AccountDetail({ account: a, balance, accounts, run }: DetailProps) {
-  const [tab, setTab] = useState<'activity' | 'settings'>('activity')
+  const [tab, setTab] = useState<'activity' | 'imports' | 'settings'>('activity')
 
   return (
     <section
@@ -242,6 +250,7 @@ function AccountDetail({ account: a, balance, accounts, run }: DetailProps) {
                 </>
               ),
             },
+            { value: 'imports', label: 'Imports' },
             { value: 'settings', label: 'Settings' },
           ]}
           value={tab}
@@ -250,6 +259,8 @@ function AccountDetail({ account: a, balance, accounts, run }: DetailProps) {
         <div className="overflow-hidden rounded-lg border border-border bg-surface md:rounded-none md:border-0">
           {tab === 'activity' ? (
             <RecentActivity account={a} accounts={accounts} />
+          ) : tab === 'imports' ? (
+            <AccountImports account={a} run={run} />
           ) : (
             <AccountSettings account={a} balance={balance} run={run} />
           )}
@@ -328,10 +339,61 @@ function RecentActivity({ account: a, accounts }: { account: Account; accounts: 
   )
 }
 
+/** The account's imported files, newest first, each with Undo import */
+function AccountImports({ account: a, run }: { account: Account; run: Run }) {
+  const imports = useAccountImports(a.id)
+  const actions = useImportActions()
+  const toast = useToast()
+  const timeZone = useTimeZone()
+  const today = useToday()
+
+  if (imports.isError)
+    return <LoadError className="px-3.5 py-4 md:px-0" busy={imports.isFetching} onRetry={() => void imports.refetch()} />
+  if (!imports.data)
+    return (
+      <div className="flex flex-col md:-mx-3">
+        <SkeletonRow icon={false} />
+        <SkeletonRow icon={false} />
+      </div>
+    )
+  if (imports.data.length === 0) return <p className="px-3.5 py-4 text-body text-text-muted md:px-0">No imports yet</p>
+
+  const undo = async (id: string, fileName: string) => {
+    if (await run(() => actions.undo(id))) toast(`Undid import of ${fileName}`, () => void run(() => actions.restore(id)))
+  }
+
+  return (
+    <div className="flex flex-col">
+      {imports.data.map((b) => (
+        <div key={b.id} className="flex min-h-15 items-center justify-between gap-3 border-b border-divider px-3.5 last:border-0 md:min-h-13 md:px-0">
+          <span className="flex min-w-0 flex-col gap-px">
+            <span className="truncate">{b.fileName}</span>
+            <span className="text-caption text-text-muted">
+              {shortDay(todayIn(timeZone, new Date(b.importedAt)), today)} · {b.added} {b.added === 1 ? 'transaction' : 'transactions'}
+            </span>
+          </span>
+          <Button variant="warning" size="small" className="shrink-0" onClick={() => void undo(b.id, b.fileName)}>
+            Undo import
+          </Button>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 function AccountSettings({ account: a, balance, run }: { account: Account; balance: number | null; run: Run }) {
   const actions = useAccountActions()
+  const importActions = useImportActions()
+  const formats = useImportFormats()
   const toast = useToast()
   const navigate = useNavigate()
+  const desktop = useIsDesktop()
+
+  const saved = formats.data?.some((f) => f.accountId === a.id) ?? false
+  const forget = async () => {
+    if (await run(() => importActions.forgetFormat(a.id)))
+      toast(`Forgot ${a.name} columns`, () => void run(() => importActions.restoreFormat(a.id)))
+  }
 
   const setSaving = async (on: boolean) => {
     if (await run(() => actions.setCountsAsSaving(a, on)))
@@ -360,6 +422,17 @@ function AccountSettings({ account: a, balance, run }: { account: Account; balan
         <span className="text-text-muted">Counts as saving</span>
         <Checkbox checked={a.countsAsSaving} onChange={(on) => void setSaving(on)} />
       </label>
+      <div className={SETTINGS_ROW}>
+        <span className="text-text-muted">CSV format</span>
+        <span className="flex items-center gap-3">
+          {formats.data && <span>{saved ? 'Saved' : 'Not set up yet'}</span>}
+          {saved && desktop && (
+            <Button variant="secondary" size="small" onClick={() => void forget()}>
+              Forget
+            </Button>
+          )}
+        </span>
+      </div>
       <div className={SETTINGS_ROW}>
         <span className="text-text-muted">{a.archived ? 'Archived' : 'Archive account'}</span>
         {a.archived ? (

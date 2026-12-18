@@ -85,7 +85,7 @@ public static class SearchTransactionsEndpoints
     private static async Task<IQueryable<Transaction>> ShownAsync(AppDbContext db, TransactionFilter filter)
     {
         var all = db.Set<Transaction>();
-        var shown = all.Where(t => (filter.From == null || t.Date >= filter.From) && (filter.To == null || t.Date <= filter.To));
+        var shown = all.Where(t => !t.IsWaiting && (filter.From == null || t.Date >= filter.From) && (filter.To == null || t.Date <= filter.To));
 
         // With every account shown, a transfer between two tracked accounts appears once, as its outgoing side
         shown = filter.AccountId is { } accountId

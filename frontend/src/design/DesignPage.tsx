@@ -24,7 +24,7 @@ import { Field, Input, SearchField } from './Input'
 import { LoadError } from './LoadError'
 import { DROPDOWN_BUTTON, DROPDOWN_BUTTON_QUIET, MenuOption } from './Menu'
 import { Money } from './Money'
-import { DAY_HEADER, FORM_ROW, FORM_ROW_LABEL, FORM_ROWS, LIST_CARD, SETTINGS_ROW } from './patterns'
+import { DAY_HEADER, DROP_ZONE, FORM_ROW, FORM_ROW_LABEL, FORM_ROWS, LIST_CARD, NAV_BADGE, SETTINGS_ROW, TAG_DASHED, TAG_WARNING } from './patterns'
 import { Picker } from './Picker'
 import { SegmentedControl } from './SegmentedControl'
 import { Skeleton, SkeletonRow } from './Skeleton'
@@ -94,6 +94,7 @@ const MEANING = [
   ['warning', 'Archive, sign out, form errors'],
   ['danger', 'Delete, over budget'],
   ['danger-tint', 'Hover on Delete'],
+  ['warning-tint', 'Possible duplicate tag'],
   ['chart-usual', 'Usual month line'],
   ['chart-today', 'Usual by today line'],
   ['toast', 'Toast background'],
@@ -144,7 +145,7 @@ const SIZES = [
   ['Category icon', '40 in lists · 44 in the icon grid · 46 in pickers · 28 in desktop menus · 32 in desktop table rows'],
   ['Filter chip', '34px pill on desktop'],
   ['Icons', 'Outline, 1.8px stroke, 16–22px'],
-  ['Dialog', '480px wide, 96px from the top; a bottom sheet on phone'],
+  ['Dialog', '480px wide (760px for import), 96px from the top; a bottom sheet on phone'],
   ['Calendar', 'Days 44px on phone, 36px on desktop; panel 304px'],
   ['Sidebar · list pane', '232px (72 collapsed) · 340px'],
   ['Phone header · tab bar · + button', '56 · 84 · 52px'],
@@ -306,6 +307,9 @@ export function DesignPage() {
           <Labelled label="Transfer">
             <CategoryIcon icon="misc" kind="transfer" />
           </Labelled>
+          <Labelled label="No category yet">
+            <CategoryIcon icon="unknown" kind="unknown" />
+          </Labelled>
           <Labelled label="Grid 44">
             <CategoryIcon icon="restaurants" size="grid" />
           </Labelled>
@@ -363,6 +367,7 @@ function ButtonsSection() {
             ['quiet', 'All categories ›', 'Links and small actions'],
             ['warning', 'Archive', 'Archive, sign out'],
             ['danger', 'Delete', 'Delete (undo by toast)'],
+            ['attention', 'Choose category', 'A choice still missing'],
           ] as const
         ).map(([variant, label, use]) => (
           <div key={variant} className="flex flex-col gap-2 border-b border-divider py-3 last:border-0 md:flex-row md:items-center md:gap-4">
@@ -920,6 +925,30 @@ function PatternsSection() {
           </div>
         </Labelled>
         <TransactionListDemo />
+        <Labelled label="Inbox badge · the number waiting, on the Inbox place in the sidebar and tab bar">
+          <span className={NAV_BADGE}>12</span>
+        </Labelled>
+        <Labelled label="Import tags · for the unusual only; an already imported row has its amount struck through and muted" stretch>
+          <div className="flex flex-col rounded-lg border border-border bg-surface">
+            <div className="flex h-11 items-center gap-3 border-b border-divider px-3.5 text-label">
+              <span className="flex-1 truncate font-mono text-caption">CHIPOTLE ONLINE</span>
+              <span className={TAG_WARNING}>Possible duplicate</span>
+              <Money amount={-12.85} signed className="font-semibold" />
+            </div>
+            <div className="flex h-11 items-center gap-3 px-3.5 text-label">
+              <span className="flex-1 truncate font-mono text-caption text-text-muted">TRADER JOE S</span>
+              <span className={TAG_DASHED}>Already imported</span>
+              <Money amount={-45.2} className="font-semibold text-text-muted line-through" />
+            </div>
+          </div>
+        </Labelled>
+        <Labelled label="Drop zone · where CSV files are dropped, with a secondary button to choose them" stretch>
+          <div className={DROP_ZONE}>
+            <Icon name="upload" size={22} className="text-text-muted" />
+            <span className="text-body font-medium">Drop CSV files here</span>
+            <Button variant="secondary">Choose files</Button>
+          </div>
+        </Labelled>
         <Labelled label="Entry form · amount first, labelled fields, Save pinned at the bottom" stretch>
           <div className="flex flex-col gap-4 rounded-lg border border-border p-4">
             <Field label="Amount">
