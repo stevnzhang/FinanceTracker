@@ -9,7 +9,7 @@ import { ImportDialog } from '../import/ImportDialog'
 import { PayeeInput } from '../transactions/EditCells'
 import { AllCaughtUp, ImportButton, ItemIcon, NoteCard } from './InboxParts'
 import type { InboxView } from './InboxPage'
-import { categoryGroups, entryLabel, existingLabel, metaText, reasonText } from './inboxRows'
+import { categoryGroups, choiceFor, entryLabel, existingLabel, listValue, metaText, reasonText, transferGroup, transferLabel } from './inboxRows'
 import type { InboxDuplicate, InboxItem, InboxMerge } from './useInbox'
 
 const ROW = 'items-center gap-x-4 border-b border-divider px-5 last:border-0'
@@ -89,7 +89,7 @@ function Identity({ item, view, payee }: { item: InboxItem; view: InboxView; pay
   const category = view.categories.find((c) => c.id === item.categoryId)
   return (
     <div className="flex min-w-0 items-center gap-2.5">
-      <ItemIcon category={category} size="row" />
+      <ItemIcon category={category} transfer={!!item.transferAccountId} size="row" />
       <span className="flex max-w-75 min-w-0 flex-1 flex-col gap-0.5">
         {payee}
         <span className="truncate pl-2.5 text-caption text-text-muted">{item.description}</span>
@@ -98,10 +98,11 @@ function Identity({ item, view, payee }: { item: InboxItem; view: InboxView; pay
   )
 }
 
-function Amount({ amount }: { amount: number }) {
+/** A transfer is grey and unsigned, as in the Transactions list */
+function Amount({ amount, transfer = false }: { amount: number; transfer?: boolean }) {
   return (
     <span className="text-right font-semibold">
-      <Money amount={amount} signed />
+      {transfer ? <Money amount={Math.abs(amount)} transfer /> : <Money amount={amount} signed />}
     </span>
   )
 }
@@ -127,7 +128,7 @@ function PayeeNameCell({ item, view }: { item: InboxItem; view: InboxView }) {
   )
 }
 
-/** The list of categories under its trigger; picking one changes the item, and Confirm saves it */
+/** The list of accounts and categories under its trigger; picking one changes the item, and Confirm saves it */
 type MenuProps = {
   item: InboxItem
   view: InboxView
@@ -144,13 +145,13 @@ function CategoryMenu({ item, view, align = 'start', children }: MenuProps) {
       {open && (
         <GroupedList
           label="Category"
-          groups={categoryGroups(view.categories, item.amount > 0)}
-          value={item.categoryId}
+          groups={[transferGroup(view.accounts, item), ...categoryGroups(view.categories, item.amount > 0)]}
+          value={listValue(item)}
           align={align}
           onClose={() => setOpen(false)}
           onPick={(id) => {
             setOpen(false)
-            if (id) view.choose(item.transactionId, id)
+            if (id) view.choose(item.transactionId, choiceFor(id))
           }}
         />
       )}
@@ -160,15 +161,22 @@ function CategoryMenu({ item, view, align = 'start', children }: MenuProps) {
 
 function NeedsRow({ item, view }: { item: InboxItem; view: InboxView }) {
   const category = view.categories.find((c) => c.id === item.categoryId)
+  const transfer = item.transferAccountId ? transferLabel(item.amount, view.accountName(item.transferAccountId)) : null
   return (
     <div className={`grid min-h-16 grid-cols-inbox-needs py-2 ${ROW}`}>
       <Identity item={item} view={view} payee={<PayeeNameCell item={item} view={view} />} />
       <span className="truncate text-label text-text-muted">{metaText(item.date, item.accountName, view.today)}</span>
-      <Amount amount={item.amount} />
+      <Amount amount={item.amount} transfer={!!transfer} />
       <div className="flex items-center justify-end gap-2">
         <CategoryMenu item={item} view={view} align="end">
           {(menu) =>
-            category ? (
+            transfer ? (
+              <Button variant="secondary" aria-haspopup="listbox" aria-expanded={menu.open} aria-label={`Transfer: ${transfer}`} onClick={menu.toggle}>
+                <Icon name="transfer" size={16} className="text-text-muted" />
+                <span className="max-w-40 truncate">{transfer}</span>
+                <Icon name="chevronDown" size={16} className="text-text-muted" />
+              </Button>
+            ) : category ? (
               <Button variant="secondary" aria-haspopup="listbox" aria-expanded={menu.open} aria-label={`Category: ${category.name}`} onClick={menu.toggle}>
                 <span className="max-w-40 truncate">{category.name}</span>
                 <Icon name="chevronDown" size={16} className="text-text-muted" />
@@ -180,7 +188,7 @@ function NeedsRow({ item, view }: { item: InboxItem; view: InboxView }) {
             )
           }
         </CategoryMenu>
-        {category && <Button onClick={() => view.confirm(item, null)}>Confirm</Button>}
+        {(category || transfer) && <Button onClick={() => view.confirm(item, null)}>Confirm</Button>}
       </div>
     </div>
   )
@@ -188,16 +196,18 @@ function NeedsRow({ item, view }: { item: InboxItem; view: InboxView }) {
 
 function LooksRightRow({ item, view }: { item: InboxItem; view: InboxView }) {
   const category = view.categories.find((c) => c.id === item.categoryId)
+  const transfer = item.transferAccountId ? transferLabel(item.amount, view.accountName(item.transferAccountId)) : null
+  const shown = transfer ?? category?.name
   return (
     <div className={`grid min-h-16 grid-cols-inbox-looks-right py-2 ${ROW}`}>
       <Identity item={item} view={view} payee={<CellText className="font-medium">{item.payeeName}</CellText>} />
       <span className="truncate text-label text-text-muted">{metaText(item.date, item.accountName, view.today)}</span>
-      <Amount amount={item.amount} />
+      <Amount amount={item.amount} transfer={!!transfer} />
       <div className="flex min-w-0 flex-col gap-px">
         <CategoryMenu item={item} view={view}>
           {(menu) => (
-            <CellButton open={menu.open} aria-haspopup="listbox" aria-expanded={menu.open} aria-label={`Category: ${category?.name ?? ''}`} onClick={menu.toggle}>
-              {category?.name}
+            <CellButton open={menu.open} aria-haspopup="listbox" aria-expanded={menu.open} aria-label={`Category: ${shown ?? ''}`} onClick={menu.toggle}>
+              {shown}
             </CellButton>
           )}
         </CategoryMenu>

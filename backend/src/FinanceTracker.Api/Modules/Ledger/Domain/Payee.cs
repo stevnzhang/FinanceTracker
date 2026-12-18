@@ -7,6 +7,9 @@ public sealed class Payee : Record
 {
     public string Name { get; private set; } = "";
     public Guid? DefaultCategoryId { get; private set; }
+
+    /// <summary>The account its transactions usually move money to or from; a payee has this or a usual category, never both</summary>
+    public Guid? TransferAccountId { get; private set; }
     public DateTimeOffset? ArchivedAt { get; private set; }
     public Guid? MergedIntoId { get; private set; }
 
@@ -32,10 +35,25 @@ public sealed class Payee : Record
         if (category is not null && (category.IsBuiltIn || category.IsArchived))
             throw new LedgerRuleException("defaultCategoryId", "Pick an active income or spending category");
         DefaultCategoryId = category?.Id;
+        if (category is not null)
+            TransferAccountId = null;
     }
 
-    /// <summary>Puts a usual category back as it was, even if it has been archived since</summary>
-    internal void RestoreDefaultCategory(Guid? categoryId) => DefaultCategoryId = categoryId;
+    /// <summary>Makes the account the usual one for transfers, which replaces a usual category</summary>
+    public void SetTransferAccount(Account account)
+    {
+        if (account.ArchivedAt is not null)
+            throw new LedgerRuleException("transferAccountId", "This account is archived; restore it first");
+        TransferAccountId = account.Id;
+        DefaultCategoryId = null;
+    }
+
+    /// <summary>Puts the usual category and transfer account back as they were, even if they have been archived since</summary>
+    internal void RestoreUsual(Guid? categoryId, Guid? transferAccountId)
+    {
+        DefaultCategoryId = categoryId;
+        TransferAccountId = transferAccountId;
+    }
 
     /// <summary>Clears a usual category that was archived, so it isn't suggested any more</summary>
     public void ForgetDefaultCategory() => DefaultCategoryId = null;
@@ -60,7 +78,8 @@ public sealed class Payee : Record
         if (target.IsArchived)
             throw new LedgerRuleException("intoId", "Merge into an active payee");
 
-        target.DefaultCategoryId ??= DefaultCategoryId;
+        if (target.DefaultCategoryId is null && target.TransferAccountId is null)
+            (target.DefaultCategoryId, target.TransferAccountId) = (DefaultCategoryId, TransferAccountId);
         MergedIntoId = target.Id;
         ArchivedAt ??= now;
     }

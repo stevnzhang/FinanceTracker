@@ -8,8 +8,9 @@ import type { Category } from '../quick-add/useQuickAddData'
 import type { InboxView } from './InboxPage'
 import { iconOf, joinNames } from './inboxRows'
 
-/** The item's category icon in its round circle; a warning-tinted question mark while it has none */
-export function ItemIcon({ category, size }: { category: Category | undefined; size: 'row' | 'list' }) {
+/** The item's category icon in its round circle, grey transfer arrows for a transfer; a warning-tinted question mark while it has neither */
+export function ItemIcon({ category, transfer = false, size }: { category: Category | undefined; transfer?: boolean; size: 'row' | 'list' }) {
+  if (transfer) return <CategoryIcon icon="transfer" kind="transfer" size={size} />
   if (!category) return <CategoryIcon icon="unknown" kind="unknown" size={size} />
   return <CategoryIcon icon={iconOf(category)} kind={category.kind === 'Income' ? 'income' : 'expense'} size={size} />
 }

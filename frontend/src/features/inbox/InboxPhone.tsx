@@ -3,7 +3,7 @@ import { Button } from '../../design/Button'
 import { Money } from '../../design/Money'
 import { LIST_CARD } from '../../design/patterns'
 import { AllCaughtUp, ItemIcon, NoteCard } from './InboxParts'
-import { entryLabel, existingLabel, metaText } from './inboxRows'
+import { entryLabel, existingLabel, metaText, transferLabel } from './inboxRows'
 import type { InboxView } from './InboxPage'
 import { ReviewSheet } from './ReviewSheet'
 import { SwipeRow } from './SwipeRow'
@@ -78,19 +78,20 @@ function Section({ title, count, warn = false, side, children }: SectionProps) {
 function PhoneRow({ item, view, swipe = false, onOpen }: { item: InboxItem; view: InboxView; swipe?: boolean; onOpen: () => void }) {
   const category = view.categories.find((c) => c.id === item.categoryId)
   const meta = metaText(item.date, item.accountName, view.today)
-  const [lead, attention] = item.newPayee ? ['New payee', true] : !category ? ['Choose a category', true] : [category.name, false]
+  const transfer = item.transferAccountId ? transferLabel(item.amount, view.accountName(item.transferAccountId)) : null
+  const [lead, attention] = transfer ? [transfer, false] : item.newPayee ? ['New payee', true] : !category ? ['Choose a category', true] : [category.name, false]
   const label = `Review ${item.payeeName}`
 
   const content = (
     <>
-      <ItemIcon category={category} size="list" />
+      <ItemIcon category={category} transfer={!!transfer} size="list" />
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="truncate font-medium">{item.payeeName}</span>
         <span className={'truncate text-caption ' + (attention ? 'text-warning' : 'text-text-muted')}>
           {lead} · {meta}
         </span>
       </span>
-      <Money amount={item.amount} signed className="font-semibold" />
+      {transfer ? <Money amount={Math.abs(item.amount)} transfer className="font-semibold" /> : <Money amount={item.amount} signed className="font-semibold" />}
       <span aria-hidden="true" className="-ml-1 text-title text-chevron">
         ›
       </span>

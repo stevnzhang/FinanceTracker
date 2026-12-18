@@ -151,6 +151,52 @@ public sealed partial class Transaction : Record
         IsWaiting = true;
     }
 
+    /// <summary>Reviewing an import as one side of a transfer with another of your accounts: no payee, the Transfer category, its date, amount and place in the day kept</summary>
+    public void ConfirmAsTransfer(Account own, Account other, Guid groupId, Category transfer)
+    {
+        if (!IsWaiting)
+            throw new LedgerRuleException("id", "That transaction isn't waiting for review");
+        CheckCurrentAccount(own);
+        if (transfer.Role != CategoryRole.Transfer)
+            throw new InvalidOperationException("A transfer uses the built-in Transfer category");
+        if (other.Id == own.Id)
+            throw new LedgerRuleException("transferAccountId", "Pick another account");
+        if (other.ArchivedAt is not null)
+            throw new LedgerRuleException("transferAccountId", "This account is archived; restore it first");
+
+        TransferGroupId = groupId;
+        TransferAccountId = other.Id;
+        PayeeId = null;
+        Lines.Single().Set(transfer.Id, Amount);
+        IsWaiting = false;
+    }
+
+    /// <summary>Undoes a review as a transfer: back to waiting, no longer a transfer, with no payee and no category</summary>
+    public void UnconfirmTransfer()
+    {
+        if (IsWaiting)
+            return;
+        if (!IsTransfer)
+            throw new LedgerRuleException("id", "That transaction is no longer a transfer");
+        if (Lines.Count() != 1)
+            throw new LedgerRuleException("id", "That transaction was split since");
+
+        TransferGroupId = null;
+        TransferAccountId = null;
+        PayeeId = null;
+        Lines.Single().Set(null, Amount);
+        IsWaiting = true;
+    }
+
+    /// <summary>A waiting import takes another date, going to the end of that day</summary>
+    public void RedateWaiting(Account account, DateOnly date, int nextDayOrder)
+    {
+        if (!IsWaiting)
+            throw new LedgerRuleException("id", "That transaction isn't waiting for review");
+        CheckCurrentAccount(account);
+        Place(account, date, nextDayOrder);
+    }
+
     /// <summary>The entry an account starts with; it is never income</summary>
     public static Transaction CreateOpeningBalance(
         Guid id, Account account, OpeningBalance opening, Category openingCategory, int nextDayOrder)

@@ -3089,6 +3089,30 @@
           "Category"
         ]
       },
+      "ConfirmedTransferDto": {
+        "required": [
+          "transactionId",
+          "otherTransactionId",
+          "created"
+        ],
+        "type": "object",
+        "properties": {
+          "transactionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "otherTransactionId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "created": {
+            "type": "boolean"
+          }
+        }
+      },
       "ConfirmItem": {
         "required": [
           "transactionId",
@@ -3105,7 +3129,17 @@
             "type": "string"
           },
           "categoryId": {
-            "type": "string",
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "transferAccountId": {
+            "type": [
+              "null",
+              "string"
+            ],
             "format": "uuid"
           }
         }
@@ -3130,7 +3164,8 @@
           "transactionIds",
           "createdPayeeIds",
           "usualChanges",
-          "bankNameChanges"
+          "bankNameChanges",
+          "transfers"
         ],
         "type": "object",
         "properties": {
@@ -3162,6 +3197,12 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/BankNameChangeDto"
+            }
+          },
+          "transfers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConfirmedTransferDto"
             }
           }
         }
@@ -3734,6 +3775,7 @@
           "payeeName",
           "newPayee",
           "categoryId",
+          "transferAccountId",
           "reason",
           "existing"
         ],
@@ -3781,6 +3823,13 @@
             ],
             "format": "uuid"
           },
+          "transferAccountId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
           "reason": {
             "$ref": "#/components/schemas/SuggestionReason"
           },
@@ -3801,6 +3850,7 @@
           "payeeName",
           "newPayee",
           "categoryId",
+          "transferAccountId",
           "reason"
         ],
         "type": "object",
@@ -3847,6 +3897,13 @@
             ],
             "format": "uuid"
           },
+          "transferAccountId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
           "reason": {
             "$ref": "#/components/schemas/SuggestionReason"
           }
@@ -3864,6 +3921,7 @@
           "payeeName",
           "newPayee",
           "categoryId",
+          "transferAccountId",
           "reason",
           "candidates"
         ],
@@ -3905,6 +3963,13 @@
             "type": "boolean"
           },
           "categoryId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "transferAccountId": {
             "type": [
               "null",
               "string"
@@ -4162,7 +4227,8 @@
           "name",
           "defaultCategoryId",
           "archived",
-          "mergedIntoId"
+          "mergedIntoId",
+          "transferAccountId"
         ],
         "type": "object",
         "properties": {
@@ -4184,6 +4250,13 @@
             "type": "boolean"
           },
           "mergedIntoId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "transferAccountId": {
             "type": [
               "null",
               "string"
@@ -4732,6 +4805,15 @@
             "items": {
               "$ref": "#/components/schemas/BankNameChangeDto"
             }
+          },
+          "transfers": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ConfirmedTransferDto"
+            }
           }
         }
       },
@@ -4942,6 +5024,13 @@
             "format": "uuid"
           },
           "previousCategoryId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "previousTransferAccountId": {
             "type": [
               "null",
               "string"

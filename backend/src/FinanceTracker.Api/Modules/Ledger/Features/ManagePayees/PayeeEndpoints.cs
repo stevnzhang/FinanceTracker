@@ -5,9 +5,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace FinanceTracker.Api.Modules.Ledger.Features.ManagePayees;
 
-public sealed record PayeeResponse(Guid Id, string Name, Guid? DefaultCategoryId, bool Archived, Guid? MergedIntoId)
+public sealed record PayeeResponse(Guid Id, string Name, Guid? DefaultCategoryId, bool Archived, Guid? MergedIntoId, Guid? TransferAccountId)
 {
-    public static PayeeResponse From(Payee p) => new(p.Id, p.Name, p.DefaultCategoryId, p.IsArchived, p.MergedIntoId);
+    public static PayeeResponse From(Payee p) => new(p.Id, p.Name, p.DefaultCategoryId, p.IsArchived, p.MergedIntoId, p.TransferAccountId);
 }
 
 public sealed record CreatePayeeRequest(Guid Id, string Name, Guid? DefaultCategoryId);

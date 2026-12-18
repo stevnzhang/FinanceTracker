@@ -1,4 +1,5 @@
 using FinanceTracker.Api.Modules.Ingestion.Domain;
+using FinanceTracker.Api.Modules.Ingestion.Features.Inbox;
 using FinanceTracker.Api.Modules.Ledger.Public;
 using FinanceTracker.Api.Platform.Database;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -34,7 +35,7 @@ public static class ManageImportsEndpoints
 
     /// <summary>Removes every transaction the file added; undoing a file already undone is refused</summary>
     private static async Task<Results<NoContent, NotFound, ValidationProblem>> UndoImport(
-        Guid id, AppDbContext db, LedgerImports ledger, LedgerMerges merges, TimeProvider clock, CancellationToken ct)
+        Guid id, AppDbContext db, LedgerImports ledger, LedgerMerges merges, LedgerInbox inbox, TimeProvider clock, CancellationToken ct)
     {
         if (await db.Set<ImportBatch>().SingleOrDefaultAsync(b => b.Id == id, ct) is not { } batch)
             return TypedResults.NotFound();
@@ -45,7 +46,10 @@ public static class ManageImportsEndpoints
         var records = await db.Set<ImportRecord>().Where(r => r.BatchId == id && r.TransactionId != null).ToListAsync(ct);
         foreach (var merged in records.Where(r => r.Outcome == ImportOutcome.Merged))
             await merges.UnmergeAsync(new MergeReceipt(merged.TransactionId!.Value, merged.PreviousDate!.Value, merged.PreviousAmount!.Value, null), false, now, ct);
-        await ledger.RemoveImportedAsync(records.Where(r => r.Outcome != ImportOutcome.Merged).Select(r => r.TransactionId!.Value).ToList(), now, ct);
+        var added = records.Where(r => r.Outcome != ImportOutcome.Merged).Select(r => r.TransactionId!.Value).ToList();
+        // A transfer made from a row is undone first, so its other side doesn't keep pointing at a removed one
+        await WaitingAgain.PutBackRecordsAsync(db, inbox, await inbox.ReleaseTransfersAsync(added, now, ct), ct);
+        await ledger.RemoveImportedAsync(added, now, ct);
         batch.UndoneAt = now;
         db.ChangeSource = $"Import:{id}";
         await db.SaveChangesAsync(ct);

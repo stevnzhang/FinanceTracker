@@ -44,7 +44,7 @@ public class InboxTests(ApiFixture fixture)
         (await api.TransactionsAsync(accountId)).Where(t => t.Date.Year == 2054).ToList();
 
     private static InboxItem ToItem(InboxDuplicate d) =>
-        new(d.TransactionId, d.AccountId, d.AccountName, d.Date, d.Amount, d.Description, d.PayeeId, d.PayeeName, d.NewPayee, d.CategoryId, d.Reason);
+        new(d.TransactionId, d.AccountId, d.AccountName, d.Date, d.Amount, d.Description, d.PayeeId, d.PayeeName, d.NewPayee, d.CategoryId, d.TransferAccountId, d.Reason);
 
     private static async Task<InboxResponse> InboxAsync(HttpClient api) =>
         (await api.GetFromJsonAsync<InboxResponse>("/api/inbox", LedgerApi.Json))!;
@@ -55,7 +55,7 @@ public class InboxTests(ApiFixture fixture)
     private static Task<ConfirmResponse> ConfirmAsync(HttpClient api, params ConfirmItem[] items) =>
         api.SendOkAsync<ConfirmResponse>(HttpMethod.Post, "/api/inbox/confirm", new ConfirmRequest([.. items]));
 
-    private static UndoConfirmRequest ToUndo(ConfirmResponse r) => new(r.TransactionIds, r.CreatedPayeeIds, r.UsualChanges, r.BankNameChanges);
+    private static UndoConfirmRequest ToUndo(ConfirmResponse r) => new(r.TransactionIds, r.CreatedPayeeIds, r.UsualChanges, r.BankNameChanges, r.Transfers);
 
     [Fact]
     public async Task R40_Items_are_sorted_into_sections_by_how_sure_the_app_is()

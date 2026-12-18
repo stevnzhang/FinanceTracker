@@ -110,14 +110,7 @@ public sealed class LedgerMerges(AppDbContext db)
         db.Set<Transaction>().Include(t => t.AllLines).SingleOrDefaultAsync(t => t.Id == id && !t.IsWaiting, ct);
 
     // Merges made before saving take places too, so entries moved to one day keep the order they were merged in
-    private async Task<int> NextDayOrderAsync(DateOnly date, CancellationToken ct)
-    {
-        var saved = await LedgerQueries.NextDayOrderAsync(db, date);
-        var pending = db.ChangeTracker.Entries<Transaction>()
-            .Where(e => e.State is EntityState.Added or EntityState.Modified && e.Entity.Date == date)
-            .Select(e => e.Entity.DayOrder + 1);
-        return Math.Max(saved, pending.DefaultIfEmpty(0).Max());
-    }
+    private Task<int> NextDayOrderAsync(DateOnly date, CancellationToken ct) => LedgerQueries.NextDayOrderWithPendingAsync(db, date);
 
     /// <summary>Saves the bank name on the entry's payee, taking it from another payee if needed; nothing for an entry without a payee</summary>
     private async Task<BankNameChange?> LearnAsync(Guid? payeeId, string bankName, CancellationToken ct)

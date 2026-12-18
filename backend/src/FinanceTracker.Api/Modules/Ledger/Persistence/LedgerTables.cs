@@ -54,6 +54,7 @@ internal sealed class PayeeTable : IEntityTypeConfiguration<Payee>
         payee.ConfigureRecord();
         payee.Property(p => p.Name).HasMaxLength(Names.MaxLength);
         payee.HasOne<Category>().WithMany().HasForeignKey(p => p.DefaultCategoryId).OnDelete(DeleteBehavior.Restrict);
+        payee.HasOne<Account>().WithMany().HasForeignKey(p => p.TransferAccountId).OnDelete(DeleteBehavior.Restrict);
         payee.HasOne<Payee>().WithMany().HasForeignKey(p => p.MergedIntoId).OnDelete(DeleteBehavior.Restrict);
     }
 }

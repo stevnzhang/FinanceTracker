@@ -1,0 +1,418 @@
+using System.Net;
+using System.Net.Http.Json;
+using FinanceTracker.Api.Modules.Ingestion.Features.ImportFiles;
+using FinanceTracker.Api.Modules.Ingestion.Features.Inbox;
+using FinanceTracker.Api.Modules.Ledger.Domain;
+using FinanceTracker.Api.Modules.Ledger.Features.ManageAccounts;
+using FinanceTracker.Api.Modules.Ledger.Features.ManageTransactions;
+using FinanceTracker.Tests.Ledger;
+using FinanceTracker.Tests.Platform;
+using FinanceTracker.Tests.Reporting;
+
+namespace FinanceTracker.Tests.Ingestion;
+
+[Collection("Api")]
+public class TransferImportTests(ApiFixture fixture)
+{
+    private const string Name = "bank.csv";
+
+    private static string Token() => new(Enumerable.Range(0, 9).Select(_ => (char)('A' + Random.Shared.Next(26))).ToArray());
+
+    private static string NewHeader() => ImportApi.Header(Guid.NewGuid().ToString("N")[..8]);
+
+    private sealed record Arranged(HttpClient Api, AccountResponse Checking, AccountResponse Visa, AccountResponse Savings, string CheckingHeader, string VisaHeader);
+
+    private async Task<Arranged> ArrangeAsync()
+    {
+        var api = await fixture.CreateSignedInBrowserAsync();
+        var checking = await api.CreateAccountAsync();
+        var visa = await api.CreateAccountAsync(LedgerApi.NewAccount(LedgerApi.Unique("Visa")) with { Type = AccountType.CreditCard, Class = AccountClass.Liability });
+        var savings = await api.CreateAccountAsync(LedgerApi.NewAccount(LedgerApi.Unique("Savings"), countsAsSaving: true, TrackedBy.Balance));
+        return new Arranged(api, checking, visa, savings, NewHeader(), NewHeader());
+    }
+
+    private static Task<ImportResponse> ImportAsync(HttpClient api, Guid accountId, string header, params string[] rows) =>
+        api.ImportAsync([(Name, ImportApi.File(header, rows))], [ImportApi.Choose(Name, accountId)]);
+
+    private static async Task<InboxResponse> InboxAsync(HttpClient api) =>
+        (await api.GetFromJsonAsync<InboxResponse>("/api/inbox", LedgerApi.Json))!;
+
+    private static async Task<List<InboxItem>> WaitingAsync(HttpClient api, Guid accountId)
+    {
+        var inbox = await InboxAsync(api);
+        return inbox.NeedsYou.Concat(inbox.LooksRight).Where(i => i.AccountId == accountId).ToList();
+    }
+
+    private static async Task<InboxItem> OneWaitingAsync(HttpClient api, Guid accountId, string description) =>
+        (await WaitingAsync(api, accountId)).Single(i => i.Description == description);
+
+    private static async Task<List<TransactionResponse>> ChangedAsync(HttpClient api, Guid accountId) =>
+        (await api.TransactionsAsync(accountId)).Where(t => t.Date.Year == 2055).ToList();
+
+    private static Task<ConfirmResponse> ConfirmAsync(HttpClient api, params ConfirmItem[] items) =>
+        api.SendOkAsync<ConfirmResponse>(HttpMethod.Post, "/api/inbox/confirm", new ConfirmRequest([.. items]));
+
+    private static async Task UndoConfirmAsync(HttpClient api, ConfirmResponse r) =>
+        Assert.Equal(HttpStatusCode.NoContent, (await api.SendAsync(HttpMethod.Post, "/api/inbox/confirm/undo",
+            new UndoConfirmRequest(r.TransactionIds, r.CreatedPayeeIds, r.UsualChanges, r.BankNameChanges, r.Transfers))).StatusCode);
+
+    private static async Task UndoImportAsync(HttpClient api, Guid batchId) =>
+        Assert.Equal(HttpStatusCode.NoContent, (await api.SendAsync(HttpMethod.Post, $"/api/imports/{batchId}/undo")).StatusCode);
+
+    private static async Task<BankRecordStatus?> StatusAsync(HttpClient api, Guid transactionId)
+    {
+        var response = await api.GetAsync($"/api/transactions/{transactionId}/bank-record");
+        return response.StatusCode == HttpStatusCode.OK ? (await response.Content.ReadFromJsonAsync<BankRecordResponse>(LedgerApi.Json))!.Status : null;
+    }
+
+    private static string NewPayee() => LedgerApi.Unique("Card Payment");
+
+    private static async Task<Guid> TransferCategoryIdAsync(HttpClient api) =>
+        (await api.CategoriesAsync()).Single(c => c.Role == CategoryRole.Transfer).Id;
+
+    [Fact]
+    public async Task R23_Confirming_as_a_transfer_to_an_account_tracked_by_transactions_creates_its_side_waiting_for_its_bank()
+    {
+        var a = await ArrangeAsync();
+        var token = Token();
+        await ImportAsync(a.Api, a.Checking.Id, a.CheckingHeader, $"5/6/2055,{token} VISA PMT,-200.00,a");
+        var item = await OneWaitingAsync(a.Api, a.Checking.Id, $"{token} VISA PMT");
+        var transfer = await TransferCategoryIdAsync(a.Api);
+        // Visa takes imports, so its own entry waits for its bank
+        await ImportAsync(a.Api, a.Visa.Id, a.VisaHeader, $"5/20/2055,{Token()} COFFEE,-4.00,b");
+
+        var receipt = await ConfirmAsync(a.Api, new ConfirmItem(item.TransactionId, NewPayee(), null, a.Visa.Id));
+
+        var own = Assert.Single(await ChangedAsync(a.Api, a.Checking.Id));
+        var created = Assert.Single(await ChangedAsync(a.Api, a.Visa.Id));
+        Assert.Equal((item.TransactionId, -200.00m, new DateOnly(2055, 5, 6), a.Visa.Id, (Guid?)null), (own.Id, own.Amount, own.Date, own.TransferAccountId!.Value, own.PayeeId));
+        Assert.Equal((200.00m, new DateOnly(2055, 5, 6), a.Checking.Id), (created.Amount, created.Date, created.TransferAccountId!.Value));
+        Assert.NotNull(own.TransferGroupId);
+        Assert.Equal(own.TransferGroupId, created.TransferGroupId);
+        Assert.All(new[] { own, created }, t => Assert.Equal(transfer, Assert.Single(t.Lines).CategoryId));
+        Assert.Equal((BankRecordStatus.FromBank, BankRecordStatus.Waiting), (await StatusAsync(a.Api, own.Id), await StatusAsync(a.Api, created.Id)));
+        Assert.Equal(ConfirmedTransferShape(item.TransactionId, created.Id, true), Shape(Assert.Single(receipt.Transfers)));
+        Assert.DoesNotContain(await WaitingAsync(a.Api, a.Visa.Id), i => i.Amount == 200.00m);
+        var day = await a.Api.SummaryAsync(new DateOnly(2055, 5, 6), new DateOnly(2055, 5, 6));
+        Assert.Equal((0m, 0m, 0m), (day.Income, day.Spending, day.Saved));
+    }
+
+    private static (Guid, Guid?, bool) ConfirmedTransferShape(Guid id, Guid? other, bool created) => (id, other, created);
+
+    private static (Guid, Guid?, bool) Shape(ConfirmedTransferDto t) => (t.TransactionId, t.OtherTransactionId, t.Created);
+
+    [Fact]
+    public async Task R23_Confirming_as_a_transfer_pairs_with_a_waiting_import_there()
+    {
+        var a = await ArrangeAsync();
+        var (outgoing, farther, closer) = (Token(), Token(), Token());
+        await ImportAsync(a.Api, a.Checking.Id, a.CheckingHeader, $"5/10/2055,{outgoing} VISA PMT,-300.00,a");
+        await ImportAsync(a.Api, a.Visa.Id, a.VisaHeader, $"5/7/2055,{farther} PAYMENT,300.00,b", $"5/12/2055,{closer} PAYMENT,300.00,c");
+        var item = await OneWaitingAsync(a.Api, a.Checking.Id, $"{outgoing} VISA PMT");
+        var near = await OneWaitingAsync(a.Api, a.Visa.Id, $"{closer} PAYMENT");
+
+        var receipt = await ConfirmAsync(a.Api, new ConfirmItem(item.TransactionId, NewPayee(), null, a.Visa.Id));
+
+        Assert.Equal((item.TransactionId, near.TransactionId, false), Shape(Assert.Single(receipt.Transfers)));
+        var paired = Assert.Single(await ChangedAsync(a.Api, a.Visa.Id));
+        Assert.Equal((near.TransactionId, new DateOnly(2055, 5, 12), 300.00m, a.Checking.Id), (paired.Id, paired.Date, paired.Amount, paired.TransferAccountId!.Value));
+        Assert.Equal((await ChangedAsync(a.Api, a.Checking.Id)).Single().TransferGroupId, paired.TransferGroupId);
+        Assert.Equal(BankRecordStatus.FromBank, await StatusAsync(a.Api, paired.Id));
+        Assert.Equal($"{farther} PAYMENT", Assert.Single(await WaitingAsync(a.Api, a.Visa.Id)).Description);
+    }
+
+    [Fact]
+    public async Task R23_A_waiting_import_outside_five_days_or_with_another_amount_is_not_paired()
+    {
+        var a = await ArrangeAsync();
+        var (outgoing, late, other) = (Token(), Token(), Token());
+        await ImportAsync(a.Api, a.Checking.Id, a.CheckingHeader, $"5/10/2055,{outgoing} VISA PMT,-300.00,a");
+        await ImportAsync(a.Api, a.Visa.Id, a.VisaHeader, $"5/16/2055,{late} PAYMENT,300.00,b", $"5/10/2055,{other} PAYMENT,301.00,c");
+        var item = await OneWaitingAsync(a.Api, a.Checking.Id, $"{outgoing} VISA PMT");
+
+        var receipt = await ConfirmAsync(a.Api, new ConfirmItem(item.TransactionId, NewPayee(), null, a.Visa.Id));
+
+        var transfer = Assert.Single(receipt.Transfers);
+        Assert.True(transfer.Created);
+        Assert.Equal(2, (await WaitingAsync(a.Api, a.Visa.Id)).Count);
+        Assert.Equal(transfer.OtherTransactionId, Assert.Single(await ChangedAsync(a.Api, a.Visa.Id)).Id);
+    }
+
+    [Fact]
+    public async Task R23_Confirm_all_with_both_sides_makes_one_transfer()
+    {
+        var a = await ArrangeAsync();
+        var (tokenA, tokenB) = (Token(), Token());
+        var (checkingSide, visaSide) = (NewPayee(), NewPayee());
+        await ImportAsync(a.Api, a.Checking.Id, a.CheckingHeader, $"1/9/2055,{tokenA} VISA PMT,-100.00,a");
+        await ImportAsync(a.Api, a.Visa.Id, a.VisaHeader, $"1/10/2055,{tokenB} PAYMENT,100.00,b");
+        var first = await OneWaitingAsync(a.Api, a.Checking.Id, $"{tokenA} VISA PMT");
+        var second = await OneWaitingAsync(a.Api, a.Visa.Id, $"{tokenB} PAYMENT");
+        var teaching = await ConfirmAsync(a.Api,
+            new ConfirmItem(first.TransactionId, checkingSide, null, a.Visa.Id), new ConfirmItem(second.TransactionId, visaSide, null, a.Checking.Id));
+        Assert.Single(teaching.Transfers);
+
+        await ImportAsync(a.Api, a.Checking.Id, a.CheckingHeader, $"2/9/2055,{tokenA} VISA PMT,-250.00,c");
+        await ImportAsync(a.Api, a.Visa.Id, a.VisaHeader, $"2/10/2055,{tokenB} PAYMENT,250.00,d");
+        var inbox = await InboxAsync(a.Api);
+        var (outgoing, incoming) = (inbox.LooksRight.Single(i => i.AccountId == a.Checking.Id), inbox.LooksRight.Single(i => i.AccountId == a.Visa.Id));
+        Assert.Equal((a.Visa.Id, null, SuggestionReasonOf(outgoing)), (outgoing.TransferAccountId!.Value, outgoing.CategoryId, "UsualForPayee"));
+        Assert.Equal((a.Checking.Id, null, SuggestionReasonOf(incoming)), (incoming.TransferAccountId!.Value, incoming.CategoryId, "UsualForPayee"));
+
+        var receipt = await ConfirmAsync(a.Api,
+            new ConfirmItem(outgoing.TransactionId, outgoing.PayeeName, null, outgoing.TransferAccountId),
+            new ConfirmItem(incoming.TransactionId, incoming.PayeeName, null, incoming.TransferAccountId));
+
+        Assert.Equal(2, receipt.Confirmed);
+        Assert.Equal((outgoing.TransactionId, incoming.TransactionId, false), Shape(Assert.Single(receipt.Transfers)));
+        var february = (await ChangedAsync(a.Api, a.Visa.Id)).Where(t => t.Date.Month == 2).Single();
+        Assert.Equal(incoming.TransactionId, february.Id);
+        Assert.Equal((await ChangedAsync(a.Api, a.Checking.Id)).Single(t => t.Date.Month == 2).TransferGroupId, february.TransferGroupId);
+        Assert.Empty(await WaitingAsync(a.Api, a.Visa.Id));
+
+        await UndoConfirmAsync(a.Api, receipt);
+
+        Assert.Equal(2, (await InboxAsync(a.Api)).LooksRight.Count(i => i.AccountId == a.Checking.Id || i.AccountId == a.Visa.Id));
+        Assert.DoesNotContain(await ChangedAsync(a.Api, a.Visa.Id), t => t.Date.Month == 2);
+    }
+
+    private static string SuggestionReasonOf(InboxItem item) => item.Reason.ToString();
+
+    [Fact]
+    public async Task R23_The_other_accounts_import_merges_into_the_created_side()
+    {
+        var a = await ArrangeAsync();
+        var (outgoing, incoming) = (Token(), Token());
+        await ImportAsync(a.Api, a.Checking.Id, a.CheckingHeader, $"6/3/2055,{outgoing} VISA PMT,-75.00,a");
+        var item = await OneWaitingAsync(a.Api, a.Checking.Id, $"{outgoing} VISA PMT");
+        var receipt = await ConfirmAsync(a.Api, new ConfirmItem(item.TransactionId, NewPayee(), null, a.Visa.Id));
+        var created = Assert.Single(receipt.Transfers).OtherTransactionId!.Value;
+
+        var imported = await ImportAsync(a.Api, a.Visa.Id, a.VisaHeader, $"6/5/2055,{incoming} PAYMENT,75.00,b");
+
+        Assert.Equal(1, imported.Merged);
+        var leg = Assert.Single(await ChangedAsync(a.Api, a.Visa.Id));
+        Assert.Equal((created, new DateOnly(2055, 6, 3), 75.00m, a.Checking.Id), (leg.Id, leg.Date, leg.Amount, leg.TransferAccountId!.Value));
+        Assert.NotNull(leg.TransferGroupId);
+        Assert.Equal(BankRecordStatus.FromBank, await StatusAsync(a.Api, leg.Id));
+        Assert.Empty(await WaitingAsync(a.Api, a.Visa.Id));
+    }
+
+    [Fact]
+    public async Task R42_A_transfer_to_an_account_tracked_by_its_balance_records_only_this_side()
+    {
+        var a = await ArrangeAsync();
+        var token = Token();
+        await ImportAsync(a.Api, a.Checking.Id, a.CheckingHeader, $"7/1/2055,{token} ROBINHOOD DEBITS,-1000.00,a");
+        var item = await OneWaitingAsync(a.Api, a.Checking.Id, $"{token} ROBINHOOD DEBITS");
+
+        var receipt = await ConfirmAsync(a.Api, new ConfirmItem(item.TransactionId, NewPayee(), null, a.Savings.Id));
+
+        Assert.Equal((item.TransactionId, (Guid?)null, false), Shape(Assert.Single(receipt.Transfers)));
+        var leg = Assert.Single(await ChangedAsync(a.Api, a.Checking.Id));
+        Assert.Equal((-1000.00m, a.Savings.Id), (leg.Amount, leg.TransferAccountId!.Value));
+        Assert.Empty(await ChangedAsync(a.Api, a.Savings.Id));
+        var day = await a.Api.SummaryAsync(new DateOnly(2055, 7, 1), new DateOnly(2055, 7, 1));
+        Assert.Equal((0m, 0m, 1000.00m), (day.Income, day.Spending, day.Saved));
+
+        await UndoConfirmAsync(a.Api, receipt);
+
+        Assert.Empty(await ChangedAsync(a.Api, a.Checking.Id));
+        Assert.Single(await WaitingAsync(a.Api, a.Checking.Id));
+    }
+
+    [Fact]
+    public async Task R42_The_payee_learns_the_transfer_and_the_next_import_looks_right()
+    {
+        var a = await ArrangeAsync();
+        var token = Token();
+        var payee = NewPayee();
+        await ImportAsync(a.Api, a.Checking.Id, a.CheckingHeader, $"8/1/2055,{token} ROBINHOOD DEBITS,-1000.00,a");
+        var first = await OneWaitingAsync(a.Api, a.Checking.Id, $"{token} ROBINHOOD DEBITS");
+
+        await ConfirmAsync(a.Api, new ConfirmItem(first.TransactionId, payee, null, a.Savings.Id));
+
+        var learned = (await a.Api.PayeesAsync()).Single(p => p.Name == payee);
+        Assert.Equal((a.Savings.Id, (Guid?)null), (learned.TransferAccountId!.Value, learned.DefaultCategoryId));
+        await ImportAsync(a.Api, a.Checking.Id, a.CheckingHeader, $"8/8/2055,{token} ROBINHOOD DEBITS,-500.00,b");
+        var next = Assert.Single(await InboxLooksRightAsync(a.Api, a.Checking.Id));
+        Assert.Equal((learned.Id, payee, a.Savings.Id, (Guid?)null), (next.PayeeId, next.PayeeName, next.TransferAccountId!.Value, next.CategoryId));
+        Assert.Equal("UsualForPayee", next.Reason.ToString());
+    }
+
+    private static async Task<List<InboxItem>> InboxLooksRightAsync(HttpClient api, Guid accountId) =>
+        (await InboxAsync(api)).LooksRight.Where(i => i.AccountId == accountId).ToList();
+
+    [Fact]
+    public async Task R33_A_payee_switches_between_a_category_and_a_transfer_account_and_undo_restores_it()
+    {
+        var a = await ArrangeAsync();
+        var food = await a.Api.CreateCategoryAsync();
+        var (one, two) = (Token(), Token());
+        var payee = NewPayee();
+        await ImportAsync(a.Api, a.Checking.Id, a.CheckingHeader, $"8/20/2055,{one} DEBITS,-10.00,a", $"8/21/2055,{two} DEBITS,-20.00,b");
+        var (first, second) = (await OneWaitingAsync(a.Api, a.Checking.Id, $"{one} DEBITS"), await OneWaitingAsync(a.Api, a.Checking.Id, $"{two} DEBITS"));
+        await ConfirmAsync(a.Api, new ConfirmItem(first.TransactionId, payee, null, a.Savings.Id));
+        Assert.Equal(a.Savings.Id, (await a.Api.PayeesAsync()).Single(p => p.Name == payee).TransferAccountId);
+
+        var receipt = await ConfirmAsync(a.Api, new ConfirmItem(second.TransactionId, payee, food.Id));
+
+        var asCategory = (await a.Api.PayeesAsync()).Single(p => p.Name == payee);
+        Assert.Equal((food.Id, (Guid?)null), (asCategory.DefaultCategoryId, asCategory.TransferAccountId));
+        var change = Assert.Single(receipt.UsualChanges);
+        Assert.Equal((asCategory.Id, (Guid?)null, (Guid?)a.Savings.Id), (change.PayeeId, change.PreviousCategoryId, change.PreviousTransferAccountId));
+
+        await UndoConfirmAsync(a.Api, receipt);
+
+        var restored = (await a.Api.PayeesAsync()).Single(p => p.Name == payee);
+        Assert.Equal(((Guid?)null, (Guid?)a.Savings.Id), (restored.DefaultCategoryId, restored.TransferAccountId));
+    }
+
+    [Fact]
+    public async Task R23_Undoing_a_confirmation_removes_a_created_side_and_puts_a_paired_import_back_in_the_inbox()
+    {
+        var a = await ArrangeAsync();
+        var (created, paired, partner) = (Token(), Token(), Token());
+        await ImportAsync(a.Api, a.Checking.Id, a.CheckingHeader, $"9/1/2055,{created} VISA PMT,-40.00,a", $"9/10/2055,{paired} VISA PMT,-60.00,b");
+        await ImportAsync(a.Api, a.Visa.Id, a.VisaHeader, $"9/11/2055,{partner} PAYMENT,60.00,c");
+        var (first, second) = (await OneWaitingAsync(a.Api, a.Checking.Id, $"{created} VISA PMT"), await OneWaitingAsync(a.Api, a.Checking.Id, $"{paired} VISA PMT"));
+        var waitingPartner = await OneWaitingAsync(a.Api, a.Visa.Id, $"{partner} PAYMENT");
+        var payee = NewPayee();
+        var receipt = await ConfirmAsync(a.Api, new ConfirmItem(first.TransactionId, payee, null, a.Visa.Id), new ConfirmItem(second.TransactionId, payee, null, a.Visa.Id));
+        Assert.Equal([true, false], receipt.Transfers.Select(t => t.Created));
+
+        await UndoConfirmAsync(a.Api, receipt);
+
+        Assert.Empty(await ChangedAsync(a.Api, a.Checking.Id));
+        Assert.Empty(await ChangedAsync(a.Api, a.Visa.Id));
+        Assert.Equal(2, (await WaitingAsync(a.Api, a.Checking.Id)).Count);
+        var back = Assert.Single(await WaitingAsync(a.Api, a.Visa.Id));
+        Assert.Equal((waitingPartner.TransactionId, new DateOnly(2055, 9, 11), 60.00m), (back.TransactionId, back.Date, back.Amount));
+        Assert.DoesNotContain(await a.Api.PayeesAsync(), p => p.Name == payee);
+    }
+
+    [Fact]
+    public async Task R23_Undoing_a_confirmation_puts_a_created_side_that_took_a_bank_record_back_in_the_inbox()
+    {
+        var a = await ArrangeAsync();
+        var (outgoing, incoming) = (Token(), Token());
+        await ImportAsync(a.Api, a.Checking.Id, a.CheckingHeader, $"6/13/2055,{outgoing} VISA PMT,-75.00,a");
+        var item = await OneWaitingAsync(a.Api, a.Checking.Id, $"{outgoing} VISA PMT");
+        var receipt = await ConfirmAsync(a.Api, new ConfirmItem(item.TransactionId, NewPayee(), null, a.Visa.Id));
+        var created = Assert.Single(receipt.Transfers).OtherTransactionId!.Value;
+        Assert.Equal(1, (await ImportAsync(a.Api, a.Visa.Id, a.VisaHeader, $"6/15/2055,{incoming} PAYMENT,75.00,b")).Merged);
+
+        await UndoConfirmAsync(a.Api, receipt);
+
+        var back = Assert.Single(await WaitingAsync(a.Api, a.Visa.Id));
+        Assert.Equal((created, $"{incoming} PAYMENT", new DateOnly(2055, 6, 15), 75.00m), (back.TransactionId, back.Description, back.Date, back.Amount));
+        Assert.Equal(1, (await a.Api.BatchesAsync(a.Visa.Id)).Single().Added);
+        Assert.Empty(await ChangedAsync(a.Api, a.Visa.Id));
+        Assert.Single(await WaitingAsync(a.Api, a.Checking.Id));
+    }
+
+    [Fact]
+    public async Task R41_Undoing_an_import_confirmed_as_a_transfer_removes_its_created_side()
+    {
+        var a = await ArrangeAsync();
+        var token = Token();
+        var imported = await ImportAsync(a.Api, a.Checking.Id, a.CheckingHeader, $"10/1/2055,{token} VISA PMT,-90.00,a");
+        var item = await OneWaitingAsync(a.Api, a.Checking.Id, $"{token} VISA PMT");
+        await ConfirmAsync(a.Api, new ConfirmItem(item.TransactionId, NewPayee(), null, a.Visa.Id));
+        Assert.Single(await ChangedAsync(a.Api, a.Visa.Id));
+
+        await UndoImportAsync(a.Api, imported.Batches.Single().Id);
+
+        Assert.Empty(await ChangedAsync(a.Api, a.Visa.Id));
+        Assert.Empty(await ChangedAsync(a.Api, a.Checking.Id));
+        Assert.Empty(await WaitingAsync(a.Api, a.Checking.Id));
+
+        Assert.Equal(HttpStatusCode.NoContent, (await a.Api.SendAsync(HttpMethod.Post, $"/api/imports/{imported.Batches.Single().Id}/restore")).StatusCode);
+
+        var back = await OneWaitingAsync(a.Api, a.Checking.Id, $"{token} VISA PMT");
+        Assert.Equal(item.TransactionId, back.TransactionId);
+        Assert.Empty(await ChangedAsync(a.Api, a.Checking.Id));
+        Assert.Empty(await ChangedAsync(a.Api, a.Visa.Id));
+    }
+
+    [Fact]
+    public async Task R41_Redoing_it_brings_the_row_back_waiting()
+    {
+        var a = await ArrangeAsync();
+        var token = Token();
+        var imported = await ImportAsync(a.Api, a.Checking.Id, a.CheckingHeader, $"10/2/2055,{token} ROBINHOOD DEBITS,-90.00,a");
+        var item = await OneWaitingAsync(a.Api, a.Checking.Id, $"{token} ROBINHOOD DEBITS");
+        await ConfirmAsync(a.Api, new ConfirmItem(item.TransactionId, NewPayee(), null, a.Savings.Id));
+        var batch = imported.Batches.Single().Id;
+        await UndoImportAsync(a.Api, batch);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await a.Api.SendAsync(HttpMethod.Post, $"/api/imports/{batch}/restore")).StatusCode);
+
+        var back = await OneWaitingAsync(a.Api, a.Checking.Id, $"{token} ROBINHOOD DEBITS");
+        Assert.Equal((item.TransactionId, -90.00m), (back.TransactionId, back.Amount));
+        Assert.Empty(await ChangedAsync(a.Api, a.Checking.Id));
+    }
+
+    [Fact]
+    public async Task R41_Undoing_an_import_confirmed_as_a_transfer_puts_a_paired_import_back_in_the_Inbox()
+    {
+        var a = await ArrangeAsync();
+        var (outgoing, incoming) = (Token(), Token());
+        var checkingBatch = await ImportAsync(a.Api, a.Checking.Id, a.CheckingHeader, $"11/3/2055,{outgoing} VISA PMT,-55.00,a");
+        await ImportAsync(a.Api, a.Visa.Id, a.VisaHeader, $"11/4/2055,{incoming} PAYMENT,55.00,b");
+        var (item, partner) = (await OneWaitingAsync(a.Api, a.Checking.Id, $"{outgoing} VISA PMT"), await OneWaitingAsync(a.Api, a.Visa.Id, $"{incoming} PAYMENT"));
+        await ConfirmAsync(a.Api, new ConfirmItem(item.TransactionId, NewPayee(), null, a.Visa.Id));
+        Assert.Single(await ChangedAsync(a.Api, a.Visa.Id));
+
+        await UndoImportAsync(a.Api, checkingBatch.Batches.Single().Id);
+
+        Assert.Empty(await ChangedAsync(a.Api, a.Visa.Id));
+        var back = Assert.Single(await WaitingAsync(a.Api, a.Visa.Id));
+        Assert.Equal((partner.TransactionId, new DateOnly(2055, 11, 4), 55.00m), (back.TransactionId, back.Date, back.Amount));
+    }
+
+    [Fact]
+    public async Task R41_Undoing_an_import_confirmed_as_a_transfer_puts_a_merged_bank_record_back_in_the_Inbox()
+    {
+        var a = await ArrangeAsync();
+        var (outgoing, incoming) = (Token(), Token());
+        var checkingBatch = await ImportAsync(a.Api, a.Checking.Id, a.CheckingHeader, $"12/3/2055,{outgoing} VISA PMT,-35.00,a");
+        var item = await OneWaitingAsync(a.Api, a.Checking.Id, $"{outgoing} VISA PMT");
+        var receipt = await ConfirmAsync(a.Api, new ConfirmItem(item.TransactionId, NewPayee(), null, a.Visa.Id));
+        var created = Assert.Single(receipt.Transfers).OtherTransactionId!.Value;
+        Assert.Equal(1, (await ImportAsync(a.Api, a.Visa.Id, a.VisaHeader, $"12/6/2055,{incoming} PAYMENT,35.00,b")).Merged);
+        Assert.Equal(0, (await a.Api.BatchesAsync(a.Visa.Id)).Single().Added);
+
+        await UndoImportAsync(a.Api, checkingBatch.Batches.Single().Id);
+
+        var back = Assert.Single(await WaitingAsync(a.Api, a.Visa.Id));
+        Assert.Equal((created, $"{incoming} PAYMENT", new DateOnly(2055, 12, 6), 35.00m), (back.TransactionId, back.Description, back.Date, back.Amount));
+        Assert.Equal(1, (await a.Api.BatchesAsync(a.Visa.Id)).Single().Added);
+        Assert.Empty(await ChangedAsync(a.Api, a.Visa.Id));
+        Assert.Empty(await ChangedAsync(a.Api, a.Checking.Id));
+    }
+
+    [Fact]
+    public async Task R23_A_transfer_is_refused_without_exactly_one_of_a_category_and_an_account_or_with_a_bad_account()
+    {
+        var a = await ArrangeAsync();
+        var food = await a.Api.CreateCategoryAsync();
+        await ImportAsync(a.Api, a.Checking.Id, a.CheckingHeader, $"4/2/2055,{Token()} A,-5.00,a");
+        var item = Assert.Single(await WaitingAsync(a.Api, a.Checking.Id));
+        var archived = await a.Api.CreateAccountAsync();
+        await a.Api.SendOkAsync<AccountResponse>(HttpMethod.Post, $"/api/accounts/{archived.Id}/archive");
+        var url = "/api/inbox/confirm";
+
+        Assert.Equal("Pick a category or an account", await a.Api.SendRefusedAsync(HttpMethod.Post, url,
+            new ConfirmRequest([new ConfirmItem(item.TransactionId, "Shop", food.Id, a.Visa.Id)]), "categoryId"));
+        await a.Api.SendRefusedAsync(HttpMethod.Post, url, new ConfirmRequest([new ConfirmItem(item.TransactionId, "Shop", null, null)]), "categoryId");
+        Assert.Equal("Pick another account", await a.Api.SendRefusedAsync(HttpMethod.Post, url,
+            new ConfirmRequest([new ConfirmItem(item.TransactionId, "Shop", null, a.Checking.Id)]), "transferAccountId"));
+        Assert.Equal("This account is archived; restore it first", await a.Api.SendRefusedAsync(HttpMethod.Post, url,
+            new ConfirmRequest([new ConfirmItem(item.TransactionId, "Shop", null, archived.Id)]), "transferAccountId"));
+        await a.Api.SendRefusedAsync(HttpMethod.Post, url, new ConfirmRequest([new ConfirmItem(item.TransactionId, "Shop", null, Guid.NewGuid())]), "transferAccountId");
+
+        Assert.Single(await WaitingAsync(a.Api, a.Checking.Id));
+        Assert.Empty(await ChangedAsync(a.Api, a.Visa.Id));
+    }
+}

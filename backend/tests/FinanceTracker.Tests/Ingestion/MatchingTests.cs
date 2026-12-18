@@ -14,8 +14,25 @@ public class MatchingTests
     private static InboxPayee Payee(string name, Guid? usual = null, params string[] bankNames) =>
         new(Guid.NewGuid(), name, usual, bankNames);
 
+    private static readonly Guid Checking = Guid.NewGuid();
+    private static readonly Guid Robinhood = Guid.NewGuid();
+
     private static Suggestion Suggest(string cleaned, string? bank = null, params InboxPayee[] payees) =>
-        Matching.Suggest(cleaned, bank, payees, Categories);
+        Matching.Suggest(cleaned, bank, payees, Categories, Checking, new HashSet<Guid> { Checking, Robinhood });
+
+    [Fact]
+    public void R42_A_payees_usual_transfer_account_is_suggested_when_it_is_active_and_another_account()
+    {
+        var usual = new InboxPayee(Guid.NewGuid(), "Robinhood", null, ["ROBINHOOD DEBITS"], Robinhood);
+        var own = new InboxPayee(Guid.NewGuid(), "Self", null, ["SELF"], Checking);
+        var gone = new InboxPayee(Guid.NewGuid(), "Old", null, ["OLD"], Guid.NewGuid());
+
+        var s = Suggest("ROBINHOOD DEBITS", null, usual);
+        Assert.Equal((Robinhood, null, SuggestionReason.UsualForPayee, InboxSection.LooksRight), (s.TransferAccountId, s.CategoryId, s.Reason, s.Section));
+        Assert.Null(Suggest("SELF PAYMENT", null, own).TransferAccountId);
+        Assert.Equal((null, SuggestionReason.None), (Suggest("OLD THING", null, gone).TransferAccountId, Suggest("OLD THING", null, gone).Reason));
+        Assert.Equal(InboxSection.NeedsYou, Suggest("ROBINHOOD DEBITS 2", null, new InboxPayee(Guid.NewGuid(), "Robinhood", null, [], Robinhood)).Section);
+    }
 
     [Theory]
     [InlineData("AMZN MKTP US*7Q1", "AMZN MKTP US")]

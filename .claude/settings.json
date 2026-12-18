@@ -1,0 +1,56 @@
+{
+  "enabledPlugins": {
+    "superpowers@anthropic-plugin-directory": false,
+    "frontend-design@anthropic-plugin-directory": false
+  },
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/fix-line-endings.js\"",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/fix-line-endings.js\"",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  },
+  "skillOverrides": {
+    "anthropic-skills:docx": "off",
+    "anthropic-skills:pptx": "off",
+    "anthropic-skills:xlsx": "off",
+    "anthropic-skills:pdf": "off",
+    "anthropic-skills:google-workspace": "off",
+    "anthropic-skills:docs": "off",
+    "anthropic-skills:iphone-widget-builder": "off",
+    "anthropic-skills:android-widget-builder": "off",
+    "anthropic-skills:morning": "off",
+    "anthropic-skills:import-memory": "off",
+    "anthropic-skills:computer-use": "off",
+    "anthropic-skills:chrome-browser": "off",
+    "anthropic-skills:built-in-browser": "off",
+    "anthropic-skills:deep-research": "off",
+    "anthropic-skills:skill-creator": "off",
+    "schedule": "off",
+    "loop": "off",
+    "claude-approvals": "off",
+    "eval-builder": "off",
+    "plugin-authoring": "off",
+    "keybindings-help": "off",
+    "claude-api": "off",
+    "mattpocock-skills:wizard": "off",
+    "update-config": "off"
+  }
+}

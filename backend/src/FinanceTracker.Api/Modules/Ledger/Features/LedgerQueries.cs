@@ -18,6 +18,16 @@ internal static class LedgerQueries
     public static async Task<int> NextDayOrderAsync(AppDbContext db, DateOnly date) =>
         (await db.Set<Transaction>().Where(t => t.Date == date).MaxAsync(t => (int?)t.DayOrder) ?? -1) + 1;
 
+    /// <summary>Like NextDayOrderAsync, but counts changes made before saving too, so entries put on one day keep the order they were made in</summary>
+    public static async Task<int> NextDayOrderWithPendingAsync(AppDbContext db, DateOnly date)
+    {
+        var saved = await NextDayOrderAsync(db, date);
+        var pending = db.ChangeTracker.Entries<Transaction>()
+            .Where(e => e.State is EntityState.Added or EntityState.Modified && e.Entity.Date == date)
+            .Select(e => e.Entity.DayOrder + 1);
+        return Math.Max(saved, pending.DefaultIfEmpty(0).Max());
+    }
+
     public static Task<Transaction?> FindTransactionAsync(AppDbContext db, Guid id) =>
         db.Set<Transaction>().Include(t => t.AllLines).SingleOrDefaultAsync(t => t.Id == id && !t.IsWaiting);
 

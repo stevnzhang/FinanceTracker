@@ -3,7 +3,7 @@ import type { IconName } from './icons'
 import { MenuOption } from './Menu'
 import { Popover } from './Popover'
 
-export type GroupOption<T extends string> = { value: T; label: string; icon?: IconName; income?: boolean }
+export type GroupOption<T extends string> = { value: T; label: string; icon?: IconName; income?: boolean; transfer?: boolean }
 
 /** A run of options under a thin line, with an optional label (income labels are green) */
 export type OptionGroup<T extends string> = { label?: string; income?: boolean; options: GroupOption<T>[] }
@@ -39,7 +39,7 @@ export function GroupedList<T extends string>({ label, allLabel, groups, value, 
     e.stopPropagation()
   }
 
-  const option = (v: T | null, text: string, extra: { icon?: IconName; income?: boolean } = {}) => {
+  const option = (v: T | null, text: string, extra: { icon?: IconName; income?: boolean; transfer?: boolean } = {}) => {
     const i = rows.indexOf(v)
     return (
       <MenuOption
@@ -47,7 +47,7 @@ export function GroupedList<T extends string>({ label, allLabel, groups, value, 
         id={`${listId}-${i}`}
         label={text}
         icon={extra.icon}
-        iconKind={extra.income ? 'income' : 'expense'}
+        iconKind={extra.income ? 'income' : extra.transfer ? 'transfer' : 'expense'}
         selected={v === value}
         active={i === active}
         onSelect={() => onPick(v)}

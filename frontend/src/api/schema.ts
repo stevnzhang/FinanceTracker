@@ -940,12 +940,21 @@ export interface components {
         };
         /** @enum {unknown} */
         ColumnRole: "Date" | "Description" | "Amount" | "MoneyOut" | "MoneyIn" | "Ignore" | "Category";
+        ConfirmedTransferDto: {
+            /** Format: uuid */
+            transactionId: string;
+            /** Format: uuid */
+            otherTransactionId: null | string;
+            created: boolean;
+        };
         ConfirmItem: {
             /** Format: uuid */
             transactionId: string;
             payeeName: string;
             /** Format: uuid */
-            categoryId: string;
+            categoryId: null | string;
+            /** Format: uuid */
+            transferAccountId?: null | string;
         };
         ConfirmRequest: {
             items: components["schemas"]["ConfirmItem"][];
@@ -957,6 +966,7 @@ export interface components {
             createdPayeeIds: string[];
             usualChanges: components["schemas"]["UsualChangeDto"][];
             bankNameChanges: components["schemas"]["BankNameChangeDto"][];
+            transfers: components["schemas"]["ConfirmedTransferDto"][];
         };
         CreateAccountRequest: {
             /** Format: uuid */
@@ -1129,6 +1139,8 @@ export interface components {
             newPayee: boolean;
             /** Format: uuid */
             categoryId: null | string;
+            /** Format: uuid */
+            transferAccountId: null | string;
             reason: components["schemas"]["SuggestionReason"];
             existing: components["schemas"]["ExistingTransaction"];
         };
@@ -1149,6 +1161,8 @@ export interface components {
             newPayee: boolean;
             /** Format: uuid */
             categoryId: null | string;
+            /** Format: uuid */
+            transferAccountId: null | string;
             reason: components["schemas"]["SuggestionReason"];
         };
         InboxMerge: {
@@ -1168,6 +1182,8 @@ export interface components {
             newPayee: boolean;
             /** Format: uuid */
             categoryId: null | string;
+            /** Format: uuid */
+            transferAccountId: null | string;
             reason: components["schemas"]["SuggestionReason"];
             candidates: components["schemas"]["YourEntry"][];
         };
@@ -1243,6 +1259,8 @@ export interface components {
             archived: boolean;
             /** Format: uuid */
             mergedIntoId: null | string;
+            /** Format: uuid */
+            transferAccountId: null | string;
         };
         PeriodSummaryResponse: {
             /** Format: date */
@@ -1384,6 +1402,7 @@ export interface components {
             createdPayeeIds: string[];
             usualChanges: components["schemas"]["UsualChangeDto"][];
             bankNameChanges: components["schemas"]["BankNameChangeDto"][];
+            transfers?: null | components["schemas"]["ConfirmedTransferDto"][];
         };
         UpdateAccountRequest: {
             name: string;
@@ -1441,6 +1460,8 @@ export interface components {
             payeeId: string;
             /** Format: uuid */
             previousCategoryId: null | string;
+            /** Format: uuid */
+            previousTransferAccountId?: null | string;
         };
         YourEntry: {
             /** Format: uuid */

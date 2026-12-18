@@ -11,7 +11,7 @@ public enum InboxSection { NeedsYou, LooksRight }
 
 /// <summary>What the app makes of one imported row; a new payee has no id because it isn't created until the row is confirmed</summary>
 public sealed record Suggestion(
-    Guid? PayeeId, string PayeeName, bool IsNewPayee, bool IsSure, Guid? CategoryId, SuggestionReason Reason)
+    Guid? PayeeId, string PayeeName, bool IsNewPayee, bool IsSure, Guid? CategoryId, SuggestionReason Reason, Guid? TransferAccountId = null)
 {
     public InboxSection Section => IsSure && Reason == SuggestionReason.UsualForPayee ? InboxSection.LooksRight : InboxSection.NeedsYou;
 }
@@ -22,15 +22,20 @@ public static class Matching
     private const int MinGuessLength = 4;
     private const int MaxPayeeNameLength = 60;
 
+    /// <summary>A payee's usual transfer account is suggested unless it is the row's own account or has been archived</summary>
     public static Suggestion Suggest(
-        string cleaned, string? bankCategory, IReadOnlyList<InboxPayee> payees, IReadOnlyList<InboxCategory> categories)
+        string cleaned, string? bankCategory, IReadOnlyList<InboxPayee> payees, IReadOnlyList<InboxCategory> categories,
+        Guid accountId, IReadOnlySet<Guid> activeAccountIds)
     {
         var active = categories.ToDictionary(c => c.Id);
         var (payee, sure) = FindPayee(cleaned, payees);
 
         Guid? categoryId = null;
+        Guid? transferAccountId = null;
         var reason = SuggestionReason.None;
-        if (payee?.UsualCategoryId is { } usual && active.ContainsKey(usual))
+        if (payee?.UsualTransferAccountId is { } account && account != accountId && activeAccountIds.Contains(account))
+            (transferAccountId, reason) = (account, SuggestionReason.UsualForPayee);
+        else if (payee?.UsualCategoryId is { } usual && active.ContainsKey(usual))
             (categoryId, reason) = (usual, SuggestionReason.UsualForPayee);
         else if (FromBank(bankCategory, categories) is { } bank)
             (categoryId, reason) = (bank.Id, SuggestionReason.FromBank);
@@ -39,7 +44,7 @@ public static class Matching
 
         return payee is null
             ? new Suggestion(null, NewPayeeName(cleaned), true, false, categoryId, reason)
-            : new Suggestion(payee.Id, payee.Name, false, sure, categoryId, reason);
+            : new Suggestion(payee.Id, payee.Name, false, sure, categoryId, reason, transferAccountId);
     }
 
     /// <summary>The payee owning the longest bank name in the text, else the payee whose name starts the text, else none</summary>

@@ -39,6 +39,7 @@ public static class InboxEndpoints
             .ToDictionary(r => r.TransactionId!.Value);
         var payees = await ledger.PayeesAsync(ct);
         var categories = await ledger.CategoriesAsync(ct);
+        var accounts = await ledger.ActiveAccountIdsAsync(ct);
 
         var earlierIds = records.Values.Where(r => r.Outcome == ImportOutcome.PossibleDuplicate && r.DuplicateOfRecordId != null)
             .Select(r => r.DuplicateOfRecordId!.Value).ToList();
@@ -51,14 +52,14 @@ public static class InboxEndpoints
         {
             if (!records.TryGetValue(w.Id, out var record))
                 continue;
-            var s = Matching.Suggest(record.CleanedDescription, record.BankCategory, payees, categories);
+            var s = Matching.Suggest(record.CleanedDescription, record.BankCategory, payees, categories, w.AccountId, accounts);
             var item = new InboxItem(w.Id, w.AccountId, w.AccountName, w.Date, w.Amount, record.Description,
-                s.PayeeId, s.PayeeName, s.IsNewPayee, s.CategoryId, s.Reason);
+                s.PayeeId, s.PayeeName, s.IsNewPayee, s.CategoryId, s.TransferAccountId, s.Reason);
 
             var existing = record.Outcome == ImportOutcome.PossibleDuplicate && record.DuplicateOfRecordId is { } of
                 && earlier.TryGetValue(of, out var before) && before.TransactionId is { } id && described.TryGetValue(id, out var summary)
                     ? summary.IsWaiting
-                        ? new ExistingTransaction(Matching.Suggest(before.CleanedDescription, before.BankCategory, payees, categories).PayeeName,
+                        ? new ExistingTransaction(Matching.Suggest(before.CleanedDescription, before.BankCategory, payees, categories, Guid.Empty, accounts).PayeeName,
                             null, before.Description, summary.Date, summary.AccountName, true)
                         : new ExistingTransaction(summary.PayeeName, summary.CategoryName, before.Description, summary.Date, summary.AccountName, false)
                     : null;
@@ -79,10 +80,10 @@ public static class InboxEndpoints
         {
             if (existing is not null)
                 duplicates.Add(new InboxDuplicate(item.TransactionId, item.AccountId, item.AccountName, item.Date, item.Amount, item.Description,
-                    item.PayeeId, item.PayeeName, item.NewPayee, item.CategoryId, item.Reason, existing));
+                    item.PayeeId, item.PayeeName, item.NewPayee, item.CategoryId, item.TransferAccountId, item.Reason, existing));
             else if (candidates.TryGetValue(item.TransactionId, out var yours) && yours.Count > 0)
                 merges.Add(new InboxMerge(item.TransactionId, item.AccountId, item.AccountName, item.Date, item.Amount, item.Description,
-                    item.PayeeId, item.PayeeName, item.NewPayee, item.CategoryId, item.Reason, yours.Select(ToYourEntry).ToList()));
+                    item.PayeeId, item.PayeeName, item.NewPayee, item.CategoryId, item.TransferAccountId, item.Reason, yours.Select(ToYourEntry).ToList()));
             else if (s.Section == InboxSection.LooksRight)
                 looksRight.Add(item);
             else
@@ -128,13 +129,14 @@ public static class InboxEndpoints
             return Problem("items", "Some of those transactions can't be reviewed");
 
         var lines = items.Select(i => new ConfirmLine(i.TransactionId, i.PayeeName, i.CategoryId,
-            Descriptions.BankName(records[i.TransactionId].CleanedDescription))).ToList();
+            Descriptions.BankName(records[i.TransactionId].CleanedDescription), i.TransferAccountId)).ToList();
         var receipt = await ledger.ConfirmAsync(lines, clock.GetUtcNow(), ct);
         await db.SaveChangesAsync(ct);
         return TypedResults.Ok(new ConfirmResponse(
             receipt.TransactionIds.Count, [.. receipt.TransactionIds], [.. receipt.CreatedPayeeIds],
-            receipt.UsualChanges.Select(c => new UsualChangeDto(c.PayeeId, c.PreviousCategoryId)).ToList(),
-            receipt.BankNameChanges.Select(c => new BankNameChangeDto(c.Name, c.PayeeId, c.PreviousPayeeId)).ToList()));
+            receipt.UsualChanges.Select(c => new UsualChangeDto(c.PayeeId, c.PreviousCategoryId, c.PreviousTransferAccountId)).ToList(),
+            receipt.BankNameChanges.Select(c => new BankNameChangeDto(c.Name, c.PayeeId, c.PreviousPayeeId)).ToList(),
+            receipt.Transfers.Select(t => new ConfirmedTransferDto(t.TransactionId, t.OtherTransactionId, t.Created)).ToList()));
     }
 
     private static async Task<Results<NoContent, ValidationProblem>> UndoConfirm(
@@ -145,9 +147,11 @@ public static class InboxEndpoints
 
         var receipt = new ConfirmReceipt(
             request.TransactionIds, request.CreatedPayeeIds ?? [],
-            (request.UsualChanges ?? []).Select(c => new UsualChange(c.PayeeId, c.PreviousCategoryId)).ToList(),
-            (request.BankNameChanges ?? []).Select(c => new BankNameChange(c.Name, c.PayeeId, c.PreviousPayeeId)).ToList());
-        await ledger.UndoConfirmAsync(receipt, clock.GetUtcNow(), ct);
+            (request.UsualChanges ?? []).Select(c => new UsualChange(c.PayeeId, c.PreviousCategoryId, c.PreviousTransferAccountId)).ToList(),
+            (request.BankNameChanges ?? []).Select(c => new BankNameChange(c.Name, c.PayeeId, c.PreviousPayeeId)).ToList(),
+            (request.Transfers ?? []).Select(t => new ConfirmedTransfer(t.TransactionId, t.OtherTransactionId, t.Created)).ToList());
+        var takenBack = await ledger.UndoConfirmAsync(receipt, clock.GetUtcNow(), ct);
+        await WaitingAgain.PutBackRecordsAsync(db, ledger, takenBack, ct);
         await db.SaveChangesAsync(ct);
         return TypedResults.NoContent();
     }
@@ -301,7 +305,8 @@ public static class InboxEndpoints
         AppDbContext db, LedgerInbox inbox, MergeFinder finder, ImportRecord record, CancellationToken ct)
     {
         var accountId = await db.Set<ImportBatch>().Where(b => b.Id == record.BatchId).Select(b => b.AccountId).SingleAsync(ct);
-        var suggestion = Matching.Suggest(record.CleanedDescription, record.BankCategory, await inbox.PayeesAsync(ct), await inbox.CategoriesAsync(ct));
+        var suggestion = Matching.Suggest(record.CleanedDescription, record.BankCategory, await inbox.PayeesAsync(ct), await inbox.CategoriesAsync(ct),
+            accountId, await inbox.ActiveAccountIdsAsync(ct));
         var found = await finder.FindAsync([new RowToMatch(record.Id, accountId, record.Date, record.Amount, suggestion.PayeeId)], ct);
         return found[record.Id];
     }

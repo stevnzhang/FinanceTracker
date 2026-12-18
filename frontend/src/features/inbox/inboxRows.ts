@@ -1,8 +1,46 @@
 import { shortDay } from '../../design/dates'
 import type { OptionGroup } from '../../design/GroupedList'
 import { ICONS, type IconName } from '../../design/icons'
+import type { PickerOption } from '../../design/Picker'
+import { accountKind, mask, typeIcon, type Account } from '../accounts/accountTypes'
 import { payeeNamed, type Category, type Payee } from '../quick-add/useQuickAddData'
 import type { InboxItem, YourEntry } from './useInbox'
+
+/** What an item is confirmed with: a category or, for a transfer, the other account; exactly one is set */
+export type Choice = { categoryId: string | null; transferAccountId: string | null }
+export const categoryChoice = (categoryId: string): Choice => ({ categoryId, transferAccountId: null })
+export const accountChoice = (transferAccountId: string): Choice => ({ categoryId: null, transferAccountId })
+export const choiceOf = (item: Choice): Choice | null => (item.categoryId ? categoryChoice(item.categoryId) : item.transferAccountId ? accountChoice(item.transferAccountId) : null)
+export const sameChoice = (a: Choice | null, b: Choice | null) => a?.categoryId === b?.categoryId && a?.transferAccountId === b?.transferAccountId
+
+/** The item with a category or account picked over its suggestion, so there is no reason left to show */
+export const withChoice = (item: InboxItem, choice: Choice): InboxItem => ({ ...item, ...choice, reason: 'None' })
+
+/** "To Robinhood" for money out, "From Checking" for money in */
+export const transferLabel = (amount: number, accountName: string | undefined) => `${amount < 0 ? 'To' : 'From'} ${accountName ?? ''}`.trimEnd()
+
+/** Accounts an item can be moved to or from: open ones other than its own */
+export const transferTargets = (accounts: Account[], item: InboxItem) => accounts.filter((a) => !a.archived && a.id !== item.accountId)
+
+/** An account as a Picker choice */
+export const accountOption = (a: Account): PickerOption<string> => ({
+  value: a.id,
+  label: [a.name, mask(a)].filter(Boolean).join(' '),
+  detail: accountKind(a),
+  icon: typeIcon(a.type),
+})
+
+const ACCOUNT = 'account:'
+
+/** The desktop list's first group: the accounts, whose values read account:<id> to tell them from categories */
+export function transferGroup(accounts: Account[], item: InboxItem): OptionGroup<string> {
+  const options = transferTargets(accounts, item).map((a) => ({ value: ACCOUNT + a.id, label: a.name, icon: typeIcon(a.type), transfer: true }))
+  return { label: item.amount > 0 ? 'Transfer from' : 'Transfer to', options }
+}
+
+/** The list's value for an item, and the choice a picked value stands for */
+export const listValue = (item: Choice) => (item.transferAccountId ? ACCOUNT + item.transferAccountId : item.categoryId)
+export const choiceFor = (value: string): Choice => (value.startsWith(ACCOUNT) ? accountChoice(value.slice(ACCOUNT.length)) : categoryChoice(value))
 
 export const iconOf = (c: Category | undefined): IconName => (c && c.icon in ICONS ? (c.icon as IconName) : 'misc')
 
@@ -11,20 +49,22 @@ export const usableCategories = (categories: Category[]) => categories.filter((c
 
 /**
  * The item as it would be confirmed with a different payee name, which only changes the row until it is confirmed:
- * a name you already have uses that payee and, with no category yet, its usual one; any other name is a new payee
+ * a name you already have uses that payee and, with nothing picked yet, its usual category or transfer account; any other name is a new payee
  */
 export function renamed(item: InboxItem, name: string | undefined, payees: Payee[], usable: Category[]): InboxItem {
   const typed = name?.trim()
   if (!typed || typed.toLowerCase() === item.payeeName.toLowerCase()) return item
   const known = payeeNamed(payees, typed)
   if (!known) {
-    const reason = item.categoryId ? (item.reason === 'FromBank' ? 'FromBank' : 'None') : 'NewPayee'
+    const reason = item.categoryId || item.transferAccountId ? (item.reason === 'FromBank' ? 'FromBank' : 'None') : 'NewPayee'
     return { ...item, payeeId: null, payeeName: typed, newPayee: true, reason }
   }
   const usual = usable.find((c) => c.id === known.defaultCategoryId)
   const base = { ...item, payeeId: known.id, payeeName: known.name, newPayee: false }
-  if (item.categoryId) return base
-  return usual ? { ...base, categoryId: usual.id, reason: 'UsualForPayee' } : { ...base, reason: 'None' }
+  if (item.categoryId || item.transferAccountId) return base
+  if (usual) return { ...base, categoryId: usual.id, reason: 'UsualForPayee' }
+  const account = known.transferAccountId && known.transferAccountId !== item.accountId ? known.transferAccountId : null
+  return account ? { ...base, transferAccountId: account, reason: 'UsualForPayee' } : { ...base, reason: 'None' }
 }
 
 /** Why the category is what it is, in the words the Inbox uses; nothing when there is nothing to say */
@@ -67,7 +107,7 @@ export const existingLabel = (have: { payeeName?: string | null; categoryName?: 
 
 /** What one of your entries is: its payee and category, or Split or Transfer to X */
 export const entryLabel = (e: YourEntry) =>
-  e.split ? 'Split' : e.transferAccountName ? `Transfer to ${e.transferAccountName}` : [e.payeeName ?? 'No payee', e.categoryName ?? 'Uncategorized'].join(' · ')
+  e.split ? 'Split' : e.transferAccountName ? `Transfer ${e.amount > 0 ? 'from' : 'to'} ${e.transferAccountName}` : [e.payeeName ?? 'No payee', e.categoryName ?? 'Uncategorized'].join(' · ')
 
 /** "Visa", "Visa and Checking" or "Visa, Checking and Savings" */
 export function joinNames(names: string[]): string {

@@ -350,6 +350,9 @@ namespace FinanceTracker.Api.Platform.Database.Migrations
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
 
+                    b.Property<Guid?>("TransferAccountId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -358,6 +361,8 @@ namespace FinanceTracker.Api.Platform.Database.Migrations
                     b.HasIndex("DefaultCategoryId");
 
                     b.HasIndex("MergedIntoId");
+
+                    b.HasIndex("TransferAccountId");
 
                     b.ToTable("Payees", (string)null);
                 });
@@ -622,6 +627,11 @@ namespace FinanceTracker.Api.Platform.Database.Migrations
                     b.HasOne("FinanceTracker.Api.Modules.Ledger.Domain.Payee", null)
                         .WithMany()
                         .HasForeignKey("MergedIntoId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("FinanceTracker.Api.Modules.Ledger.Domain.Account", null)
+                        .WithMany()
+                        .HasForeignKey("TransferAccountId")
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 

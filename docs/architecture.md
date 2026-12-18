@@ -1,6 +1,6 @@
 # Architecture
 
-**Status:** Draft v0.5 (2026-12-13). Updated as decisions are made; decisions are recorded in `docs/decisions.md`.
+**Status:** kept in step with the code. Decisions and open questions are in `docs/decisions.md`.
 
 ---
 
@@ -40,43 +40,32 @@ iPhone / laptop ──(Tailscale, HTTPS)──► Windows PC
 
 ---
 
-## 3. Code layout: feature folders
+## 3. Code map
 
-Code is grouped by **what the user does**, not by technical layer. One feature = one folder, so a change usually touches one place.
+Code is grouped by **what the user does**, not by layer: one feature = one folder. Backend paths are under `backend/src/FinanceTracker.Api/`, tests under `backend/tests/FinanceTracker.Tests/` (a folder per module), frontend under `frontend/src/`. Each module has `Domain/` (rules, no web or database code), `Persistence/` (EF table mapping) and `Features/<Feature>/` (endpoints); the Ledger also has `Public/` (what other modules may call). A frontend feature folder holds its components (display) and hooks (screen logic, data fetching).
 
-### Backend
-```
-backend/
-├── src/FinanceTracker.Api/
-│   ├── Program.cs
-│   ├── Platform/                 ← cross-cutting: auth, database context, change log, backups
-│   └── Modules/
-│       ├── Ledger/
-│       │   ├── Domain/           ← money rules (Transaction, Line, Account...). No web or database code.
-│       │   ├── Persistence/      ← how the domain maps to tables (EF configuration)
-│       │   ├── Public/           ← what other modules may call
-│       │   └── Features/
-│       │       ├── AddTransaction/      (endpoint + handler + validation)
-│       │       ├── EditTransaction/
-│       │       └── SearchTransactions/
-│       ├── Ingestion/
-│       │   └── Features/ImportCsv/, ReviewInbox/ ...
-│       └── Reporting/
-│           └── Features/DashboardSummary/ ...
-└── tests/FinanceTracker.Tests/   ← mirrors the module and feature folders
-```
+| Area | Backend | Frontend | Tests |
+|---|---|---|---|
+| Accounts | `Modules/Ledger/Features/ManageAccounts`; balances in `Modules/Reporting/Features/AccountBalances` | `features/accounts` (`AccountsPage`, `AddAccountDialog`) | `Ledger/AccountTests`, `Reporting/ReportTests` |
+| Categories, payees, bank names | `Modules/Ledger/Features/ManageCategories`, `ManagePayees`; `Domain/Category.cs`, `Payee.cs`, `PayeeBankName.cs` | `features/settings` (placeholder until M6) | `Ledger/CategoryTests`, `PayeeTests` |
+| Transactions: add, edit, delete, restore, move | `Modules/Ledger/Features/ManageTransactions`; `Domain/Transaction.cs`, `Money.cs` | `features/transactions` (`EditCells`, `EditTransaction` phone screen, `DetailsPanel`, `useTransactionEdits`, `useRowDrag`) | `Ledger/TransactionTests`, `RestoreTests`, `LedgerDatabaseTests` |
+| Transfers | `Modules/Ledger/Features/ManageTransfers`; `Domain/Transfer.cs` | `features/quick-add/TransferFields`, `features/transactions` | `Ledger/TransferTests` |
+| Transactions list: search, filters, sort, totals | `Modules/Ledger/Features/SearchTransactions`; `Domain/TransactionType.cs` | `features/transactions` (`TransactionsPage`, `TransactionRow`, `PhoneFilters`, `useTransactions`, `useFilterChoices`) | `Ledger/SearchTransactionsTests` |
+| History | `Modules/Ledger/Features/TransactionHistory`; `Platform/ChangeLog` | `features/transactions/TransactionHistory` | `Ledger/TransactionHistoryTests`, `Platform/ChangeLogTests` |
+| Quick add | the Ledger endpoints above | `features/quick-add` (`QuickAddForm`, `CategoryGrid`, `PayeeField`) | — |
+| CSV import, saved formats, undo | `Modules/Ingestion/Features/ImportFiles` (`ImportPlanner`), `ImportFormats`, `ManageImports`; `Domain/CsvReader.cs`, `ColumnGuess.cs`, `Descriptions.cs`; Ledger side `Public/LedgerImports.cs` | `features/import` (`ImportDialog` and its steps) | `Ingestion/ImportTests`, `CsvReaderTests`, `ImportParsingTests`; `Ledger/LedgerImportsTests` |
+| Inbox: suggestions, confirm, duplicates, merges, transfers | `Modules/Ingestion/Features/Inbox` (`MergeFinder`, `WaitingAgain`); `Domain/Matching.cs`, `MergeMatching.cs`; Ledger side `Public/LedgerInbox.cs`, `LedgerMerges.cs` | `features/inbox` (`InboxDesktop`, `InboxPhone`, `ReviewSheet`, `SwipeRow`, `inboxRows`) | `Ingestion/InboxTests`, `MatchingTests`, `MergeTests`, `TransferImportTests`; `Ledger/LedgerInboxTests`, `TransactionMergeTests`, `TransferConfirmDomainTests` |
+| Reports: summary, balances, net worth | `Modules/Reporting/Features/PeriodSummary`, `AccountBalances`; the view in `Modules/Ledger/Public/LedgerReportLines.cs` | `features/home` (empty until M7) | `Reporting/ReportTests`, `TestLedgerTests` (the test ledger) |
+| Sign-in | `Platform/Auth` | `features/auth` | `Platform/SignInTests` |
+| Backups, restore | `Platform/Backups` | — | `Platform/BackupTests` |
+| Database, migrations | `Platform/Database` (`AppDbContext`, `Migrations/`), `Modules/*/Persistence` | — | — |
+| Module boundaries | — | — | `Architecture/ModuleBoundaryTests` |
+| App shell, routes, API client | `Program.cs`, `Platform/Frontend` | `main.tsx` (routes), `app/` (`AppShell`, `apiClient`) | — |
+| Shared data hooks | — | `features/ledger` (accounts, categories, payees, today) | — |
+| Design system | — | `design/` (components, `tokens.css`, `patterns.ts`); the `/design` page is `DesignPage` with one file per section in `design/reference/` | — |
+| Generated API contract | `backend/openapi/FinanceTracker.Api.json` (written on build) | `api/schema.ts` (`npm run api`; never edit) | — |
 
-### Frontend
-```
-frontend/src/
-├── app/                ← routing, layout shell, providers
-├── design/             ← tokens, base components, domain components, /design route
-├── api/                ← generated client + types (never edited by hand)
-└── features/
-    ├── inbox/  transactions/  quick-add/  dashboard/  accounts/  import/  settings/
-    │   └── each: components (display only) + hooks (screen logic, data fetching)
-    └── ledger/         ← data hooks several screens share (accounts, categories, payees, today's date)
-```
+A new feature gets its own folder and a row here, in the same change.
 
 ---
 
@@ -111,7 +100,11 @@ A new source, such as another bank's CSV or a bank-sync provider, is **one new a
 - **Finding matches:** Ingestion's `MergeFinder` asks `Modules/Ledger/Public/LedgerMerges` for provisional entries once per account, only between the rows' earliest and latest dates ±5 days, and `MergeMatching` picks exact matches, or a same-payee tip when there are none.
 - **Merging:** an import row with one match that no other row claims merges during the import; the rest are offered in the Inbox's Possible duplicates when it loads. The record keeps the entry's previous date and amount, so undoing the import, or the merge, puts them back.
 - **Waiting for your bank:** `/api/transactions/{id}/bank-record` answers FromBank, Waiting (provisional, in an account with imports) or 404.
-- **Still to come:** transfer matching, as step 4.
+
+**What exists now (transfers, step 4):**
+- **Confirming as a transfer:** a confirm line carries a category or a transfer account. `LedgerInbox` turns the import into a transfer leg and, for an account tracked by transactions, links a waiting import there with the opposite amount within ±5 days or creates that side as a provisional entry, which the other account's import merges into through step 3.
+- **Learning:** a payee keeps a usual category or a usual transfer account, and `Matching` suggests either.
+- **Undo:** undoing the confirm, or the import, puts the other side back: a created side is removed and one from the bank goes back to waiting, its record back to Added.
 
 ---
 
@@ -147,9 +140,3 @@ Totals are computed **in SQL** over `numeric`, using category kind (R05). They a
 - **Integration tests** run against real PostgreSQL (Testcontainers), including the database-level invariants.
 - **The test ledger** (`ledger-rules.md` §4) is an end-to-end fixture: its income, expenses, savings rate, balances and net worth must match exactly.
 - **An architecture test** enforces the module dependency rule.
-
----
-
-## 10. Decisions and open questions
-
-All decisions (technical D01–D17, plus product, design and working preferences) and all open questions live in **`docs/decisions.md`**. This keeps one place to check before asking.

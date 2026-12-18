@@ -1,0 +1,266 @@
+import type { Account } from '../../features/accounts/accountTypes'
+import { useToday } from '../../features/ledger/useLedger'
+import type { Category, Payee } from '../../features/quick-add/useQuickAddData'
+import { TransactionListRow, TransactionTableHeader, TransactionTableRow, type RowNames } from '../../features/transactions/TransactionRow'
+import type { Transaction } from '../../features/transactions/useTransactions'
+import { AmountInput } from '../AmountInput'
+import { Button } from '../Button'
+import { CategoryIcon } from '../CategoryIcon'
+import { Checkbox } from '../Checkbox'
+import { addDays, dayHeader, shortDay } from '../dates'
+import { DropSlot } from '../DropSlot'
+import { Icon } from '../Icon'
+import { Field, Input } from '../Input'
+import { DROPDOWN_BUTTON, DROPDOWN_BUTTON_QUIET } from '../Menu'
+import { Money } from '../Money'
+import { DAY_HEADER, DROP_ZONE, FORM_ROW, FORM_ROW_LABEL, FORM_ROWS, LIST_CARD, NAV_BADGE, SETTINGS_ROW, TAG_DASHED, TAG_WARNING } from '../patterns'
+import { Section, Labelled } from './parts'
+import { useState } from 'react'
+
+export function PatternsSection() {
+  const [saving, setSaving] = useState(true)
+
+  return (
+    <Section id="patterns" title="Patterns" note="How the pieces combine on a screen.">
+      <div className="grid gap-5 md:grid-cols-2">
+        <Labelled label="Form rows (phone edit screens) · a card of rows, the label on the left and a box filling the rest; quiet boxes show their border once touched, and quiet dropdowns stay borderless while their sheet is open" stretch>
+          <div className={FORM_ROWS}>
+            <label className={FORM_ROW}>
+              <span className={FORM_ROW_LABEL}>Payee</span>
+              <Input quiet defaultValue="Blue Bottle Coffee" />
+            </label>
+            <div className={FORM_ROW}>
+              <span className={FORM_ROW_LABEL}>Account</span>
+              <button type="button" className={DROPDOWN_BUTTON_QUIET}>
+                <CategoryIcon icon="card" size="menu" />
+                <span className="min-w-0 flex-1 truncate">Visa</span>
+                <span aria-hidden="true" className="text-caption text-text-faint">
+                  ▾
+                </span>
+              </button>
+            </div>
+            <label className={FORM_ROW}>
+              <span className={FORM_ROW_LABEL}>Notes</span>
+              <Input quiet placeholder="Optional" />
+            </label>
+          </div>
+        </Labelled>
+        <Labelled label="Settings rows · label left, control right, small buttons" stretch>
+          <div className="flex flex-col rounded-lg border border-border bg-surface md:px-4">
+            <label className={SETTINGS_ROW + ' cursor-pointer'}>
+              <span className="text-text-muted">Counts as saving</span>
+              <Checkbox checked={saving} onChange={setSaving} />
+            </label>
+            <div className={SETTINGS_ROW}>
+              <span className="text-text-muted">Archive account</span>
+              <Button variant="warning" size="small">
+                Archive
+              </Button>
+            </div>
+            <div className={SETTINGS_ROW}>
+              <span className="flex flex-col gap-0.5">
+                <span className="text-text-muted">Delete account</span>
+                <span className="text-caption text-text-muted">Only while it has no transactions</span>
+              </span>
+              <Button variant="danger" size="small">
+                Delete
+              </Button>
+            </div>
+          </div>
+        </Labelled>
+        <Labelled label="List rows · icon, two lines, amount; › opens another screen" stretch>
+          <div className="flex flex-col rounded-lg border border-border bg-surface">
+            {(
+              [
+                ['restaurants', 'Blue Bottle Coffee', 'Restaurants · Visa', -6.5, 'expense'],
+                ['paycheck', 'Acme Corp', 'Paycheck · Checking', 3000, 'income'],
+                ['misc', 'Transfer → Savings', 'Checking', -500, 'transfer'],
+              ] as const
+            ).map(([icon, name, detail, amount, kind]) => (
+              <div key={name} className="flex min-h-17 items-center gap-3 border-b border-divider px-3.5 py-2.5 last:border-0 md:min-h-14 md:px-3">
+                <CategoryIcon icon={icon} kind={kind} />
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span className="truncate font-medium">{name}</span>
+                  <span className="truncate text-caption text-text-muted">{detail}</span>
+                </span>
+                <Money amount={amount} signed={kind !== 'expense'} transfer={kind === 'transfer'} />
+                <span aria-hidden="true" className="text-title text-chevron">
+                  ›
+                </span>
+              </div>
+            ))}
+          </div>
+        </Labelled>
+        <TransactionListDemo />
+        <Labelled label="Inbox badge · the number waiting, on the Inbox place in the sidebar and tab bar">
+          <span className={NAV_BADGE}>12</span>
+        </Labelled>
+        <Labelled label="Import tags · for the unusual only; an already imported row has its amount struck through and muted" stretch>
+          <div className="flex flex-col rounded-lg border border-border bg-surface">
+            <div className="flex h-11 items-center gap-3 border-b border-divider px-3.5 text-label">
+              <span className="flex-1 truncate font-mono text-caption">CHIPOTLE ONLINE</span>
+              <span className={TAG_WARNING}>Possible duplicate</span>
+              <Money amount={-12.85} signed className="font-semibold" />
+            </div>
+            <div className="flex h-11 items-center gap-3 px-3.5 text-label">
+              <span className="flex-1 truncate font-mono text-caption text-text-muted">TRADER JOE S</span>
+              <span className={TAG_DASHED}>Already imported</span>
+              <Money amount={-45.2} className="font-semibold text-text-muted line-through" />
+            </div>
+          </div>
+        </Labelled>
+        <Labelled label="Drop zone · where CSV files are dropped, with a secondary button to choose them" stretch>
+          <div className={DROP_ZONE}>
+            <Icon name="upload" size={22} className="text-text-muted" />
+            <span className="text-body font-medium">Drop CSV files here</span>
+            <Button variant="secondary">Choose files</Button>
+          </div>
+        </Labelled>
+        <Labelled label="Entry form · amount first, labelled fields, Save pinned at the bottom" stretch>
+          <div className="flex flex-col gap-4 rounded-lg border border-border p-4">
+            <Field label="Amount">
+              <AmountInput sign="−" value="6.50" onChange={() => {}} />
+            </Field>
+            <Field label="Payee">
+              <Input defaultValue="Blue Bottle Coffee" />
+            </Field>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Account">
+                <button type="button" className={DROPDOWN_BUTTON}>
+                  <span className="min-w-0 flex-1 truncate">Checking</span>
+                  <span aria-hidden="true" className="text-caption text-text-faint">
+                    ▾
+                  </span>
+                </button>
+              </Field>
+              <Field label="Date">
+                <button type="button" className={DROPDOWN_BUTTON}>
+                  <span className="min-w-0 flex-1 truncate">Today, Dec 16</span>
+                  <span aria-hidden="true" className="text-caption text-text-faint">
+                    ▾
+                  </span>
+                </button>
+              </Field>
+            </div>
+            <Field label="Note">
+              <Input placeholder="Optional" />
+            </Field>
+            <div className="flex justify-end border-t border-divider pt-4">
+              <Button>Save</Button>
+            </div>
+          </div>
+        </Labelled>
+        <Labelled label="Links to other screens · small text with ›" stretch>
+          <div className="flex flex-col items-start gap-2 rounded-lg border border-border p-4">
+            <Button variant="quiet" size="small">
+              All categories ›
+            </Button>
+            <span className="text-caption text-text-muted">Phone back and forward is Safari's own edge swipe; the app adds none.</span>
+          </div>
+        </Labelled>
+      </div>
+    </Section>
+  )
+}
+
+// Made-up rows for the transaction list demo
+const DEMO_NAMES: RowNames = {
+  accounts: new Map(
+    [
+      ['chk', 'Checking'],
+      ['visa', 'Visa'],
+    ].map(([id, name]) => [id, { id, name } as Account]),
+  ),
+  categories: new Map(
+    (
+      [
+        ['rest', 'Restaurants', 'restaurants', 'Expense'],
+        ['pay', 'Paycheck', 'paycheck', 'Income'],
+      ] as const
+    ).map(([id, name, icon, kind]) => [id, { id, name, icon, kind, role: null } as Category]),
+  ),
+  payees: new Map(
+    [
+      ['bb', 'Blue Bottle Coffee'],
+      ['emp', 'Employer'],
+    ].map(([id, name]) => [id, { id, name } as Payee]),
+  ),
+}
+
+const demoRow = (id: string, date: string, accountId: string, amount: number, payeeId: string | null, categoryId: string | null, extra: Partial<Transaction> = {}) =>
+  ({
+    id, accountId, date, amount, payeeId, notes: null, originalAmount: null, originalCurrency: null, dayOrder: 0,
+    transferGroupId: null, transferAccountId: null, lines: categoryId ? [{ categoryId, amount }] : [], ...extra,
+  }) as Transaction
+
+function TransactionListDemo() {
+  const today = useToday()
+  const [direction, setDirection] = useState<'desc' | 'asc' | null>(null)
+  const day = addDays(today, -1)
+  const rows = [
+    demoRow('a', day, 'chk', -200, null, null, { transferGroupId: 'g', transferAccountId: 'visa' }),
+    demoRow('b', day, 'visa', -6.5, 'bb', 'rest', { notes: 'Added on phone' }),
+    demoRow('c', day, 'chk', 3000, 'emp', 'pay'),
+  ]
+  const shown = direction ? [...rows].sort((x, y) => (direction === 'desc' ? 1 : -1) * (Math.abs(y.amount) - Math.abs(x.amount))) : rows
+  const next = { desc: 'asc', asc: null, none: 'desc' } as const
+  return (
+    <>
+      <Labelled label="Transaction table (desktop) · day headers, sortable Amount; sorted by amount it drops the headers and shows a Date column" stretch>
+        <div className="overflow-hidden rounded-lg border border-border bg-surface">
+          <TransactionTableHeader amountSort={direction} onSortAmount={() => setDirection(next[direction ?? 'none'])} />
+          {!direction && <h4 className={DAY_HEADER}>{dayHeader(day, today)}</h4>}
+          <div className="flex flex-col px-2 pb-1.5">
+            {shown.map((t) => (
+              <TransactionTableRow
+                key={t.id}
+                transaction={t}
+                names={DEMO_NAMES}
+                accountChosen={false}
+                date={direction ? shortDay(t.date, today) : undefined}
+                details={{ open: false, onOpen: () => {} }}
+              />
+            ))}
+          </div>
+        </div>
+      </Labelled>
+      <Labelled
+        label="Details (desktop) · the Details button opens the details panel (details wide, beside the list, staying in view as it scrolls); while it is open the Account column hides and the button keeps only its icon. The panel is a form like the phone's edit screen: Date, Account (From and To for a transfer), Notes, History (5 newest, then Show all), Delete transaction, and Cancel and Save pinned at its foot"
+        stretch
+      >
+        <div className="overflow-hidden rounded-lg border border-border bg-surface">
+          <TransactionTableHeader amountSort={null} onSortAmount={() => {}} narrow />
+          <div className="flex flex-col px-2 py-1.5">
+            {rows.map((t) => (
+              <TransactionTableRow key={t.id} transaction={t} names={DEMO_NAMES} accountChosen={false} narrow details={{ open: t.id === 'b', onOpen: () => {} }} />
+            ))}
+          </div>
+        </div>
+      </Labelled>
+      <Labelled label="Transaction list (phone) · a card per day under its header (LIST_CARD); a transfer reads From → To, neutral" stretch>
+        <div className="flex flex-col">
+          <h4 className={DAY_HEADER}>{dayHeader(day, today, { short: true })}</h4>
+          <div className={LIST_CARD}>
+            {rows.map((t) => (
+              <TransactionListRow key={t.id} transaction={t} names={DEMO_NAMES} accountChosen={false} />
+            ))}
+          </div>
+        </div>
+      </Labelled>
+      <Labelled label="Moving a row · desktop picks it up by the grip handle (shown on hover or focus), phones by pressing and holding; the row lifts (shadow-lifted) and DropSlot shows where it will land, even on another day" stretch>
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-col rounded-lg border border-border bg-surface px-2 py-1.5">
+            <TransactionTableRow transaction={rows[1]} names={DEMO_NAMES} accountChosen={false} lifted />
+            <DropSlot size="table" />
+            <TransactionTableRow transaction={rows[2]} names={DEMO_NAMES} accountChosen={false} dragKey="c" grip={{ onPointerDown: () => {}, onKeyDown: () => {} }} />
+          </div>
+          <div className={LIST_CARD}>
+            <DropSlot size="list" />
+            <TransactionListRow transaction={rows[2]} names={DEMO_NAMES} accountChosen={false} />
+          </div>
+          <TransactionListRow transaction={rows[1]} names={DEMO_NAMES} accountChosen={false} lifted />
+        </div>
+      </Labelled>
+    </>
+  )
+}
