@@ -1,8 +1,8 @@
-import { useState, type ReactNode } from 'react'
+import { useState, type ComponentProps, type ReactNode } from 'react'
 import { Button } from '../../design/Button'
 import { Money } from '../../design/Money'
 import { LIST_CARD } from '../../design/patterns'
-import { AllCaughtUp, ItemIcon, NoteCard } from './InboxParts'
+import { AllCaughtUp, GroupHeading, ItemIcon, NoteCard } from './InboxParts'
 import { entryLabel, existingLabel, metaText, transferLabel } from './inboxRows'
 import type { InboxView } from './InboxPage'
 import { ReviewSheet } from './ReviewSheet'
@@ -21,20 +21,39 @@ export function InboxPhone({ view, problem }: { view: InboxView; problem: ReactN
       {!empty && <NoteCard />}
       {problem}
       {view.needsYou.length > 0 && (
-        <Section title="Needs you" count={view.needsYou.length} warn>
-          {view.needsYou.map((item) => (
-            <PhoneRow key={item.transactionId} item={item} view={view} onOpen={() => setOpenId(item.transactionId)} />
-          ))}
+        <Section title="Needs you" count={view.needsYou.length} warn grouped>
+          {view.noCategory.length > 0 && (
+            <Group title="Choose category" count={view.noCategory.length}>
+              {view.noCategory.map((item) => (
+                <PhoneRow key={item.transactionId} item={item} view={view} onOpen={() => setOpenId(item.transactionId)} />
+              ))}
+            </Group>
+          )}
+          {view.prefilled.length > 0 && (
+            <Group title="Check category" count={view.prefilled.length} onConfirmAll={() => view.confirmAll(view.prefilled)}>
+              {view.prefilled.map((item) => (
+                <PhoneRow key={item.transactionId} item={item} view={view} onOpen={() => setOpenId(item.transactionId)} />
+              ))}
+            </Group>
+          )}
         </Section>
       )}
       {view.merges.length + view.duplicates.length > 0 && (
-        <Section title="Possible duplicates" count={view.merges.length + view.duplicates.length} warn>
-          {view.merges.map((item) => (
-            <MergeCard key={item.transactionId} item={item} view={view} />
-          ))}
-          {view.duplicates.map((item) => (
-            <DuplicateCard key={item.transactionId} item={item} view={view} />
-          ))}
+        <Section title="Possible duplicates" count={view.merges.length + view.duplicates.length} warn grouped>
+          {view.merges.length > 0 && (
+            <Group title="Merge with yours" count={view.merges.length}>
+              {view.merges.map((item) => (
+                <MergeCard key={item.transactionId} item={item} view={view} />
+              ))}
+            </Group>
+          )}
+          {view.duplicates.length > 0 && (
+            <Group title="Duplicates" count={view.duplicates.length}>
+              {view.duplicates.map((item) => (
+                <DuplicateCard key={item.transactionId} item={item} view={view} />
+              ))}
+            </Group>
+          )}
         </Section>
       )}
       {view.looksRight.length > 0 && (
@@ -42,7 +61,7 @@ export function InboxPhone({ view, problem }: { view: InboxView; problem: ReactN
           title="Looks right"
           count={view.looksRight.length}
           side={
-            <Button size="small" onClick={view.confirmAll}>
+            <Button size="small" onClick={() => view.confirmAll(view.looksRight)}>
               Confirm all
             </Button>
           }
@@ -58,19 +77,29 @@ export function InboxPhone({ view, problem }: { view: InboxView; problem: ReactN
   )
 }
 
-type SectionProps = { title: string; count: number; warn?: boolean; side?: ReactNode; children: ReactNode }
+/** grouped: the section holds groups, each with its own card */
+type SectionProps = { title: string; count: number; warn?: boolean; grouped?: boolean; side?: ReactNode; children: ReactNode }
 
-function Section({ title, count, warn = false, side, children }: SectionProps) {
+function Section({ title, count, warn = false, grouped = false, side, children }: SectionProps) {
   return (
-    <section aria-label={title} className="flex flex-col gap-1.5">
+    <section aria-label={title} className={'flex flex-col' + (grouped ? '' : ' gap-1.5')}>
       <div className="flex min-h-9 items-end justify-between gap-2 px-1">
         <h2 className="text-body font-semibold">
           {title} <span className={'ml-0.5 ' + (warn ? 'text-warning' : 'font-medium text-text-muted')}>{count}</span>
         </h2>
         {side}
       </div>
-      <div className={LIST_CARD}>{children}</div>
+      {grouped ? children : <div className={LIST_CARD}>{children}</div>}
     </section>
+  )
+}
+
+function Group({ children, ...heading }: ComponentProps<typeof GroupHeading> & { children: ReactNode }) {
+  return (
+    <div>
+      <GroupHeading {...heading} />
+      <div className={LIST_CARD}>{children}</div>
+    </div>
   )
 }
 

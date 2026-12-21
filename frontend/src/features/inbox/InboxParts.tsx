@@ -3,7 +3,7 @@ import { Button } from '../../design/Button'
 import { CategoryIcon } from '../../design/CategoryIcon'
 import { shortDay } from '../../design/dates'
 import { Icon } from '../../design/Icon'
-import { LIST_CARD } from '../../design/patterns'
+import { DAY_HEADER, LIST_CARD } from '../../design/patterns'
 import type { Category } from '../quick-add/useQuickAddData'
 import type { InboxView } from './InboxPage'
 import { iconOf, joinNames } from './inboxRows'
@@ -21,6 +21,22 @@ export function NoteCard() {
     <div className="flex items-start gap-2.5 rounded-lg border border-border bg-surface px-3.5 py-2.5 text-label text-text-secondary md:items-center">
       <Icon name="info" size={16} className="mt-px text-text-muted md:mt-0" />
       <span>Nothing here counts on Home or in your balances until you confirm it.</span>
+    </div>
+  )
+}
+
+/** The heading over a group of rows inside a section; one that holds Confirm all is taller */
+export function GroupHeading({ title, count, onConfirmAll }: { title: string; count: number; onConfirmAll?: () => void }) {
+  return (
+    <div className={DAY_HEADER + (onConfirmAll ? ' h-11.5! justify-between gap-2 pb-2! md:pb-1.5!' : '')}>
+      <h3>
+        {title} <span className="ml-0.5 font-medium text-text-muted">{count}</span>
+      </h3>
+      {onConfirmAll && (
+        <Button variant="secondary" size="small" onClick={onConfirmAll}>
+          Confirm all
+        </Button>
+      )}
     </div>
   )
 }

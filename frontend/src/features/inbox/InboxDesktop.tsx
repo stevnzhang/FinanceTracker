@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useState, type ComponentProps, type ReactNode } from 'react'
 import { Button } from '../../design/Button'
 import { CellButton, CellText } from '../../design/EditableCell'
 import { GroupedList } from '../../design/GroupedList'
@@ -7,7 +7,7 @@ import { Money } from '../../design/Money'
 import { LIST_CARD } from '../../design/patterns'
 import { ImportDialog } from '../import/ImportDialog'
 import { PayeeInput } from '../transactions/EditCells'
-import { AllCaughtUp, ImportButton, ItemIcon, NoteCard } from './InboxParts'
+import { AllCaughtUp, GroupHeading, ImportButton, ItemIcon, NoteCard } from './InboxParts'
 import type { InboxView } from './InboxPage'
 import { categoryGroups, choiceFor, entryLabel, existingLabel, listValue, metaText, reasonText, transferGroup, transferLabel } from './inboxRows'
 import type { InboxDuplicate, InboxItem, InboxMerge } from './useInbox'
@@ -32,19 +32,38 @@ export function InboxDesktop({ view, problem }: { view: InboxView; problem: Reac
       {problem}
       {view.needsYou.length > 0 && (
         <Section title="Needs you" count={view.needsYou.length} warn>
-          {view.needsYou.map((item) => (
-            <NeedsRow key={item.transactionId} item={item} view={view} />
-          ))}
+          {view.noCategory.length > 0 && (
+            <Group title="Choose category" count={view.noCategory.length}>
+              {view.noCategory.map((item) => (
+                <NeedsRow key={item.transactionId} item={item} view={view} />
+              ))}
+            </Group>
+          )}
+          {view.prefilled.length > 0 && (
+            <Group title="Check category" count={view.prefilled.length} onConfirmAll={() => view.confirmAll(view.prefilled)}>
+              {view.prefilled.map((item) => (
+                <NeedsRow key={item.transactionId} item={item} view={view} />
+              ))}
+            </Group>
+          )}
         </Section>
       )}
       {view.merges.length + view.duplicates.length > 0 && (
         <Section title="Possible duplicates" count={view.merges.length + view.duplicates.length} warn side="May be one you already have">
-          {view.merges.map((item) => (
-            <MergeRow key={item.transactionId} item={item} view={view} />
-          ))}
-          {view.duplicates.map((item) => (
-            <DuplicateRow key={item.transactionId} item={item} view={view} />
-          ))}
+          {view.merges.length > 0 && (
+            <Group title="Merge with yours" count={view.merges.length}>
+              {view.merges.map((item) => (
+                <MergeRow key={item.transactionId} item={item} view={view} />
+              ))}
+            </Group>
+          )}
+          {view.duplicates.length > 0 && (
+            <Group title="Duplicates" count={view.duplicates.length}>
+              {view.duplicates.map((item) => (
+                <DuplicateRow key={item.transactionId} item={item} view={view} />
+              ))}
+            </Group>
+          )}
         </Section>
       )}
       {view.looksRight.length > 0 && (
@@ -52,7 +71,7 @@ export function InboxDesktop({ view, problem }: { view: InboxView; problem: Reac
           title="Looks right"
           count={view.looksRight.length}
           side={
-            <Button onClick={view.confirmAll}>
+            <Button onClick={() => view.confirmAll(view.looksRight)}>
               Confirm all
             </Button>
           }
@@ -81,6 +100,15 @@ function Section({ title, count, warn = false, side, children }: SectionProps) {
       </div>
       {children}
     </section>
+  )
+}
+
+function Group({ children, ...heading }: ComponentProps<typeof GroupHeading> & { children: ReactNode }) {
+  return (
+    <div className="border-border [&+&]:border-t">
+      <GroupHeading {...heading} />
+      {children}
+    </div>
   )
 }
 

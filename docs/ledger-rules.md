@@ -48,7 +48,7 @@ Rules have stable numbers. Don't renumber them. Mark a retired rule **Retired** 
 - **R08 — Contributions are saving.** Money sent to a balance-tracked or untracked account (401k, IRA, brokerage) is a transfer, not an expense. It counts as saved.
 - **R09 — Payment apps are not categories.** Venmo and Zelle are accounts (if they hold a balance) or just the channel money moved through. Their money is categorized by what it was for.
 - **R10 — Income, left over and savings rate.** Income means net pay, i.e. what was deposited. **Left over** = income − expenses (net cash flow). **Saved** = net transfers into accounts marked *counts as saving* (savings, brokerage, retirement; see R08) in the period, computed as in R34. **Savings rate** = saved / income. Left over and saved are different numbers: money left in checking is not saved. If income is 0, the savings rate is shown as "—". *(D56: this definition may be refined later.)*
-- **R11 — Cash.** An ATM withdrawal is an expense in *Cash spending*. Cash you receive is recorded only when you deposit it.
+- **R11 — Cash.** With a Cash account, an ATM withdrawal is a transfer to it (R07) and what you pay in cash is spending from it. Its balance may go below zero, since you may spend cash you had before the account existed. Without one, an ATM withdrawal is an expense in *Cash spending*, and cash you receive is recorded only when you deposit it. *(D220)*
 
 ### Time and state
 - **R12 — Transaction date.** The date is when the transaction happened, stored as a calendar date with no time or time zone (`DateOnly` / `date`). Months are assigned by this date.
@@ -148,7 +148,7 @@ Result: **one** transaction of 6.50 in Restaurants.
 
 The two legs sum to 0. Not income or spending.
 
-### E08 — ATM withdrawal (R11)
+### E08 — ATM withdrawal with no Cash account (R11)
 | Date | Account | Payee | Line | Amount |
 |---|---|---|---|---|
 | 2027-01-18 | Checking | ATM | Cash spending (Expense) | −40.00 |

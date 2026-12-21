@@ -23,6 +23,9 @@ export type InboxView = {
   accounts: Account[]
   accountName: (id: string | null) => string | undefined
   needsYou: InboxItem[]
+  /** Needs you split by what the server suggested, so a row stays put when you pick for it */
+  noCategory: InboxItem[]
+  prefilled: InboxItem[]
   looksRight: InboxItem[]
   duplicates: InboxDuplicate[]
   /** Waiting imports that may be one of your own entries; shown with the duplicates, first */
@@ -35,7 +38,8 @@ export type InboxView = {
   choose: (id: string, choice: Choice) => void
   /** Confirms one item with its category or account, or with the choice given */
   confirm: (item: InboxItem, choice: Choice | null) => void
-  confirmAll: () => void
+  /** Confirms each of these that has a category or account */
+  confirmAll: (items: InboxItem[]) => void
   keep: (item: InboxDuplicate) => void
   remove: (item: InboxDuplicate) => void
   merge: (item: InboxMerge, entry: YourEntry) => void
@@ -82,8 +86,9 @@ export function InboxPage() {
       const message = sameChoice(choice, suggested.get(item.transactionId) ?? null) ? `Confirmed ${item.payeeName}` : `${item.payeeName} · ${what}, saved for next time`
       void actions.confirm([{ transactionId: item.transactionId, payeeName: item.payeeName, ...choice }], message)
     }
-    const confirmAll = () => {
-      const lines = looksRight.flatMap((i) => {
+    const unfilled = new Set(data.needsYou.filter((i) => !choiceOf(i)).map((i) => i.transactionId))
+    const confirmAll = (items: InboxItem[]) => {
+      const lines = items.flatMap((i) => {
         const choice = choiceOf(i)
         return choice ? [{ transactionId: i.transactionId, payeeName: i.payeeName, ...choice }] : []
       })
@@ -97,6 +102,8 @@ export function InboxPage() {
       accounts: allAccounts,
       accountName,
       needsYou,
+      noCategory: needsYou.filter((i) => unfilled.has(i.transactionId)),
+      prefilled: needsYou.filter((i) => !unfilled.has(i.transactionId)),
       looksRight,
       duplicates: data.duplicates,
       merges: data.merges,

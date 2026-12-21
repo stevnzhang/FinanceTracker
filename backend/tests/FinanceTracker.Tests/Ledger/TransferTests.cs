@@ -1,13 +1,30 @@
 using System.Net;
 using FinanceTracker.Api.Modules.Ledger.Domain;
+using FinanceTracker.Api.Modules.Ledger.Features.ManageTransactions;
 using FinanceTracker.Api.Modules.Ledger.Features.ManageTransfers;
 using FinanceTracker.Tests.Platform;
+using FinanceTracker.Tests.Reporting;
 
 namespace FinanceTracker.Tests.Ledger;
 
 [Collection("Api")]
 public class TransferTests(ApiFixture fixture)
 {
+    [Fact]
+    public async Task R11_An_ATM_withdrawal_moves_money_to_cash_which_may_go_below_zero()
+    {
+        using var api = await fixture.CreateSignedInBrowserAsync();
+        var checking = await api.CreateAccountAsync();
+        var cash = await api.CreateAccountAsync(LedgerApi.NewAccount(LedgerApi.Unique("Cash")) with { Type = AccountType.Cash });
+
+        var withdrawal = await api.CreateTransferAsync(checking.Id, cash.Id, 40.00m);
+        // Spends more than was withdrawn, out of cash from before the account existed
+        await api.SendOkAsync<TransactionResponse>(HttpMethod.Post, "/api/transactions", LedgerApi.NewTransaction(cash.Id, -55.00m));
+
+        var balances = await api.BalancesAsync(withdrawal.Date);
+        Assert.Equal(-15.00m, balances.Accounts.Single(a => a.AccountId == cash.Id).Balance);
+    }
+
     [Fact]
     public async Task R07_A_card_payment_is_two_opposite_legs_sharing_one_transfer()
     {

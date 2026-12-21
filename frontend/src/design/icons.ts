@@ -63,6 +63,7 @@ export const ICONS = {
   savings: ['M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 6.5v11M14.8 9.3c0-1.2-1.2-2.1-2.8-2.1s-2.8.9-2.8 2.1c0 2.8 5.6 1.5 5.6 4.3 0 1.2-1.2 2.2-2.8 2.2s-2.8-1-2.8-2.2'],
   cash: ['M2 7h20v10H2zM12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM6 12h.01M18 12h.01'],
   growth: ['M3 17l6-6 4 4 8-8M15 7h6v6'],
+  brokerage: ['M4 20h16M7 20v-7M12 20V5M17 20v-10'],
 } as const
 
 export type IconName = keyof typeof ICONS

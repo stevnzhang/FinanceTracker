@@ -58,6 +58,19 @@ public class InboxTests(ApiFixture fixture)
     private static UndoConfirmRequest ToUndo(ConfirmResponse r) => new(r.TransactionIds, r.CreatedPayeeIds, r.UsualChanges, r.BankNameChanges, r.Transfers);
 
     [Fact]
+    public async Task R40_Rows_in_a_section_sort_by_payee_then_newest_first()
+    {
+        var (api, account, _, header) = await ArrangeAsync();
+        var token = Token();
+        var (first, last) = ($"AAA{token} SHOP", $"ZZZ{token} SHOP");
+
+        await ImportAsync(api, account, header, $"1/5/2054,{last},-5.00,a", $"1/2/2054,{first},-6.00,b", $"1/4/2054,{first},-7.00,c");
+
+        var mine = (await InboxAsync(api)).NeedsYou.Where(i => i.AccountId == account).ToList();
+        Assert.Equal([-7.00m, -6.00m, -5.00m], mine.Select(i => i.Amount));
+    }
+
+    [Fact]
     public async Task R40_Items_are_sorted_into_sections_by_how_sure_the_app_is()
     {
         var (api, account, _, header) = await ArrangeAsync();
@@ -92,7 +105,7 @@ public class InboxTests(ApiFixture fixture)
         Assert.Equal(fresh[..1] + fresh[1..].ToLowerInvariant() + " Market Ferry Bldg", bank.PayeeName);
         var none = needs.Single(i => i.Description.StartsWith(unknown));
         Assert.Equal((null, true, null, SuggestionReason.NewPayee), (none.PayeeId, none.NewPayee, none.CategoryId, none.Reason));
-        Assert.Equal(needs.OrderByDescending(i => i.Date).Select(i => i.TransactionId), needs.Select(i => i.TransactionId));
+        Assert.Equal(needs.OrderBy(i => i.PayeeName, StringComparer.OrdinalIgnoreCase).Select(i => i.TransactionId), needs.Select(i => i.TransactionId));
         Assert.DoesNotContain(inbox.Duplicates, d => d.AccountId == account);
         Assert.DoesNotContain(await api.PayeesAsync(), p => p.Name == none.PayeeName);
     }

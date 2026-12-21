@@ -29,7 +29,7 @@ public static class InboxEndpoints
         api.MapGet("/transactions/{transactionId:guid}/bank-record", GetBankRecord).WithName("GetBankRecord").WithTags("Inbox");
     }
 
-    /// <summary>Every waiting import of a file not undone, newest first, in the section it belongs to; payees and categories are worked out now</summary>
+    /// <summary>Every waiting import of a file not undone, in the section it belongs to, by payee then newest first; payees and categories are worked out now</summary>
     private static async Task<Ok<InboxResponse>> GetInbox(
         AppDbContext db, LedgerInbox ledger, LedgerImports imports, MergeFinder finder, TimeProvider clock, CancellationToken ct)
     {
@@ -76,7 +76,7 @@ public static class InboxEndpoints
         var duplicates = new List<InboxDuplicate>();
         var merges = new List<InboxMerge>();
         var looksRight = new List<InboxItem>();
-        foreach (var (item, s, existing, _) in rows)
+        foreach (var (item, s, existing, _) in rows.OrderBy(r => r.Item.PayeeName, StringComparer.OrdinalIgnoreCase))
         {
             if (existing is not null)
                 duplicates.Add(new InboxDuplicate(item.TransactionId, item.AccountId, item.AccountName, item.Date, item.Amount, item.Description,

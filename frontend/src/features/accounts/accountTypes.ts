@@ -12,7 +12,7 @@ const TYPES: Record<AccountType, { label: string; icon: IconName }> = {
   Savings: { label: 'Savings', icon: 'savings' },
   Cash: { label: 'Cash', icon: 'cash' },
   PaymentApp: { label: 'Payment app', icon: 'phone' },
-  Brokerage: { label: 'Brokerage', icon: 'growth' },
+  Brokerage: { label: 'Brokerage', icon: 'brokerage' },
   Retirement: { label: 'Retirement', icon: 'growth' },
   Loan: { label: 'Loan', icon: 'receipt' },
   Other: { label: 'Other', icon: 'misc' },
@@ -36,6 +36,7 @@ export const TYPE_CHOICES: TypeChoice[] = [
   { type: 'Savings', class: 'Asset', trackedBy: 'Balance', countsAsSaving: true, placeholder: 'e.g. High-yield savings' },
   { type: 'Cash', class: 'Asset', trackedBy: 'Transactions', countsAsSaving: false, placeholder: 'e.g. Wallet' },
   { type: 'PaymentApp', class: 'Asset', trackedBy: 'Transactions', countsAsSaving: false, placeholder: 'e.g. Venmo' },
+  { type: 'Brokerage', class: 'Asset', trackedBy: 'Balance', countsAsSaving: true, placeholder: 'e.g. Robinhood' },
   { type: 'Retirement', class: 'Asset', trackedBy: 'Balance', countsAsSaving: true, placeholder: 'e.g. 401k' },
   { type: 'Other', class: null, trackedBy: 'Transactions', countsAsSaving: false, placeholder: 'Name it' },
 ]

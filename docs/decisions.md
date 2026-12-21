@@ -8,7 +8,7 @@ Everything the owner has decided, so no session asks twice. **Search it (Grep fo
 - One line per entry, only the decision and its reason. Detailed behavior goes in `ledger-rules.md`, `product.md`, `design.md` or `architecture.md`, with a pointer here.
 - When a new decision replaces an old one, delete the old entry and add its ID to **Retired IDs**; when it replaces part of one, remove that part and point to the new entry.
 
-**Retired IDs** (replaced, entry removed): D23 → D77 · D41 → D45 · D50 → D70 · D73, D76 → D77. Working preferences D36–D40, D107, D108, D121, D129, D130, D140, D181 and lessons L01–L05 moved to `CLAUDE.md`.
+**Retired IDs** (replaced, entry removed): D23 → D77 · D41 → D45 · D50 → D70 · D73, D76 → D77 · D25 → D220. Working preferences D36–D40, D107, D108, D121, D129, D130, D140, D181 and lessons L01–L05 moved to `CLAUDE.md`.
 
 ---
 
@@ -20,7 +20,6 @@ Everything the owner has decided, so no session asks twice. **Search it (Grep fo
 - **D21** Bank sync (Plaid or SimpleFIN) is the long-term main data source; until then, CSV import + manual entry. *Automatic updates matter more than manual entry on the phone.*
 - **D22** Income = net pay, the deposit amount (R10). *Matches bank data; a gross breakdown can come later.*
 - **D24** Contributions to investment/retirement accounts are transfers and count as saved (R08). *Not spending.*
-- **D25** No Cash account; an ATM withdrawal is an expense in *Cash spending* (R11). *Rarely uses cash.*
 - **D26** Cashback and rewards → *Rewards* (Income) (R24). *Shows what cards earn.*
 - **D27** Monthly category budgets are **Should**, not Must. *Set limits from a few months of real data.*
 - **D28** Recurring transactions and transfers are **Should**.
@@ -136,13 +135,16 @@ Everything the owner has decided, so no session asks twice. **Search it (Grep fo
 - **D94** Phone Settings: a list of sections, tap to open (no keyboard shortcuts). Editing a category opens its own screen with Cancel and Save. A payee's usual category is picked from circle buttons (Spending and Income cards) and saves on tap. Payees show no "set by" history. **Merging a category always confirms** in a popup saying what moves, on both devices. *Merging is big; everything else is one tap.*
 - **D95** Login is password only, "Keep me signed in" on by default (90 days); 5 wrong tries pause sign-in 15 minutes; Caps Lock warning; Show/Hide. No email reset: a command on the PC resets it.
 - **D97** Phone Settings is a ⚙ at the top right of every tab. Phone Home gets the usual-month and usual-by-today chart lines and an "All" link on Accounts. Phone Inbox has no hint lines and no Import CSV. *Settings was hard to find.*
-- **D123** **Add account form** (approved mockups on the canvas's Accounts page): type picked from round icons (Checking, Credit card, Savings, Cash, Payment app, Retirement, Other; the type decides asset or liability, only Other asks). Fields: name, optional **last 4 digits** (shown next to the name), bank. Accounts tracked by transactions take a starting balance and date (today by default; a card's typed as the amount owed, no minus). Savings and Retirement are tracked by balance in v1, take no starting balance and the form says why; "counts as saving" is on by default for them. Hints are one short line; currency and "manual only" aren't shown.
+- **D123** **Add account form** (approved mockups on the canvas's Accounts page): type picked from round icons (Checking, Credit card, Savings, Cash, Payment app, Brokerage, Retirement, Other; the type decides asset or liability, only Other asks). Fields: name, optional **last 4 digits** (shown next to the name), bank. Accounts tracked by transactions take a starting balance and date (today by default; a card's typed as the amount owed, no minus). Savings, Brokerage and Retirement are tracked by balance in v1, take no starting balance and the form says why; "counts as saving" is on by default for them. Hints are one short line; currency and "manual only" aren't shown.
 - **D125** The Accounts summary shows **After paying your card** (net worth), **Balance** (asset accounts; an overdrawn one lowers it) and **Owed on cards** (R36), all from the server.
 - **D134** An overpaid card shows a negative "You owe" (−$4.75), no special wording. *Rare: the statement is paid in full.*
 - **D135** Placeholder screens keep their "built in M#" note until built.
 - **D215** **Editing account details** (approved mockups AcctEditDesk / AcctEditPhone): desktop Settings tab gets Name, Last 4 digits, Bank, Starting balance ("Starting amount owed" on a liability) and Starting date as cells that change in place like Transactions (D156), each save a toast with Undo; phone gets one **Account details ›** row ("Starts Jan 29 at $5,520.00") opening the usual edit screen, saved as one PUT with one Undo toast. Accounts tracked by their balance hide the starting rows, the start fix and Adjust; an archived account shows every value as plain text. A phone row per field, each opening its own form, was rejected. *Consistency with each device's existing patterns, fewer taps, no form per field.*
 - **D216** **Adjust balance pulled forward from F-REC-01** (R21): type the real balance, a live line shows the adjustment, Save adds a *Balance adjustment* dated today in the app's time zone. Desktop: the row opens into a box; phone: its own edit screen. Full reconciliation stays a Should. *The real accounts need a way to match the bank now.*
 - **D217** **One-tap start fix** (R43): a `warning` row "Starts after your oldest transaction, Jan 2" with **Start Jan 1** moves the opening balance before the oldest confirmed transaction and lowers it by what lies before the old start. Confirmed transactions only, so it appears once older history is confirmed. *Imported history before the start date counted twice in the balance.*
+- **D218** **The Inbox groups similar rows**: Needs you splits into **Choose category** and **Check category** (category prefilled, its own **Confirm all**, up to D213's 5,000); Possible duplicates into **Merge with yours**, then **Duplicates**. Rows sort by the suggested payee, then newest first, worked out on the server. A row's group follows the suggestion, not your unsaved pick. *Like rows together can be checked in one pass.*
+- **D219** **Deletes stay soft** (R19): a removed record keeps its row with `DeletedAt` set. *Undo and the history keep working.*
+- **D220** **A Cash account** (R11): an ATM withdrawal is a transfer into it, and its balance may go below zero. *Cash from before was never recorded.*
 - **D159** The line under an account's name shows type, institution and "archived", not "counts as saving" (that stays in its details).
 
 ### Import and Inbox (M5)

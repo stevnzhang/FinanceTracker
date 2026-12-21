@@ -1,4 +1,5 @@
 import type { Account } from '../../features/accounts/accountTypes'
+import { GroupHeading } from '../../features/inbox/InboxParts'
 import { useToday } from '../../features/ledger/useLedger'
 import type { Category, Payee } from '../../features/quick-add/useQuickAddData'
 import { TransactionListRow, TransactionTableHeader, TransactionTableRow, type RowNames } from '../../features/transactions/TransactionRow'
@@ -94,6 +95,12 @@ export function PatternsSection() {
         <TransactionListDemo />
         <Labelled label="Inbox badge · the number waiting, on the Inbox place in the sidebar and tab bar">
           <span className={NAV_BADGE}>12</span>
+        </Labelled>
+        <Labelled label="Inbox group heading · the day header's look over a group of rows; taller when it holds that group's Confirm all" stretch>
+          <div>
+            <GroupHeading title="Choose category" count={3} />
+            <GroupHeading title="Check category" count={3} onConfirmAll={() => {}} />
+          </div>
         </Labelled>
         <Labelled label="Import tags · for the unusual only; an already imported row has its amount struck through and muted" stretch>
           <div className="flex flex-col rounded-lg border border-border bg-surface">

@@ -165,7 +165,7 @@ function AddAccountForm({ onClose, onAdded }: Omit<AddAccountDialogProps, 'open'
             </div>
           </div>
           <span className="text-caption text-text-muted">
-            {owes ? 'What you owe that day; 0 if paid off.' : 'What your bank shows that day.'}
+            {owes ? 'What you owe that day; 0 if paid off.' : choice.type === 'Cash' ? 'What you have that day.' : 'What your bank shows that day.'}
           </span>
         </div>
       ) : (
