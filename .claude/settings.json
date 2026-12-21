@@ -1,4 +1,5 @@
 {
+  "model": "opusplan",
   "enabledPlugins": {
     "superpowers@anthropic-plugin-directory": false,
     "frontend-design@anthropic-plugin-directory": false

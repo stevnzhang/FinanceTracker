@@ -8,7 +8,7 @@ public static class Amounts
     /// <summary>The amount, or null when blank; throws ImportFileException for anything else that is not an amount</summary>
     public static decimal? Parse(string? text)
     {
-        var s = text?.Trim() ?? "";
+        var s = text?.Replace("$", "").Trim() ?? "";
         if (s.Length == 0)
             return null;
 
@@ -23,7 +23,7 @@ public static class Amounts
             negative ^= s[0] != '+';
             s = s[1..].Trim();
         }
-        s = s.Replace("$", "").Replace(",", "").Replace(" ", "");
+        s = s.Replace(",", "").Replace(" ", "");
 
         const NumberStyles style = NumberStyles.AllowDecimalPoint;
         if (s.Length == 0 || !decimal.TryParse(s, style, CultureInfo.InvariantCulture, out var value))

@@ -8,7 +8,7 @@ namespace FinanceTracker.Api.Modules.Ingestion.Features.Inbox;
 
 public static class InboxEndpoints
 {
-    private const int MaxConfirm = 500;
+    private const int MaxConfirm = 5000;
 
     // The session cookie is SameSite=Strict, so JSON posts need no antiforgery token
     public static void MapInboxEndpoints(this IEndpointRouteBuilder api)
@@ -189,9 +189,7 @@ public static class InboxEndpoints
         if (!await IsWaitingAsync(inbox, transactionId, ct))
             return Problem("transactionId", "That transaction isn't waiting for review");
 
-        // The database keeps microseconds, so the time handed back must too
-        var now = clock.GetUtcNow();
-        now = new DateTimeOffset(now.Ticks - now.Ticks % 10, TimeSpan.Zero);
+        var now = Truncated(clock.GetUtcNow());
         await ledger.RemoveImportedAsync([transactionId], now, ct);
         await db.SaveChangesAsync(ct);
         return TypedResults.Ok(new RemoveResponse(now));

@@ -38,19 +38,11 @@ public sealed class LedgerImports(AppDbContext db)
         var account = await db.Set<Account>().SingleOrDefaultAsync(a => a.Id == accountId, ct)
             ?? throw new LedgerRuleException("accountId", "That account doesn't exist");
 
-        var dates = lines.Select(l => l.Date).Distinct().ToList();
-        var next = (await db.Set<Transaction>()
-                .Where(t => dates.Contains(t.Date))
-                .GroupBy(t => t.Date)
-                .Select(g => new { Date = g.Key, Last = g.Max(t => t.DayOrder) })
-                .ToListAsync(ct))
-            .ToDictionary(x => x.Date, x => x.Last + 1);
-        foreach (var added in db.ChangeTracker.Entries<Transaction>().Where(e => e.State == EntityState.Added).Select(e => e.Entity))
-            next[added.Date] = Math.Max(next.GetValueOrDefault(added.Date), added.DayOrder + 1);
-
+        var next = new Dictionary<DateOnly, int>();
         foreach (var line in lines)
         {
-            var order = next.GetValueOrDefault(line.Date);
+            if (!next.TryGetValue(line.Date, out var order))
+                order = await LedgerQueries.NextDayOrderWithPendingAsync(db, line.Date);
             next[line.Date] = order + 1;
             db.Add(Transaction.CreateImported(line.TransactionId, account, line.Date, line.Amount, order));
         }

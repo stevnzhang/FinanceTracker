@@ -53,6 +53,17 @@ internal static class LedgerQueries
             .ToDictionaryAsync(t => t.AccountId);
     }
 
+    /// <summary>The date of each listed account's oldest confirmed transaction besides its opening balance</summary>
+    public static async Task<Dictionary<Guid, DateOnly>> OldestTransactionDatesAsync(AppDbContext db, IReadOnlyCollection<Guid> accountIds)
+    {
+        var opening = await BuiltInCategoryAsync(db, CategoryRole.OpeningBalance);
+        return await db.Set<Transaction>()
+            .Where(t => accountIds.Contains(t.AccountId) && !t.IsWaiting && !t.AllLines.Any(l => l.CategoryId == opening.Id))
+            .GroupBy(t => t.AccountId)
+            .Select(g => new { g.Key, Oldest = g.Min(t => t.Date) })
+            .ToDictionaryAsync(x => x.Key, x => x.Oldest);
+    }
+
     /// <summary>The listed accounts with any transaction besides their opening balance, including transfers into them</summary>
     public static async Task<HashSet<Guid>> AccountsWithHistoryAsync(AppDbContext db, IReadOnlyCollection<Guid> accountIds)
     {

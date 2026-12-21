@@ -1,5 +1,5 @@
 // Screenshots app pages at iPhone and desktop size from a throwaway copy of the app filled with the test ledger
-// Usage: node scripts/ui-check.mjs [--phone|--desktop] inbox transactions accounts/<id> home ...
+// Usage: node scripts/ui-check.mjs [--phone|--desktop] [--click "<text>" ...] inbox transactions accounts/<id> home ...
 import { spawn, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
@@ -18,7 +18,9 @@ const CHROME = ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Pro
 
 const args = process.argv.slice(2);
 // Pages are given without a leading slash, which Git Bash would turn into a file path
-const routes = args.filter(a => !a.startsWith('--')).map(a => a === 'home' ? '/' : '/' + a.replace(/^\/+/, ''));
+// Each --click presses the first visible tab, menu item, button or link (in that order) whose text or label starts with it, in order, before the screenshot
+const clicks = args.flatMap((a, i) => a === '--click' ? [args[i + 1]] : []);
+const routes = args.filter((a, i) => !a.startsWith('--') && args[i - 1] !== '--click').map(a => a === 'home' ? '/' : '/' + a.replace(/^\/+/, ''));
 const layouts = args.includes('--phone') ? ['phone'] : args.includes('--desktop') ? ['desktop'] : ['phone', 'desktop'];
 if (!routes.length) fail('Give at least one page, e.g. node scripts/ui-check.mjs inbox');
 
@@ -215,6 +217,17 @@ async function openBrowser() {
   return { send, on: l => listeners.push(l) };
 }
 
+// A real pointer press and release, as a person clicks, so menus and focus behave as in use
+async function click(browser, text, errors) {
+  const find = `(() => { const t = ${JSON.stringify(text)}; const el = ['[role=tab]', '[role=menuitem]', '[role=option]', 'button', 'a'].flatMap(q => [...document.querySelectorAll(q)])
+    .find(e => e.offsetParent !== null && (e.textContent.trim().startsWith(t) || (e.getAttribute('aria-label') ?? '').startsWith(t)));
+    if (!el) return null; el.scrollIntoView({ block: 'center' }); const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`;
+  const { result } = await browser.send('Runtime.evaluate', { expression: find, returnByValue: true });
+  if (!result.value) return errors.push(`nothing to click reads "${text}"`);
+  for (const type of ['mousePressed', 'mouseReleased']) await browser.send('Input.dispatchMouseEvent', { type, ...result.value, button: 'left', clickCount: 1 });
+  await sleep(500);
+}
+
 async function screenshot(browser, base, route, layout, errors) {
   const metrics = LAYOUTS[layout];
   await browser.send('Emulation.setDeviceMetricsOverride', metrics);
@@ -229,6 +242,7 @@ async function screenshot(browser, base, route, layout, errors) {
   const started = Date.now();
   while (Date.now() - started < 15000 && (inFlight > 0 || Date.now() - lastActivity < 800)) await sleep(100);
   await sleep(300); // lets transitions finish
+  for (const text of clicks) await click(browser, text, errors);
   const { data } = await browser.send('Page.captureScreenshot', { format: 'png' });
   const file = path.join(work, `${route.replace(/\W+/g, '-').replace(/^-|-$/g, '') || 'home'}-${layout}.png`);
   fs.writeFileSync(file, Buffer.from(data, 'base64'));

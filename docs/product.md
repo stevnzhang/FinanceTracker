@@ -31,7 +31,7 @@ MoSCoW applies to the **budgeting release**. Every feature has a stable ID; test
 ### Must (budgeting v1)
 | ID | Feature |
 |---|---|
-| F-ACC-01 | Accounts: name, type (checking/savings/credit card/cash/Venmo…), Asset/Liability class, institution, currency, "counts as saving" flag (R10), "manual only" flag (R31), archive at zero balance, delete while it has no transactions besides its opening balance |
+| F-ACC-01 | Accounts: name, type (checking/savings/credit card/cash/Venmo…), Asset/Liability class, institution, currency, "counts as saving" flag (R10), "manual only" flag (R31), archive at zero balance, delete while it has no transactions besides its opening balance; name, last 4, bank, starting balance and date editable (D215) |
 | F-CAT-01 | Categories, managed in Settings: add, rename, pick an icon, kind (Income/Expense/Transfer/Equity), fixed/flexible flag on Expense categories (R05), archive the ones you don't use (hidden from pickers, history kept), merge (R17) |
 | F-PAY-01 | Payees: create, rename, merge, default category |
 | F-RUL-01 | Categorization rules: ordered, deterministic, match on description → payee and/or category; never override manual choices |
@@ -70,7 +70,7 @@ MoSCoW applies to the **budgeting release**. Every feature has a stable ID; test
 | F-CMP-01 | Spending compared with your own average/median, not just last month |
 | F-TAG-01 | Tags across categories (e.g. "Japan trip 2027") |
 | F-TXN-02 | Split screen: divide one transaction across several categories (the data model supports splits from v1; only the screen waits) |
-| F-REC-01 | Reconciliation: cleared/reconciled status, statement matching, balance adjustment |
+| F-REC-01 | Reconciliation: cleared/reconciled status, statement matching, balance adjustment (Adjust balance built early, D216) |
 
 ### Could (budgeting, nice to have)
 | ID | Feature |
@@ -120,7 +120,7 @@ Each milestone ends with something usable or verifiable.
 | M3 | Ledger core (**done 2026-12-14**, D118) | Accounts, categories, payees, transactions (split-ready lines), transfers, change log; the test ledger (ledger-rules §4) passes |
 | M4 | Transaction UI (**done 2026-12-17**, D172) | Quick add (spending, income and transfers), transaction list, search/filter, detail panel, Accounts screen without import (D119); adding a transaction takes under 10 seconds |
 | M5 | Import | CSV mapping profiles, dedupe review, Review inbox, provisional merge, transfer matching, batch undo |
-| M6 | Settings | Every Settings section from the approved mockups, desktop and phone: Categories, Payees & auto-categorize, Data & backups, Sign-in & security, General, Keyboard shortcuts (D92–D94, D97, D119) |
+| M6 | Settings | Every Settings section from the approved mockups, desktop and phone: Categories, Payees & auto-categorize, Data & backups (newest backup's time, warning when over 2 days old, D214), Sign-in & security, General, Keyboard shortcuts (D92–D94, D97, D119) |
 | M7 | Dashboard | All F-DSH features; one month's totals match my real statements (checked by eye) |
 | M8 | Review | Audit the entire application against our docs to ensure that it matches, list anything that doesn't match for review |
 | M9 | v1 in daily use | Installed on the iPhone, export works, used daily for 2 weeks, sheet retired |

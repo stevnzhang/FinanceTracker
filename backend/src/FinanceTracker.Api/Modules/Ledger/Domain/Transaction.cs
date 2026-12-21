@@ -221,6 +221,30 @@ public sealed partial class Transaction : Record
         SetSingleLine(Lines.Single().CategoryId!.Value);
     }
 
+    /// <summary>Moves the opening balance to the day before the oldest confirmed transaction, less what lies before the old start, so today's balance stays as entered</summary>
+    public void StartBeforeHistory(Account account, DateOnly? oldest, decimal amountBeforeStart, int nextDayOrder)
+    {
+        if (oldest is not { } first || first >= Date)
+            throw new LedgerRuleException("id", "Nothing confirmed is older than the account's start");
+        UpdateOpeningBalance(account, new OpeningBalance(Amount - amountBeforeStart, first.AddDays(-1)), nextDayOrder);
+    }
+
+    /// <summary>Closes the gap between the balance as of today and the real one; never income or spending</summary>
+    public static Transaction CreateBalanceAdjustment(
+        Guid id, Account account, decimal realBalance, decimal balanceToday, DateOnly today, Category adjustmentCategory, int nextDayOrder)
+    {
+        if (adjustmentCategory.Role != CategoryRole.BalanceAdjustment)
+            throw new InvalidOperationException("An adjustment uses the built-in Balance adjustment category");
+
+        var transaction = new Transaction { Id = id };
+        transaction.Place(account, today, nextDayOrder);
+        transaction.Amount = Money.Cents(realBalance, "balance") - balanceToday;
+        if (transaction.Amount == 0)
+            throw new LedgerRuleException("balance", "That is already the balance");
+        transaction.SetSingleLine(adjustmentCategory.Id);
+        return transaction;
+    }
+
     public bool IsOpeningBalance(IReadOnlyDictionary<Guid, Category> categories) =>
         Lines.Any(l => l.CategoryId is { } id && categories.TryGetValue(id, out var category) && category.Role == CategoryRole.OpeningBalance);
 

@@ -15,6 +15,7 @@ import { useToast } from '../../design/useToast'
 import { ImportDialog } from '../import/ImportDialog'
 import { useAccountImports, useImportActions, useImportFormats } from '../import/useImport'
 import { useAccounts, useCategories, usePayees, useTimeZone, useToday } from '../ledger/useLedger'
+import { AdjustRow, DesktopDetailRows, PhoneDetailsRow, StartFixRow } from './AccountEditing'
 import { AddAccountDialog } from './AddAccountDialog'
 import { accountKind, mask, typeIcon, type Account } from './accountTypes'
 import { useAccountActions, useBalances, useRecentTransactions } from './useAccountData'
@@ -256,7 +257,7 @@ function AccountDetail({ account: a, balance, accounts, run }: DetailProps) {
           value={tab}
           onChange={setTab}
         />
-        <div className="overflow-hidden rounded-lg border border-border bg-surface md:rounded-none md:border-0">
+        <div className="overflow-hidden rounded-lg border border-border bg-surface md:overflow-visible md:rounded-none md:border-0">
           {tab === 'activity' ? (
             <RecentActivity account={a} accounts={accounts} />
           ) : tab === 'imports' ? (
@@ -396,10 +397,8 @@ function AccountSettings({ account: a, balance, run }: { account: Account; balan
   }
 
   const setSaving = async (on: boolean) => {
-    if (await run(() => actions.setCountsAsSaving(a, on)))
-      toast(on ? `${a.name} counts as saving` : `${a.name} no longer counts as saving`, () =>
-        void run(() => actions.setCountsAsSaving(a, !on)),
-      )
+    if (await run(() => actions.update(a, { countsAsSaving: on })))
+      toast(on ? `${a.name} counts as saving` : `${a.name} no longer counts as saving`, () => void run(() => actions.update(a, {})))
   }
   const archive = async () => {
     if (await run(() => actions.archive(a.id))) toast(`Archived ${a.name}`, () => void run(() => actions.restore(a.id)))
@@ -418,6 +417,9 @@ function AccountSettings({ account: a, balance, run }: { account: Account; balan
 
   return (
     <div className="flex flex-col">
+      {desktop ? <DesktopDetailRows account={a} run={run} /> : <PhoneDetailsRow account={a} run={run} />}
+      <StartFixRow account={a} run={run} />
+      {balance !== null && <AdjustRow account={a} balance={balance} run={run} desktop={desktop} />}
       <label className={SETTINGS_ROW + ' cursor-pointer'}>
         <span className="text-text-muted">Counts as saving</span>
         <Checkbox checked={a.countsAsSaving} onChange={(on) => void setSaving(on)} />

@@ -7,6 +7,7 @@ import { ledgerKeys } from '../ledger/useLedger'
 import type { Account } from './accountTypes'
 
 type CreateAccount = components['schemas']['CreateAccountRequest']
+type UpdateAccount = components['schemas']['UpdateAccountRequest']
 
 const RECENT_DAYS = 90
 const RECENT_COUNT = 5
@@ -56,10 +57,26 @@ export function useAccountActions() {
       checked(await api.POST('/api/accounts/{id}/restore', path(id)))
       await refresh()
     },
-    setCountsAsSaving: async (a: Account, countsAsSaving: boolean) => {
-      const { id, name, type, class: accountClass, institution, manualOnly, trackedBy, openingBalance, openingDate, lastFour } = a
-      const body = { name, type, class: accountClass, institution, countsAsSaving, manualOnly, trackedBy, openingBalance, openingDate, lastFour }
+    /** Saves the account as given with the patch applied; update(a, {}) puts back a snapshot, which is how Undo works */
+    update: async (a: Account, patch: Partial<UpdateAccount>) => {
+      const { id, name, type, class: accountClass, institution, countsAsSaving, manualOnly, trackedBy, openingBalance, openingDate, lastFour } = a
+      const body = { name, type, class: accountClass, institution, countsAsSaving, manualOnly, trackedBy, openingBalance, openingDate, lastFour, ...patch }
       checked(await api.PUT('/api/accounts/{id}', { ...path(id), body }))
+      await refresh()
+    },
+    startBeforeHistory: async (id: string) => {
+      const started = checked(await api.POST('/api/accounts/{id}/start-before-history', path(id)))
+      await refresh()
+      return started
+    },
+    /** Balance is signed as stored, so what a card owes is negative */
+    adjust: async (id: string, balance: number) => {
+      const added = checked(await api.POST('/api/accounts/{id}/adjust', { ...path(id), body: { id: crypto.randomUUID(), balance } }))
+      await refresh()
+      return added
+    },
+    removeTransaction: async (id: string) => {
+      checked(await api.DELETE('/api/transactions/{id}', path(id)), true)
       await refresh()
     },
   }

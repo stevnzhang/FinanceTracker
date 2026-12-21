@@ -22,6 +22,9 @@ export const FORM_ROW = 'flex min-h-16 items-center gap-2 px-2.5 py-1.5'
 
 export const FORM_ROW_LABEL = 'w-20 shrink-0 pl-1 text-body text-text-muted'
 
+/** FORM_ROW_LABEL for longer labels, such as "Starting amount owed" */
+export const FORM_ROW_LABEL_WIDE = 'w-32 shrink-0 pl-1 text-body text-text-muted'
+
 /** The count on the Inbox place in the sidebar and tab bar */
 export const NAV_BADGE = 'rounded-full bg-accent px-1.5 py-px text-micro font-semibold text-on-accent'
 

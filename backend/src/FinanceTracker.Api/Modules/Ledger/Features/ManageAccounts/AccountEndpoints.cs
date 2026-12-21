@@ -9,12 +9,17 @@ namespace FinanceTracker.Api.Modules.Ledger.Features.ManageAccounts;
 public sealed record AccountResponse(
     Guid Id, string Name, AccountType Type, AccountClass Class, string? Institution, string Currency,
     bool CountsAsSaving, bool ManualOnly, TrackedBy TrackedBy, bool Archived, decimal? OpeningBalance, DateOnly? OpeningDate,
-    string? LastFour, bool HasHistory)
+    string? LastFour, bool HasHistory, DateOnly? OldestTransactionDate)
 {
-    public static AccountResponse From(Account a, Transaction? opening, bool hasHistory) =>
+    public static AccountResponse From(Account a, Transaction? opening, bool hasHistory, DateOnly? oldest) =>
         new(a.Id, a.Name, a.Type, a.Class, a.Institution, a.Currency, a.CountsAsSaving, a.ManualOnly, a.TrackedBy, a.ArchivedAt is not null,
-            opening?.Amount, opening?.Date, a.LastFour, hasHistory);
+            opening?.Amount, opening?.Date, a.LastFour, hasHistory, oldest);
 }
+
+/// <summary>Id makes a retry safe; Balance is signed as stored, so what a card owes is negative</summary>
+public sealed record AdjustBalanceRequest(Guid Id, decimal Balance);
+
+public sealed record AdjustmentResponse(Guid Id, decimal Amount);
 
 public sealed record CreateAccountRequest(
     Guid Id, string Name, AccountType Type, AccountClass Class, string? Institution, string Currency,
@@ -36,6 +41,8 @@ public static class AccountEndpoints
         accounts.MapPost("/{id:guid}/archive", ArchiveAccount).WithName("ArchiveAccount");
         accounts.MapPost("/{id:guid}/restore", RestoreAccount).WithName("RestoreAccount");
         accounts.MapDelete("/{id:guid}", DeleteAccount).WithName("DeleteAccount");
+        accounts.MapPost("/{id:guid}/start-before-history", StartBeforeHistory).WithName("StartBeforeHistory");
+        accounts.MapPost("/{id:guid}/adjust", AdjustBalance).WithName("AdjustBalance");
     }
 
     private static async Task<Ok<List<AccountResponse>>> ListAccounts(AppDbContext db, bool includeArchived = false)
@@ -47,7 +54,9 @@ public static class AccountEndpoints
         var ids = accounts.Select(a => a.Id).ToList();
         var openings = await LedgerQueries.OpeningBalancesAsync(db, ids);
         var withHistory = await LedgerQueries.AccountsWithHistoryAsync(db, ids);
-        return TypedResults.Ok(accounts.Select(a => AccountResponse.From(a, openings.GetValueOrDefault(a.Id), withHistory.Contains(a.Id))).ToList());
+        var oldest = await LedgerQueries.OldestTransactionDatesAsync(db, ids);
+        return TypedResults.Ok(accounts.Select(a => AccountResponse.From(a, openings.GetValueOrDefault(a.Id), withHistory.Contains(a.Id),
+            oldest.TryGetValue(a.Id, out var date) ? date : null)).ToList());
     }
 
     private static async Task<Results<Ok<AccountResponse>, NotFound>> GetAccount(Guid id, AppDbContext db) =>
@@ -73,7 +82,7 @@ public static class AccountEndpoints
             db.Add(openingTransaction);
         }
         await db.SaveChangesAsync();
-        return TypedResults.Created($"/api/accounts/{account.Id}", AccountResponse.From(account, openingTransaction, hasHistory: false));
+        return TypedResults.Created($"/api/accounts/{account.Id}", AccountResponse.From(account, openingTransaction, hasHistory: false, oldest: null));
     }
 
     /// <summary>Switching to balance tracking removes the opening balance; switching to transaction tracking adds one</summary>
@@ -146,7 +155,43 @@ public static class AccountEndpoints
         return TypedResults.NoContent();
     }
 
+    /// <summary>Moves the start before the oldest confirmed transaction so imported history isn't counted twice</summary>
+    private static async Task<Results<Ok<AccountResponse>, NotFound>> StartBeforeHistory(Guid id, AppDbContext db)
+    {
+        if (await db.Set<Account>().FindAsync(id) is not { } account)
+            return TypedResults.NotFound();
+
+        var opening = (await LedgerQueries.OpeningBalancesAsync(db, [id])).GetValueOrDefault(id)
+            ?? throw new LedgerRuleException("id", "Only accounts tracked by transactions have a start");
+        DateOnly? oldest = (await LedgerQueries.OldestTransactionDatesAsync(db, [id])).TryGetValue(id, out var date) ? date : null;
+        var before = await db.Set<Transaction>()
+            .Where(t => t.AccountId == id && !t.IsWaiting && t.Id != opening.Id && t.Date < opening.Date)
+            .SumAsync(t => t.Amount);
+        opening.StartBeforeHistory(account, oldest, before, await LedgerQueries.NextDayOrderAsync(db, (oldest ?? opening.Date).AddDays(-1)));
+        await db.SaveChangesAsync();
+        return TypedResults.Ok(await ResponseAsync(db, account));
+    }
+
+    /// <summary>Adds a balance adjustment dated today for the gap to the real balance; safe to retry with the same id</summary>
+    private static async Task<Results<Ok<AdjustmentResponse>, NotFound>> AdjustBalance(
+        Guid id, AdjustBalanceRequest request, AppDbContext db, TimeProvider clock)
+    {
+        if (await ClientIds.FindExistingAsync(db.Set<Transaction>(), request.Id) is { } existing)
+            return TypedResults.Ok(new AdjustmentResponse(existing.Id, existing.Amount));
+        if (await db.Set<Account>().FindAsync(id) is not { } account)
+            return TypedResults.NotFound();
+
+        var today = DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
+        var balanceToday = await db.Set<Transaction>().Where(t => t.AccountId == id && !t.IsWaiting && t.Date <= today).SumAsync(t => t.Amount);
+        var adjustment = Transaction.CreateBalanceAdjustment(request.Id, account, request.Balance, balanceToday, today,
+            await LedgerQueries.BuiltInCategoryAsync(db, CategoryRole.BalanceAdjustment), await LedgerQueries.NextDayOrderAsync(db, today));
+        db.Add(adjustment);
+        await db.SaveChangesAsync();
+        return TypedResults.Ok(new AdjustmentResponse(adjustment.Id, adjustment.Amount));
+    }
+
     private static async Task<AccountResponse> ResponseAsync(AppDbContext db, Account account) =>
         AccountResponse.From(account, (await LedgerQueries.OpeningBalancesAsync(db, [account.Id])).GetValueOrDefault(account.Id),
-            (await LedgerQueries.AccountsWithHistoryAsync(db, [account.Id])).Contains(account.Id));
+            (await LedgerQueries.AccountsWithHistoryAsync(db, [account.Id])).Contains(account.Id),
+            (await LedgerQueries.OldestTransactionDatesAsync(db, [account.Id])).TryGetValue(account.Id, out var oldest) ? oldest : null);
 }

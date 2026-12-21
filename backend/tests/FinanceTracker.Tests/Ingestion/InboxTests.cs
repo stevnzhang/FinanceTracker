@@ -210,7 +210,7 @@ public class InboxTests(ApiFixture fixture)
         var good = new ConfirmItem(items[0].TransactionId, LedgerApi.Unique("Shop"), food.Id);
 
         await api.SendRefusedAsync(HttpMethod.Post, url, new ConfirmRequest([]), "items");
-        await api.SendRefusedAsync(HttpMethod.Post, url, new ConfirmRequest([.. Enumerable.Repeat(good, 501)]), "items");
+        await api.SendRefusedAsync(HttpMethod.Post, url, new ConfirmRequest([.. Enumerable.Repeat(good, 5001)]), "items");
         await api.SendRefusedAsync(HttpMethod.Post, url, new ConfirmRequest([good, good]), "items");
         await api.SendRefusedAsync(HttpMethod.Post, url, new ConfirmRequest([good, new ConfirmItem(manual.Id, "Shop", food.Id)]), "items");
         await api.SendRefusedAsync(HttpMethod.Post, url, new ConfirmRequest([good, new ConfirmItem(items[1].TransactionId, "   ", food.Id)]), "payeeName");
@@ -219,6 +219,23 @@ public class InboxTests(ApiFixture fixture)
         Assert.Equal(2, (await MineAsync(api, account)).Count);
         await ConfirmAsync(api, good);
         await api.SendRefusedAsync(HttpMethod.Post, url, new ConfirmRequest([good]), "transactionId");
+    }
+
+    [Fact]
+    public async Task R33_A_large_import_can_be_confirmed_and_undone_in_one_step()
+    {
+        var (api, account, _, header) = await ArrangeAsync();
+        var food = await api.CreateCategoryAsync();
+        var token = Token();
+        await ImportAsync(api, account, header, [.. Enumerable.Range(1, 600).Select(i => $"4/7/2054,{token} {i},-{i}.00,r{i}")]);
+        var items = await MineAsync(api, account);
+        Assert.Equal(600, items.Count);
+
+        var receipt = await ConfirmAsync(api, [.. items.Select(i => new ConfirmItem(i.TransactionId, LedgerApi.Unique("Shop"), food.Id))]);
+
+        Assert.Equal(600, receipt.Confirmed);
+        Assert.Equal(HttpStatusCode.NoContent, (await api.SendAsync(HttpMethod.Post, "/api/inbox/confirm/undo", ToUndo(receipt))).StatusCode);
+        Assert.Equal(600, (await MineAsync(api, account)).Count);
     }
 
     [Fact]

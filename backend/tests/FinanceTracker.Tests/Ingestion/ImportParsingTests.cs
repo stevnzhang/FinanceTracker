@@ -233,6 +233,7 @@ public class ImportParsingTests
     [InlineData("(12.00)", -12.00)]
     [InlineData("$1,234.50", 1234.50)]
     [InlineData("-$5", -5)]
+    [InlineData("$-12.50", -12.50)]
     [InlineData("+3000", 3000)]
     [InlineData("185.100", 185.1)]
     public void Amounts_are_read_in_common_formats(string text, double expected) =>

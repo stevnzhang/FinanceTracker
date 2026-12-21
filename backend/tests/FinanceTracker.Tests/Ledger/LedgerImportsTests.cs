@@ -177,4 +177,26 @@ public class LedgerImportsTests(ApiFixture fixture)
         await Assert.ThrowsAsync<LedgerRuleException>(() => imports.AddWaitingAsync(old.Id, [Line(new DateOnly(2045, 1, 1), -1.00m)], default));
         await Assert.ThrowsAsync<LedgerRuleException>(() => imports.AddWaitingAsync(checking.Id, [Line(new DateOnly(2045, 1, 1), -1.005m)], default));
     }
+
+    [Fact]
+    public async Task R32_An_import_row_never_shares_a_place_with_an_entry_a_merge_just_moved_onto_its_day()
+    {
+        using var api = await fixture.CreateSignedInBrowserAsync();
+        var account = await api.CreateAccountAsync();
+        var food = await api.CreateCategoryAsync();
+        var day = new DateOnly(2046, 2, 3);
+        var entry = await api.CreateTransactionAsync(LedgerApi.NewTransaction(account.Id, -5.00m, food.Id, day.AddDays(-2)));
+        var line = Line(day, -7.00m);
+
+        await using (var db = fixture.CreateDb())
+        {
+            await new LedgerMerges(db).MergeAsync(entry.Id, day, -5.00m, "CAFE", default);
+            await new LedgerImports(db).AddWaitingAsync(account.Id, [line], default);
+            await db.SaveChangesAsync();
+        }
+
+        var placed = await DayAsync(day, account.Id);
+        Assert.Equal([entry.Id, line.TransactionId], placed.Select(t => t.Id));
+        Assert.Equal(2, placed.Select(t => t.DayOrder).Distinct().Count());
+    }
 }
