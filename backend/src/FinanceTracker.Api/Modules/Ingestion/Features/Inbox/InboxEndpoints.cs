@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace FinanceTracker.Api.Modules.Ingestion.Features.Inbox;
 
-public static class InboxEndpoints
+public static partial class InboxEndpoints
 {
     private const int MaxConfirm = 5000;
 
@@ -156,56 +156,6 @@ public static class InboxEndpoints
         return TypedResults.NoContent();
     }
 
-    /// <summary>A possible duplicate the user says is real: it is no longer flagged</summary>
-    private static Task<Results<NoContent, NotFound, ValidationProblem>> Keep(Guid transactionId, AppDbContext db, LedgerInbox ledger, CancellationToken ct) =>
-        Switch(transactionId, db, ledger, ImportOutcome.PossibleDuplicate, ImportOutcome.Added, ct);
-
-    private static Task<Results<NoContent, NotFound, ValidationProblem>> UndoKeep(Guid transactionId, AppDbContext db, LedgerInbox ledger, CancellationToken ct) =>
-        Switch(transactionId, db, ledger, ImportOutcome.Added, ImportOutcome.PossibleDuplicate, ct);
-
-    private static async Task<Results<NoContent, NotFound, ValidationProblem>> Switch(
-        Guid transactionId, AppDbContext db, LedgerInbox ledger, ImportOutcome from, ImportOutcome to, CancellationToken ct)
-    {
-        if (await LiveRecords(db).SingleOrDefaultAsync(r => r.TransactionId == transactionId, ct) is not { } record)
-            return TypedResults.NotFound();
-        if (record.DuplicateOfRecordId is null || record.Outcome != from)
-            return Problem("transactionId", "That transaction isn't a possible duplicate");
-        if (!await IsWaitingAsync(ledger, transactionId, ct))
-            return Problem("transactionId", "That transaction isn't waiting for review");
-
-        record.Outcome = to;
-        await db.SaveChangesAsync(ct);
-        return TypedResults.NoContent();
-    }
-
-    /// <summary>Deletes a possible duplicate the user says is not real; the time returned is needed to put it back</summary>
-    private static async Task<Results<Ok<RemoveResponse>, NotFound, ValidationProblem>> Remove(
-        Guid transactionId, AppDbContext db, LedgerInbox inbox, LedgerImports ledger, TimeProvider clock, CancellationToken ct)
-    {
-        if (await LiveRecords(db).SingleOrDefaultAsync(r => r.TransactionId == transactionId, ct) is not { } record)
-            return TypedResults.NotFound();
-        if (record.Outcome != ImportOutcome.PossibleDuplicate)
-            return Problem("transactionId", "That transaction isn't a possible duplicate");
-        if (!await IsWaitingAsync(inbox, transactionId, ct))
-            return Problem("transactionId", "That transaction isn't waiting for review");
-
-        var now = Truncated(clock.GetUtcNow());
-        await ledger.RemoveImportedAsync([transactionId], now, ct);
-        await db.SaveChangesAsync(ct);
-        return TypedResults.Ok(new RemoveResponse(now));
-    }
-
-    private static async Task<Results<NoContent, NotFound, ValidationProblem>> UndoRemove(
-        Guid transactionId, RestoreRequest request, AppDbContext db, LedgerImports ledger, CancellationToken ct)
-    {
-        if (await LiveRecords(db).AnyAsync(r => r.TransactionId == transactionId, ct) is false)
-            return TypedResults.NotFound();
-
-        await ledger.RestoreImportedAsync([transactionId], request.RemovedAt, ct);
-        await db.SaveChangesAsync(ct);
-        return TypedResults.NoContent();
-    }
-
     /// <summary>What the bank's file said about a transaction made from it, or that your entry is still waiting for its bank record</summary>
     private static async Task<Results<Ok<BankRecordResponse>, NotFound>> GetBankRecord(
         Guid transactionId, AppDbContext db, LedgerInbox ledger, LedgerMerges merges, CancellationToken ct)
@@ -222,91 +172,6 @@ public static class InboxEndpoints
             && await db.Set<ImportBatch>().AnyAsync(b => b.AccountId == accountId && b.UndoneAt == null, ct))
             return TypedResults.Ok(new BankRecordResponse(BankRecordStatus.Waiting, null, null));
         return TypedResults.NotFound();
-    }
-
-    /// <summary>Merges a waiting import into one of your entries it may be; the receipt is needed to undo it</summary>
-    private static async Task<Results<Ok<MergeResponse>, NotFound, ValidationProblem>> Merge(
-        Guid transactionId, MergeRequest request, AppDbContext db, LedgerInbox inbox, LedgerImports imports, LedgerMerges merges,
-        MergeFinder finder, TimeProvider clock, CancellationToken ct)
-    {
-        if (await LiveRecords(db).SingleOrDefaultAsync(r => r.TransactionId == transactionId, ct) is not { } record)
-            return TypedResults.NotFound();
-        if (record.Outcome != ImportOutcome.Added || record.KeptSeparate || !await IsWaitingAsync(inbox, transactionId, ct))
-            return Problem("transactionId", "That transaction can't be merged");
-        if ((await CandidatesAsync(db, inbox, finder, record, ct)).All(e => e.Id != request?.EntryId))
-            return Problem("entryId", "That isn't one of your entries this can merge with");
-
-        var now = Truncated(clock.GetUtcNow());
-        var receipt = await merges.MergeAsync(request!.EntryId, record.Date, record.Amount, Descriptions.BankName(record.CleanedDescription), ct);
-        await imports.RemoveImportedAsync([transactionId], now, ct);
-        record.Outcome = ImportOutcome.Merged;
-        record.TransactionId = receipt.EntryId;
-        record.PreviousDate = receipt.PreviousDate;
-        record.PreviousAmount = receipt.PreviousAmount;
-        record.WaitingTransactionId = transactionId;
-        await db.SaveChangesAsync(ct);
-
-        var name = receipt.BankNameChange is { } c ? new BankNameChangeDto(c.Name, c.PayeeId, c.PreviousPayeeId) : null;
-        return TypedResults.Ok(new MergeResponse(receipt.EntryId, transactionId, now, receipt.PreviousDate, receipt.PreviousAmount, name));
-    }
-
-    private static async Task<Results<NoContent, NotFound, ValidationProblem>> UndoMerge(
-        Guid transactionId, MergeResponse receipt, AppDbContext db, LedgerImports imports, LedgerMerges merges, TimeProvider clock, CancellationToken ct)
-    {
-        if (await LiveRecords(db).SingleOrDefaultAsync(r => r.WaitingTransactionId == transactionId && r.Outcome == ImportOutcome.Merged, ct)
-            is not { } record)
-            return TypedResults.NotFound();
-        if (receipt.EntryId != record.TransactionId)
-            return Problem("entryId", "That isn't the entry this was merged into");
-
-        var change = receipt.BankNameChange is { } c ? new BankNameChange(c.Name, c.PayeeId, c.PreviousPayeeId) : null;
-        await merges.UnmergeAsync(new MergeReceipt(receipt.EntryId, receipt.PreviousDate, receipt.PreviousAmount, change), true, clock.GetUtcNow(), ct);
-        await imports.RestoreImportedAsync([transactionId], receipt.RemovedAt, ct);
-        record.Outcome = ImportOutcome.Added;
-        record.TransactionId = transactionId;
-        record.PreviousDate = null;
-        record.PreviousAmount = null;
-        record.WaitingTransactionId = null;
-        await db.SaveChangesAsync(ct);
-        return TypedResults.NoContent();
-    }
-
-    /// <summary>Keep both: a waiting import that matches your entries is no longer offered a merge</summary>
-    private static async Task<Results<NoContent, NotFound, ValidationProblem>> Separate(
-        Guid transactionId, AppDbContext db, LedgerInbox inbox, MergeFinder finder, CancellationToken ct)
-    {
-        if (await LiveRecords(db).SingleOrDefaultAsync(r => r.TransactionId == transactionId, ct) is not { } record)
-            return TypedResults.NotFound();
-        if (record.Outcome != ImportOutcome.Added || record.KeptSeparate || !await IsWaitingAsync(inbox, transactionId, ct)
-            || (await CandidatesAsync(db, inbox, finder, record, ct)).Count == 0)
-            return Problem("transactionId", "That transaction has no entry of yours to merge with");
-
-        record.KeptSeparate = true;
-        await db.SaveChangesAsync(ct);
-        return TypedResults.NoContent();
-    }
-
-    private static async Task<Results<NoContent, NotFound, ValidationProblem>> UndoSeparate(Guid transactionId, AppDbContext db, CancellationToken ct)
-    {
-        if (await LiveRecords(db).SingleOrDefaultAsync(r => r.TransactionId == transactionId, ct) is not { } record)
-            return TypedResults.NotFound();
-        if (!record.KeptSeparate)
-            return Problem("transactionId", "That transaction wasn't kept separate");
-
-        record.KeptSeparate = false;
-        await db.SaveChangesAsync(ct);
-        return TypedResults.NoContent();
-    }
-
-    /// <summary>Your entries one waiting import may be, worked out now</summary>
-    private static async Task<IReadOnlyList<ProvisionalEntry>> CandidatesAsync(
-        AppDbContext db, LedgerInbox inbox, MergeFinder finder, ImportRecord record, CancellationToken ct)
-    {
-        var accountId = await db.Set<ImportBatch>().Where(b => b.Id == record.BatchId).Select(b => b.AccountId).SingleAsync(ct);
-        var suggestion = Matching.Suggest(record.CleanedDescription, record.BankCategory, await inbox.PayeesAsync(ct), await inbox.CategoriesAsync(ct),
-            accountId, await inbox.ActiveAccountIdsAsync(ct));
-        var found = await finder.FindAsync([new RowToMatch(record.Id, accountId, record.Date, record.Amount, suggestion.PayeeId)], ct);
-        return found[record.Id];
     }
 
     // The database keeps microseconds, so the time handed back must too

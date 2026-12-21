@@ -1,0 +1,68 @@
+import { Button } from '../../design/Button'
+import { monthLabel } from '../../design/dates'
+import { FilterChip, type FilterGroup } from '../../design/FilterChip'
+import { ICONS, type IconName } from '../../design/icons'
+import { type Category } from '../quick-add/useQuickAddData'
+import { TYPE_OPTIONS, useFilterChoices, type SetFilters } from './useFilterChoices'
+import { useTransactionMonths, type Filters } from './useTransactions'
+
+type FilterBarProps = {
+  filters: Filters
+  today: string
+  set: SetFilters
+  narrowed: boolean
+  onClear: () => void
+}
+
+export const iconOf = (c: Category): IconName => (c.icon in ICONS ? (c.icon as IconName) : 'misc')
+
+/** Month, Type, Account and Category as chips over the table */
+export function FilterBar({ filters, today, set, narrowed, onClear }: FilterBarProps) {
+  const months = useTransactionMonths(today)
+  const choices = useFilterChoices(filters, set)
+  const option = (c: Category) => ({ value: c.id, label: c.name, icon: iconOf(c), income: c.kind === 'Income' })
+  const categoryGroups: FilterGroup<string>[] = [
+    ...(choices.spending.length ? [{ label: 'Spending', options: choices.spending.map(option) }] : []),
+    ...(choices.income.length ? [{ label: 'Income', income: true, options: choices.income.map(option) }] : []),
+  ]
+
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-label">
+      <span className="mr-0.5 text-text-muted">Show</span>
+      <FilterChip
+        label="Month"
+        allLabel="All months"
+        groups={[{ options: months.map((m) => ({ value: m, label: monthLabel(`${m}-01`) })) }]}
+        value={filters.month}
+        onChange={(month) => set({ month })}
+      />
+      <FilterChip label="Type" allLabel="All types" allShort="All" groups={[{ options: TYPE_OPTIONS }]} value={filters.type} onChange={choices.pickType} />
+      <FilterChip
+        label="Account"
+        allLabel="All accounts"
+        allShort="All"
+        groups={[
+          {
+            options: choices.accounts.map((a) => ({ value: a.id, label: a.name })),
+          },
+        ]}
+        value={filters.account}
+        onChange={(account) => set({ account })}
+      />
+      <FilterChip
+        label="Category"
+        allLabel="All categories"
+        allShort="All"
+        groups={categoryGroups}
+        value={filters.type === 'transfers' ? null : filters.category}
+        onChange={(category) => set({ category })}
+        disabled={filters.type === 'transfers'}
+      />
+      {narrowed && (
+        <Button variant="quiet" size="small" onClick={onClear}>
+          Clear
+        </Button>
+      )}
+    </div>
+  )
+}

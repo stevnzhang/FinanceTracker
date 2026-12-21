@@ -1,0 +1,144 @@
+namespace FinanceTracker.Api.Modules.Ledger.Domain;
+
+public sealed partial class Transaction
+{
+    /// <summary>A line from a bank file: waiting for review, with one line that has no category and no payee</summary>
+    public static Transaction CreateImported(Guid id, Account account, DateOnly date, decimal amount, int nextDayOrder)
+    {
+        var cents = Money.Cents(amount, "amount");
+        var transaction = new Transaction { Id = id, IsWaiting = true, FromBank = true };
+        transaction.Place(account, date, nextDayOrder);
+        transaction.Amount = cents;
+        transaction.AddLine().Set(null, cents);
+        return transaction;
+    }
+
+    /// <summary>Reviewing an import: it gets its payee and category and counts from now on, keeping its date, amount and place in the day</summary>
+    public void Confirm(Payee payee, Category category)
+    {
+        if (!IsWaiting)
+            throw new LedgerRuleException("id", "That transaction isn't waiting for review");
+        if (payee.IsArchived)
+            throw new LedgerRuleException("payeeName", "Pick an active payee");
+        if (category.IsBuiltIn || category.IsArchived)
+            throw new LedgerRuleException("categoryId", "Pick an active income or spending category");
+
+        PayeeId = payee.Id;
+        Lines.Single().Set(category.Id, Amount);
+        IsWaiting = false;
+    }
+
+    /// <summary>Undoes a review: back to waiting with no payee and no category, unless it was split or made a transfer since</summary>
+    public void Unconfirm()
+    {
+        if (IsWaiting)
+            return;
+        if (IsTransfer)
+            throw new LedgerRuleException("id", "That transaction was turned into a transfer");
+        if (Lines.Count() != 1)
+            throw new LedgerRuleException("id", "That transaction was split since");
+
+        PayeeId = null;
+        Lines.Single().Set(null, Amount);
+        IsWaiting = true;
+    }
+
+    /// <summary>Reviewing an import as one side of a transfer with another of your accounts: no payee, the Transfer category, its date, amount and place in the day kept</summary>
+    public void ConfirmAsTransfer(Account own, Account other, Guid groupId, Category transfer)
+    {
+        if (!IsWaiting)
+            throw new LedgerRuleException("id", "That transaction isn't waiting for review");
+        CheckCurrentAccount(own);
+        if (transfer.Role != CategoryRole.Transfer)
+            throw new InvalidOperationException("A transfer uses the built-in Transfer category");
+        if (other.Id == own.Id)
+            throw new LedgerRuleException("transferAccountId", "Pick another account");
+        if (other.ArchivedAt is not null)
+            throw new LedgerRuleException("transferAccountId", "This account is archived; restore it first");
+
+        TransferGroupId = groupId;
+        TransferAccountId = other.Id;
+        PayeeId = null;
+        Lines.Single().Set(transfer.Id, Amount);
+        IsWaiting = false;
+    }
+
+    /// <summary>Undoes a review as a transfer: back to waiting, no longer a transfer, with no payee and no category</summary>
+    public void UnconfirmTransfer()
+    {
+        if (IsWaiting)
+            return;
+        if (!IsTransfer)
+            throw new LedgerRuleException("id", "That transaction is no longer a transfer");
+        if (Lines.Count() != 1)
+            throw new LedgerRuleException("id", "That transaction was split since");
+
+        TransferGroupId = null;
+        TransferAccountId = null;
+        PayeeId = null;
+        Lines.Single().Set(null, Amount);
+        IsWaiting = true;
+    }
+
+    /// <summary>A waiting import takes another date, going to the end of that day</summary>
+    public void RedateWaiting(Account account, DateOnly date, int nextDayOrder)
+    {
+        if (!IsWaiting)
+            throw new LedgerRuleException("id", "That transaction isn't waiting for review");
+        CheckCurrentAccount(account);
+        Place(account, date, nextDayOrder);
+    }
+
+    /// <summary>Your own entry that no bank record has matched yet: live, not waiting, not an opening balance</summary>
+    public bool IsProvisional(IReadOnlyDictionary<Guid, Category> categories) =>
+        DeletedAt is null && !IsWaiting && !FromBank && !IsOpeningBalance(categories);
+
+    /// <summary>Why a bank record with this amount can't merge into the entry, or null when it can</summary>
+    public string? WhyNotMerge(IReadOnlyDictionary<Guid, Category> categories, decimal amount)
+    {
+        if (!IsProvisional(categories))
+            return "That entry can't take a bank record";
+        if (amount != Amount && (IsTransfer || Lines.Count() != 1))
+            return "That entry's amount can't change";
+        return null;
+    }
+
+    /// <summary>
+    /// A bank record merges into the entry: the bank's date and amount win, except that a transfer keeps its date;
+    /// everything else stays as you entered it. Returns the date and amount it had
+    /// </summary>
+    public (DateOnly Date, decimal Amount) MergeBankRecord(
+        Account account, IReadOnlyDictionary<Guid, Category> categories, DateOnly date, decimal amount, int nextDayOrder)
+    {
+        CheckCurrentAccount(account);
+        var cents = Money.Cents(amount, "amount");
+        if (WhyNotMerge(categories, cents) is { } why)
+            throw new LedgerRuleException("entryId", why);
+
+        var previous = (Date, Amount);
+        TakeBankValues(account, IsTransfer ? Date : date, cents, nextDayOrder);
+        FromBank = true;
+        return previous;
+    }
+
+    /// <summary>Puts the entry back as it was before a bank record merged into it; an amount changed to a split or transfer since stays</summary>
+    public void UndoMergeBankRecord(Account account, DateOnly date, decimal amount, int nextDayOrder)
+    {
+        CheckCurrentAccount(account);
+        if (!FromBank)
+            return;
+        TakeBankValues(account, IsTransfer ? Date : date, !IsTransfer && Lines.Count() == 1 ? amount : Amount, nextDayOrder);
+        FromBank = false;
+    }
+
+    private void TakeBankValues(Account account, DateOnly date, decimal amount, int nextDayOrder)
+    {
+        if (date != Date)
+            Place(account, date, nextDayOrder);
+        if (amount == Amount)
+            return;
+        var line = Lines.Single();
+        Amount = amount;
+        line.Set(line.CategoryId, amount);
+    }
+}
