@@ -80,8 +80,7 @@ public static class PayeeEndpoints
         var name = Names.Clean(request.Name).ToLowerInvariant();
         if (await db.Set<Payee>().SingleOrDefaultAsync(p => p.ArchivedAt != null && p.MergedIntoId == null && p.Name.ToLower() == name) is { } archived)
         {
-            archived.Restore();
-            archived.Update(request.Name, category);
+            archived.BringBack(request.Name, category);
             await db.SaveChangesAsync();
             return TypedResults.Ok(PayeeResponse.From(archived));
         }

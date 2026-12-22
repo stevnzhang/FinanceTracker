@@ -77,6 +77,24 @@ type Entry = {
   notes: string | null
 }
 
+/** Ids made by the form, so a retry can send the same ones */
+export type EntryIds = { entry: string; payee: string }
+
+/** The server ignores an id it already has, so saving the same entry again after a lost answer must send the same ids */
+export function entryIds() {
+  let last: { what: string; ids: EntryIds } | null = null
+  return {
+    for: (...what: unknown[]) => {
+      const key = JSON.stringify(what)
+      if (last?.what !== key) last = { what: key, ids: { entry: crypto.randomUUID(), payee: crypto.randomUUID() } }
+      return last.ids
+    },
+    saved: () => {
+      last = null
+    },
+  }
+}
+
 type Move = { fromAccountId: string; toAccountId: string; date: string; amount: number; notes: string | null }
 
 /** Saving from Quick add; each returns the new id so the toast can undo it */
@@ -86,13 +104,14 @@ export function useQuickAddActions() {
     Promise.all([['balances'], ['transactions'], ledgerKeys.payees].map((queryKey) => queryClient.invalidateQueries({ queryKey })))
 
   return {
-    addEntry: async (e: Entry) => {
+    addEntry: async (e: Entry, ids: EntryIds) => {
       let payeeId = e.payeeId
       if (!payeeId) {
         // A new payee keeps the category picked now as its usual one
-        payeeId = checked(await api.POST('/api/payees', { body: { id: crypto.randomUUID(), name: e.payeeName, defaultCategoryId: e.categoryId } })).id
+        payeeId = checked(await api.POST('/api/payees', { body: { id: ids.payee, name: e.payeeName, defaultCategoryId: e.categoryId } })).id
+        void queryClient.invalidateQueries({ queryKey: ledgerKeys.payees })
       }
-      const id = crypto.randomUUID()
+      const id = ids.entry
       const lines = [{ categoryId: e.categoryId, amount: e.amount }]
       const body = { id, accountId: e.accountId, date: e.date, amount: e.amount, payeeId, notes: e.notes, originalAmount: null, originalCurrency: null, lines }
       checked(await api.POST('/api/transactions', { body }))
@@ -103,8 +122,8 @@ export function useQuickAddActions() {
       checked(await api.DELETE('/api/transactions/{id}', { params: { path: { id } } }), true)
       await refresh()
     },
-    addMove: async (m: Move) => {
-      const id = crypto.randomUUID()
+    addMove: async (m: Move, ids: EntryIds) => {
+      const id = ids.entry
       checked(await api.POST('/api/transfers', { body: { id, ...m } }))
       await refresh()
       return id

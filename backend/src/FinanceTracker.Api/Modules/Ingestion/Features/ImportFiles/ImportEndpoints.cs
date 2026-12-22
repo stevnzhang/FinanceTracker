@@ -13,6 +13,7 @@ namespace FinanceTracker.Api.Modules.Ingestion.Features.ImportFiles;
 public static class ImportEndpoints
 {
     private const long MaxRequestBytes = 60 * 1024 * 1024;
+    private const long ImportLock = 1;
 
     private static readonly JsonSerializerOptions MappingJson = new(JsonSerializerDefaults.Web)
     {
@@ -48,7 +49,12 @@ public static class ImportEndpoints
         if (Check(form, out var inputs) is { } refused)
             return refused;
 
-        var plans = await planner.PlanAsync(await ReadAllAsync(form.Files, ct), inputs, ct);
+        var files = await ReadAllAsync(form.Files, ct);
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        // Imports take turns, so one sent twice at once sees the rows the first added
+        await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({ImportLock})", ct);
+
+        var plans = await planner.PlanAsync(files, inputs, ct);
         if (plans.FirstOrDefault(p => p.Status != ImportFileStatus.Ready) is { } bad)
             return Problem("files", $"{bad.FileName}: {bad.Error ?? "Pick the account and columns first"}");
 
@@ -58,7 +64,6 @@ public static class ImportEndpoints
         var formatFiles = plans.Where(p => p.SaveFormat).GroupBy(p => p.Account!.Id).Select(g => g.Last()).ToHashSet();
         var batches = new List<ImportedBatch>();
 
-        await using var transaction = await db.Database.BeginTransactionAsync(ct);
         try
         {
             foreach (var plan in plans)

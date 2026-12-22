@@ -68,9 +68,18 @@ export function SearchBox({ filters, onSearch, className, autoFocus }: SearchBox
   useEffect(() => {
     search.current = onSearch
   })
+  // A search changed by something else, such as the Transactions link clearing it, replaces what's in the box
+  const asked = useRef(filters.q)
+  useEffect(() => {
+    if (filters.q !== asked.current) setText(filters.q)
+    asked.current = filters.q
+  }, [filters.q])
   useEffect(() => {
     if (text === filters.q) return
-    const wait = setTimeout(() => search.current(text), 250)
+    const wait = setTimeout(() => {
+      asked.current = text
+      search.current(text)
+    }, 250)
     return () => clearTimeout(wait)
   }, [text, filters.q])
 

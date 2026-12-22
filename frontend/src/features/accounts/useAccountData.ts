@@ -1,16 +1,17 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { components } from '../../api/schema'
 import { api } from '../../app/apiClient'
-import { addDays } from '../../design/dates'
 import { checked } from '../ledger/apiResult'
 import { ledgerKeys } from '../ledger/useLedger'
+import { byDay } from '../transactions/useTransactions'
 import type { Account } from './accountTypes'
 
 type CreateAccount = components['schemas']['CreateAccountRequest']
 type UpdateAccount = components['schemas']['UpdateAccountRequest']
 
-const RECENT_DAYS = 90
 const RECENT_COUNT = 5
+// Each day comes in the order it happened, so enough is loaded to reach the end of a busy day
+const RECENT_LOADED = 50
 
 /** Every account's balance and the summary totals at the end of today */
 export function useBalances(today: string) {
@@ -20,23 +21,24 @@ export function useBalances(today: string) {
   })
 }
 
-/** The account's latest transactions from the last 90 days, newest first */
+/** The account's latest transactions up to today, newest first */
 export function useRecentTransactions(accountId: string, today: string) {
   return useQuery({
     queryKey: ['transactions', accountId, 'recent', today],
     queryFn: async () => {
-      const query = { accountId, from: addDays(today, -RECENT_DAYS), to: today }
-      return checked(await api.GET('/api/transactions', { params: { query } })).slice(-RECENT_COUNT).reverse()
+      const query = { accountId, to: today, limit: RECENT_LOADED }
+      const { items } = checked(await api.GET('/api/transactions/search', { params: { query } }))
+      return byDay(items).flatMap((d) => [...d.items].reverse()).slice(0, RECENT_COUNT)
     },
   })
 }
 
-/** Changes to accounts; each refreshes the accounts, balances and transactions it affects */
+/** Changes to accounts; each refreshes what it affects, the Inbox too since archiving takes the account's imports out of it */
 export function useAccountActions() {
   const queryClient = useQueryClient()
   const refresh = () =>
     Promise.all(
-      [ledgerKeys.accounts, ['balances'], ['transactions']].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
+      [ledgerKeys.accounts, ['balances'], ['transactions'], ['inbox']].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
     )
   const path = (id: string) => ({ params: { path: { id } } })
 

@@ -14,6 +14,14 @@ internal static class LedgerQueries
     public static Task<Category> BuiltInCategoryAsync(AppDbContext db, CategoryRole role) =>
         db.Set<Category>().SingleAsync(c => c.Role == role);
 
+    /// <summary>For undoing something done earlier: an account archived since keeps its transactions, and so its zero balance</summary>
+    public static async Task RefuseArchivedAsync(AppDbContext db, IEnumerable<Transaction> transactions, CancellationToken ct)
+    {
+        var accounts = await db.Set<Account>().ToDictionaryAsync(a => a.Id, ct);
+        foreach (var transaction in transactions)
+            transaction.CheckCurrentAccount(accounts[transaction.AccountId]);
+    }
+
     /// <summary>The place at the end of a day, across all accounts</summary>
     public static async Task<int> NextDayOrderAsync(AppDbContext db, DateOnly date) =>
         (await db.Set<Transaction>().Where(t => t.Date == date).MaxAsync(t => (int?)t.DayOrder) ?? -1) + 1;

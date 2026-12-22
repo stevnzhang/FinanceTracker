@@ -1,11 +1,8 @@
-import { CategoryIcon } from '../../design/CategoryIcon'
 import { Checkbox } from '../../design/Checkbox'
-import { DROPDOWN_BUTTON_QUIET } from '../../design/Menu'
 import { FORM_ROW, FORM_ROW_LABEL, FORM_ROWS } from '../../design/patterns'
 import { Picker, type PickerOption } from '../../design/Picker'
 import { SegmentedControl } from '../../design/SegmentedControl'
-import { useToday } from '../ledger/useLedger'
-import { useAccountChoices } from '../quick-add/useQuickAddData'
+import { AccountPicker } from './AccountPicker'
 import { isComplete, type ColumnDraft } from './columnDraft'
 import type { ColumnRole, Preview, PreviewFile } from './useImport'
 
@@ -26,18 +23,11 @@ type ColumnStepProps = {
 
 /** Match a file's columns to what they mean, once per bank layout */
 export function ColumnStep({ file, accounts, draft, onChange }: ColumnStepProps) {
-  const choices = useAccountChoices(useToday())
   const columns = file.columns
   if (!columns) return null
   const accountName = accounts.find((a) => a.id === draft.accountId)?.name ?? ''
   const setRole = (index: number, role: ColumnRole) =>
     onChange({ ...draft, roles: draft.roles.map((r, i) => (i === index ? role : r)) })
-  const known = (id: string) => choices.accounts.find((a) => a.id === id)
-  const accountOptions = accounts.map((a) => {
-    const account = known(a.id)
-    return account ? choices.choice(account) : { value: a.id, label: a.name }
-  })
-  const chosen = known(draft.accountId)
 
   return (
     <div className="flex flex-col gap-4">
@@ -49,17 +39,7 @@ export function ColumnStep({ file, accounts, draft, onChange }: ColumnStepProps)
         <div className={FORM_ROW}>
           <span className={FORM_ROW_LABEL}>Account</span>
           <span className="min-w-0 flex-1">
-            <Picker title="Account" options={accountOptions} value={draft.accountId} onChange={(accountId) => onChange({ ...draft, accountId })}>
-              {(trigger) => (
-                <button type="button" aria-label={`Account: ${chosen ? accountName : 'none chosen'}`} {...trigger} className={DROPDOWN_BUTTON_QUIET}>
-                  {chosen && <CategoryIcon icon={choices.choice(chosen).icon ?? 'misc'} size="menu" />}
-                  <span className={'min-w-0 flex-1 truncate ' + (chosen ? '' : 'text-text-muted')}>{chosen ? accountName : 'Choose account'}</span>
-                  <span aria-hidden="true" className="text-caption text-text-faint">
-                    ▾
-                  </span>
-                </button>
-              )}
-            </Picker>
+            <AccountPicker accounts={accounts} value={draft.accountId} onChange={(accountId) => onChange({ ...draft, accountId })} />
           </span>
         </div>
       </div>

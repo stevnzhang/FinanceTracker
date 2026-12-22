@@ -94,7 +94,7 @@ internal sealed class ImportPlanner(AppDbContext db, LedgerImports ledger)
             if (!earlierByAccount.TryGetValue(account.Id, out var earlier))
                 earlierByAccount[account.Id] = earlier = await EarlierRecordsAsync(account.Id, ct);
 
-            return new FilePlan(file.FileName, ImportFileStatus.Ready, null, account, null, mapping, signature, saveFormat,
+            return new FilePlan(file.FileName, ImportFileStatus.Ready, null, account, ColumnsOf(table, mapping), mapping, signature, saveFormat,
                 Classify(parsed, earlier));
         }
         catch (ImportFileException e)
@@ -103,12 +103,12 @@ internal sealed class ImportPlanner(AppDbContext db, LedgerImports ledger)
         }
     }
 
-    private static FilePlan NeedsColumns(string fileName, CsvTable table, ColumnMapping mapping, ImportTarget? account, string signature, bool saveFormat)
-    {
-        var sample = table.Rows.Take(SampleRows).Select(r => r.ToList()).ToList();
-        var columns = new PreviewColumns(table.Header.ToList(), sample, new ColumnChoice(mapping.Roles.ToList(), mapping.PurchasesPositive, mapping.DateLayout));
-        return new FilePlan(fileName, ImportFileStatus.NeedsColumns, null, account, columns, mapping, signature, saveFormat, []);
-    }
+    private static FilePlan NeedsColumns(string fileName, CsvTable table, ColumnMapping mapping, ImportTarget? account, string signature, bool saveFormat) =>
+        new(fileName, ImportFileStatus.NeedsColumns, null, account, ColumnsOf(table, mapping), mapping, signature, saveFormat, []);
+
+    private static PreviewColumns ColumnsOf(CsvTable table, ColumnMapping mapping) => new(
+        table.Header.ToList(), table.Rows.Take(SampleRows).Select(r => r.ToList()).ToList(),
+        new ColumnChoice(mapping.Roles.ToList(), mapping.PurchasesPositive, mapping.DateLayout));
 
     /// <summary>The one importable account whose saved columns fit this header; none when no account or several do</summary>
     private async Task<(ImportTarget? Account, ColumnMapping? Mapping)> FindSavedFormatAsync(string signature, CancellationToken ct)

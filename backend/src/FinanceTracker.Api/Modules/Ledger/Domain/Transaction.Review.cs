@@ -89,9 +89,9 @@ public sealed partial class Transaction
         Place(account, date, nextDayOrder);
     }
 
-    /// <summary>Your own entry that no bank record has matched yet: live, not waiting, not an opening balance</summary>
+    /// <summary>Your own entry that no bank record has matched yet: live, not waiting, not an opening balance or adjustment, which no bank sends</summary>
     public bool IsProvisional(IReadOnlyDictionary<Guid, Category> categories) =>
-        DeletedAt is null && !IsWaiting && !FromBank && !IsOpeningBalance(categories);
+        DeletedAt is null && !IsWaiting && !FromBank && !IsBalanceEntry(categories);
 
     /// <summary>Why a bank record with this amount can't merge into the entry, or null when it can</summary>
     public string? WhyNotMerge(IReadOnlyDictionary<Guid, Category> categories, decimal amount)

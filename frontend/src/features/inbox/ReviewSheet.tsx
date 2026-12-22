@@ -20,7 +20,7 @@ export function ReviewSheet({ item, view, onClose }: ReviewSheetProps) {
   const [transfer, setTransfer] = useState(item.transferAccountId !== null)
   const moneyIn = item.amount > 0
   // Until a category is tapped it follows the name: a payee you have brings its usual one when the item has none
-  const shown = renamed(item, payee.name, view.payees, view.categories)
+  const shown = renamed(item, payee.name, view.payees, view.categories, view.accounts)
   const categoryId = picked ?? shown.categoryId
   const accountId = pickedAccount ?? shown.transferAccountId
   const filledFrom = picked ? null : shown.reason === 'UsualForPayee' ? shown.payeeName : shown.reason === 'FromBank' ? 'your bank' : null

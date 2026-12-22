@@ -1,5 +1,4 @@
-import type { IconName } from '../../design/icons'
-import { ICONS } from '../../design/icons'
+import { iconOf, type IconName } from '../../design/icons'
 import type { Account } from '../accounts/accountTypes'
 import type { Category, Payee } from '../quick-add/useQuickAddData'
 import type { Transaction } from './useTransactions'
@@ -27,8 +26,6 @@ export type RowText = {
   /** Divided across categories, so its category and amount aren't changed in the list */
   split: boolean
 }
-
-const iconOf = (c: Category | undefined): IconName => (c && c.icon in ICONS ? (c.icon as IconName) : 'misc')
 
 /** What a row says: a transfer reads From → To, whichever of its two sides is shown */
 export function describe(t: Transaction, names: RowNames): RowText {

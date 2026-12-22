@@ -20,7 +20,7 @@ import { useCategories, useFrequentPayees, usePayees, useToday } from '../ledger
 import { CategoryGrid } from './CategoryGrid'
 import { PayeeField } from './PayeeField'
 import { TransferFields } from './TransferFields'
-import { payeeNamed, rememberAccount, rememberedAccount, useAccountChoices, useQuickAddActions, type Payee } from './useQuickAddData'
+import { entryIds, payeeNamed, rememberAccount, rememberedAccount, useAccountChoices, useQuickAddActions, type Payee } from './useQuickAddData'
 
 type Kind = 'out' | 'in' | 'move'
 
@@ -35,6 +35,7 @@ export function QuickAddForm({ onClose }: { onClose: () => void }) {
   const payees = usePayees()
   const frequent = useFrequentPayees()
   const formRef = useRef<HTMLFormElement>(null)
+  const [ids] = useState(entryIds)
 
   const [kind, setKind] = useState<Kind>('out')
   const [amount, setAmount] = useState('')
@@ -107,17 +108,18 @@ export function QuickAddForm({ onClose }: { onClose: () => void }) {
     try {
       const notes = note.trim() || null
       if (kind === 'move' && from && to) {
-        const id = await actions.addMove({ fromAccountId: from.id, toAccountId: to.id, date, amount: value, notes })
+        const id = await actions.addMove({ fromAccountId: from.id, toAccountId: to.id, date, amount: value, notes }, ids.for(from.id, to.id, date, value, notes))
         rememberAccount(from.id)
-        toast(`Moved ${moneyText(value)} from ${from.name} to ${to.name}`, () => void actions.removeMove(id))
+        toast(`Moved ${moneyText(value)} from ${from.name} to ${to.name}`, () => actions.removeMove(id))
       } else if (account && category) {
         const name = payee.name.trim()
         const same = payeeNamed(payees.data ?? [], name)
         const entry = { accountId: account.id, date, amount: signed, payeeId: payee.id ?? same?.id ?? null, payeeName: name, categoryId: category.id, notes }
-        const id = await actions.addEntry(entry)
+        const id = await actions.addEntry(entry, ids.for(account.id, date, signed, name, category.id, notes))
         rememberAccount(account.id)
-        toast(`Added ${name} ${moneyText(signed, { signed: true })}`, () => void actions.removeEntry(id))
+        toast(`Added ${name} ${moneyText(signed, { signed: true })}`, () => actions.removeEntry(id))
       }
+      ids.saved()
       if (!again) return onClose()
       setAmount('')
       setPayee({ name: '', id: null })
@@ -216,7 +218,7 @@ export function QuickAddForm({ onClose }: { onClose: () => void }) {
             onPick={pickPayee}
             payees={payees.data ?? []}
             frequent={frequent.data ?? []}
-            categoryName={(id) => all.find((c) => c.id === id)?.name}
+            categoryName={(id) => usable.find((c) => c.id === id)?.name}
             desktop={desktop}
           />
           <CategoryGrid groups={groups} value={category?.id ?? null} onChange={pickCategory} hint={filledFrom ? `Filled from ${filledFrom}` : undefined} />

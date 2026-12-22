@@ -13,7 +13,7 @@ public static partial class InboxEndpoints
     // The session cookie is SameSite=Strict, so JSON posts need no antiforgery token
     public static void MapInboxEndpoints(this IEndpointRouteBuilder api)
     {
-        var inbox = api.MapGroup("/inbox").WithTags("Inbox").AddEndpointFilter(LedgerRuleFilter.ReportBrokenRules);
+        var inbox = api.MapGroup("/inbox").WithTags("Inbox");
         inbox.MapGet("", GetInbox).WithName("GetInbox");
         inbox.MapGet("/count", GetCount).WithName("GetInboxCount");
         inbox.MapPost("/confirm", Confirm).WithName("ConfirmInbox");

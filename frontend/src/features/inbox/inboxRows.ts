@@ -1,6 +1,6 @@
 import { shortDay } from '../../design/dates'
 import type { OptionGroup } from '../../design/GroupedList'
-import { ICONS, type IconName } from '../../design/icons'
+import { iconOf } from '../../design/icons'
 import type { PickerOption } from '../../design/Picker'
 import { accountKind, mask, typeIcon, type Account } from '../accounts/accountTypes'
 import { payeeNamed, type Category, type Payee } from '../quick-add/useQuickAddData'
@@ -42,8 +42,6 @@ export function transferGroup(accounts: Account[], item: InboxItem): OptionGroup
 export const listValue = (item: Choice) => (item.transferAccountId ? ACCOUNT + item.transferAccountId : item.categoryId)
 export const choiceFor = (value: string): Choice => (value.startsWith(ACCOUNT) ? accountChoice(value.slice(ACCOUNT.length)) : categoryChoice(value))
 
-export const iconOf = (c: Category | undefined): IconName => (c && c.icon in ICONS ? (c.icon as IconName) : 'misc')
-
 /** Categories an item can be given: not archived, merged away or built in */
 export const usableCategories = (categories: Category[]) => categories.filter((c) => !c.archived && !c.mergedIntoId && c.role === null)
 
@@ -51,7 +49,7 @@ export const usableCategories = (categories: Category[]) => categories.filter((c
  * The item as it would be confirmed with a different payee name, which only changes the row until it is confirmed:
  * a name you already have uses that payee and, with nothing picked yet, its usual category or transfer account; any other name is a new payee
  */
-export function renamed(item: InboxItem, name: string | undefined, payees: Payee[], usable: Category[]): InboxItem {
+export function renamed(item: InboxItem, name: string | undefined, payees: Payee[], usable: Category[], accounts: Account[]): InboxItem {
   const typed = name?.trim()
   if (!typed || typed.toLowerCase() === item.payeeName.toLowerCase()) return item
   const known = payeeNamed(payees, typed)
@@ -63,8 +61,8 @@ export function renamed(item: InboxItem, name: string | undefined, payees: Payee
   const base = { ...item, payeeId: known.id, payeeName: known.name, newPayee: false }
   if (item.categoryId || item.transferAccountId) return base
   if (usual) return { ...base, categoryId: usual.id, reason: 'UsualForPayee' }
-  const account = known.transferAccountId && known.transferAccountId !== item.accountId ? known.transferAccountId : null
-  return account ? { ...base, transferAccountId: account, reason: 'UsualForPayee' } : { ...base, reason: 'None' }
+  const account = transferTargets(accounts, item).find((a) => a.id === known.transferAccountId)
+  return account ? { ...base, transferAccountId: account.id, reason: 'UsualForPayee' } : { ...base, reason: 'None' }
 }
 
 /** Why the category is what it is, in the words the Inbox uses; nothing when there is nothing to say */

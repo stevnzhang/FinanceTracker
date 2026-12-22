@@ -154,6 +154,18 @@ public class ImportTests(ApiFixture fixture)
     }
 
     [Fact]
+    public async Task R39_The_same_file_imported_several_times_at_once_comes_in_once()
+    {
+        var (api, account, header) = await ArrangeAsync();
+        var file = ImportApi.File(header, "1/28/2041,TWICE AT ONCE,-45.20,a");
+
+        var answers = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => api.ImportAsync(One(file), [ImportApi.Choose(Name, account)])));
+
+        Assert.Equal((1, 3), (answers.Sum(a => a.ToReview), answers.Sum(a => a.AlreadyImported)));
+        Assert.Single(await TransactionsAsync(account));
+    }
+
+    [Fact]
     public async Task R32_Imported_rows_count_in_no_total()
     {
         var (api, account, header) = await ArrangeAsync();
@@ -346,6 +358,26 @@ public class ImportTests(ApiFixture fixture)
         var preview = (await api.PreviewAsync(One(ImportApi.File(header, "6/10/2041,TEA,-3.00,b")))).Files.Single();
 
         Assert.Equal(ImportFileStatus.NeedsColumns, preview.Status);
+    }
+
+    [Fact]
+    public async Task A_file_ready_for_one_account_can_go_to_another_with_the_columns_it_came_with()
+    {
+        var (api, first, header) = await ArrangeAsync();
+        var second = (await api.CreateAccountAsync()).Id;
+        await api.ImportAsync(One(ImportApi.File(header, "6/11/2041,COFFEE,-4.00,a")), [ImportApi.Choose(Name, first, save: true)]);
+        var file = One(ImportApi.File(header, "6/12/2041,TEA,-3.00,b"));
+
+        var ready = (await api.PreviewAsync(file)).Files.Single();
+        Assert.Equal((ImportFileStatus.Ready, first), (ready.Status, ready.AccountId));
+        var columns = ready.Columns!.Mapping;
+        MappingInput[] moved = [new(Name, second, columns.Roles, columns.PurchasesPositive, columns.DateLayout, SaveFormat: true)];
+
+        Assert.Equal(second, (await api.PreviewAsync(file, moved)).Files.Single().AccountId);
+        Assert.Equal(second, (await api.ImportAsync(file, moved)).Batches.Single().AccountId);
+        Assert.Single(await TransactionsAsync(first));
+        Assert.Single(await TransactionsAsync(second));
+        Assert.Equal(ImportFileStatus.NeedsColumns, (await api.PreviewAsync(file)).Files.Single().Status);
     }
 
     [Fact]

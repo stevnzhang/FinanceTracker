@@ -64,7 +64,8 @@ export function InboxPage() {
     if (!data || !payees.data || !categories.data || !accounts.data) return null
     const usable = usableCategories(categories.data)
     const known = payees.data
-    const withName = (item: InboxItem) => renamed(item, names[item.transactionId], known, usable)
+    const allAccounts = accounts.data
+    const withName = (item: InboxItem) => renamed(item, names[item.transactionId], known, usable, allAccounts)
     // A category or account you picked replaces the suggestion, so there is no reason left to show
     const withPick = (item: InboxItem): InboxItem => {
       const named = withName(item)
@@ -74,7 +75,6 @@ export function InboxPage() {
     const suggested = new Map([...data.needsYou, ...data.looksRight].map((i) => [i.transactionId, choiceOf(withName(i))]))
     const all = categories.data
     const categoryName = (id: string | null) => all.find((c) => c.id === id)?.name
-    const allAccounts = accounts.data
     const accountName = (id: string | null) => allAccounts.find((a) => a.id === id)?.name
     const needsYou = data.needsYou.map(withPick)
     const looksRight = data.looksRight.map(withPick)

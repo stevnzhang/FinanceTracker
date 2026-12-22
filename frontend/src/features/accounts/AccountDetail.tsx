@@ -138,7 +138,7 @@ function RecentActivity({ account: a, accounts }: { account: Account; accounts: 
 
   return (
     <div className="flex flex-col">
-      {recent.data.length === 0 && <p className="px-3.5 py-4 text-body text-text-muted md:px-0">No activity in the last 90 days.</p>}
+      {recent.data.length === 0 && <p className="px-3.5 py-4 text-body text-text-muted md:px-0">No activity yet.</p>}
       {recent.data.map((t) => (
         <div key={t.id} className="flex min-h-13 items-center gap-3 border-b border-divider px-3.5 md:min-h-11.5 md:px-0">
           <span className="hidden w-15 shrink-0 text-text-muted md:block">{shortDay(t.date, today)}</span>
@@ -165,7 +165,7 @@ function RecentActivity({ account: a, accounts }: { account: Account; accounts: 
   )
 }
 
-/** The account's imported files, newest first, each with Undo import */
+/** The account's imported files, newest first, each with Undo import unless the account is archived */
 function AccountImports({ account: a, run }: { account: Account; run: Run }) {
   const imports = useAccountImports(a.id)
   const actions = useImportActions()
@@ -198,9 +198,11 @@ function AccountImports({ account: a, run }: { account: Account; run: Run }) {
               {shortDay(todayIn(timeZone, new Date(b.importedAt)), today)} · {b.added} {b.added === 1 ? 'transaction' : 'transactions'}
             </span>
           </span>
-          <Button variant="warning" size="small" className="shrink-0" onClick={() => void undo(b.id, b.fileName)}>
-            Undo import
-          </Button>
+          {!a.archived && (
+            <Button variant="warning" size="small" className="shrink-0" onClick={() => void undo(b.id, b.fileName)}>
+              Undo import
+            </Button>
+          )}
         </div>
       ))}
     </div>

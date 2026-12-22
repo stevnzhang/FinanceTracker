@@ -113,7 +113,7 @@ public class CategoryTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task R17_Archived_category_is_hidden_until_restored_and_payees_stop_suggesting_it()
+    public async Task R17_Archived_category_is_hidden_until_restored_and_stays_its_payees_usual_one()
     {
         using var api = await fixture.CreateSignedInBrowserAsync();
         var category = await api.CreateCategoryAsync();
@@ -123,10 +123,10 @@ public class CategoryTests(ApiFixture fixture)
 
         Assert.DoesNotContain(await api.CategoriesAsync(), c => c.Id == category.Id);
         Assert.Contains(await api.CategoriesAsync(includeArchived: true), c => c.Id == category.Id && c.Archived);
-        Assert.Null((await api.PayeesAsync()).Single(p => p.Id == payee.Id).DefaultCategoryId);
 
         await api.SendOkAsync<CategoryResponse>(HttpMethod.Post, $"/api/categories/{category.Id}/restore");
         Assert.Contains(await api.CategoriesAsync(), c => c.Id == category.Id);
+        Assert.Equal(category.Id, (await api.PayeesAsync()).Single(p => p.Id == payee.Id).DefaultCategoryId);
     }
 
     [Fact]

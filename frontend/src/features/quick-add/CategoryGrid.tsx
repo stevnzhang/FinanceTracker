@@ -1,6 +1,6 @@
 import { useId } from 'react'
 import { CategoryIcon } from '../../design/CategoryIcon'
-import { ICONS, type IconName } from '../../design/icons'
+import { iconOf } from '../../design/icons'
 import type { Category } from './useQuickAddData'
 
 type CategoryGridProps = {
@@ -61,5 +61,3 @@ export function CategoryGrid({ groups, value, onChange, hint, hideLabel = false 
     </div>
   )
 }
-
-const iconOf = (c: Category): IconName => (c.icon in ICONS ? (c.icon as IconName) : 'misc')

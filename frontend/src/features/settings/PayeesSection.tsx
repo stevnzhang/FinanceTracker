@@ -15,7 +15,7 @@ import { SkeletonRow } from '../../design/Skeleton'
 import { SwipeRow } from '../../design/SwipeRow'
 import { useIsDesktop } from '../../design/useIsDesktop'
 import { useToast } from '../../design/useToast'
-import { iconOf } from '../inbox/inboxRows'
+import { iconOf } from '../../design/icons'
 import { checked } from '../ledger/apiResult'
 import { useCategories, usePayees } from '../ledger/useLedger'
 import { CategoryGrid } from '../quick-add/CategoryGrid'
@@ -75,7 +75,7 @@ export function PayeesSection() {
   const pick: Pick = async (p, c) => {
     if (c.id === p.defaultCategoryId) return
     if (await run(() => setUsual(p, c.id)))
-      toast(`${p.name} → ${c.name} from now on`, () => void run(() => setUsual(p, p.defaultCategoryId)))
+      toast(`${p.name} → ${c.name} from now on`, () => void run(() => setUsual(p, categoryOf(p)?.id ?? null)))
   }
   // Kept as archived, so past transactions still show its name
   const remove: Remove = async (p) => {

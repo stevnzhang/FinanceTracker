@@ -6,7 +6,8 @@ import { Icon } from '../../design/Icon'
 import { DAY_HEADER, LIST_CARD } from '../../design/patterns'
 import type { Category } from '../quick-add/useQuickAddData'
 import type { InboxView } from './InboxPage'
-import { iconOf, joinNames } from './inboxRows'
+import { iconOf } from '../../design/icons'
+import { joinNames } from './inboxRows'
 
 /** The item's category icon in its round circle, grey transfer arrows for a transfer; a warning-tinted question mark while it has neither */
 export function ItemIcon({ category, transfer = false, size }: { category: Category | undefined; transfer?: boolean; size: 'row' | 'list' }) {

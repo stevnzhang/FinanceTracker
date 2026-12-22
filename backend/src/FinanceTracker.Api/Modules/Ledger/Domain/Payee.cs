@@ -55,9 +55,6 @@ public sealed class Payee : Record
         TransferAccountId = transferAccountId;
     }
 
-    /// <summary>Clears a usual category that was archived, so it isn't suggested any more</summary>
-    public void ForgetDefaultCategory() => DefaultCategoryId = null;
-
     /// <summary>A usual category that was merged moves to the category it was merged into</summary>
     public void MoveDefaultCategory(Category into) => DefaultCategoryId = into.Id;
 
@@ -68,6 +65,15 @@ public sealed class Payee : Record
         if (MergedIntoId is not null)
             throw new LedgerRuleException("id", "A merged payee can't be restored");
         ArchivedAt = null;
+    }
+
+    /// <summary>Restores the payee because its name was used again, keeping what it usually is unless a category comes with the name</summary>
+    public void BringBack(string name, Category? category)
+    {
+        Restore();
+        Name = Names.Clean(name);
+        if (category is not null)
+            SetDefaultCategory(category);
     }
 
     /// <summary>Marks this payee as merged; the caller moves its transactions to the target</summary>

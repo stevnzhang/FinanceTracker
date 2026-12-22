@@ -26,7 +26,8 @@ import {
   type SortOrder,
   type Transaction,
 } from './useTransactions'
-import { FilterBar, iconOf } from './FilterBar'
+import { iconOf } from '../../design/icons'
+import { FilterBar } from './FilterBar'
 import { ListSkeleton, MoreRows, ProblemLine, Summary } from './TransactionListParts'
 import { PhoneHeader, SearchBox } from './TransactionSearch'
 

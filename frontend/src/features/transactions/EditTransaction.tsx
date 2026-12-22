@@ -7,7 +7,7 @@ import { DatePicker } from '../../design/DatePicker'
 import { entryDate } from '../../design/dates'
 import { FullScreen } from '../../design/FullScreen'
 import { Icon } from '../../design/Icon'
-import { ICONS, type IconName } from '../../design/icons'
+import { iconOf } from '../../design/icons'
 import { Input } from '../../design/Input'
 import { DROPDOWN_BUTTON_QUIET } from '../../design/Menu'
 import { moneyText } from '../../design/moneyText'
@@ -20,7 +20,7 @@ import { useCategories, usePayees, useToday } from '../ledger/useLedger'
 import { CategoryGrid } from '../quick-add/CategoryGrid'
 import { PayeeField } from '../quick-add/PayeeField'
 import { TransferFields } from '../quick-add/TransferFields'
-import { payeeNamed, useAccountChoices, type Category } from '../quick-add/useQuickAddData'
+import { payeeNamed, useAccountChoices } from '../quick-add/useQuickAddData'
 import { rowLabel } from './rowText'
 import { TransactionHistory } from './TransactionHistory'
 import type { RowNames } from './TransactionRow'
@@ -287,5 +287,3 @@ export function EditTransaction({ transaction: t, names, edits, onClose }: EditT
     </FullScreen>
   )
 }
-
-const iconOf = (c: Category): IconName => (c.icon in ICONS ? (c.icon as IconName) : 'misc')

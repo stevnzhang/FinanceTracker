@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useState, type ReactNode } from 'react'
-import { ToastContext, useToastApi, type Toast } from './useToast'
+import { runUndo, ToastContext, useToastApi, type Toast } from './useToast'
 
 const SHOWN_FOR_MS = 6000
 
@@ -7,7 +7,7 @@ const SHOWN_FOR_MS = 6000
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toast, setToast] = useState<Toast | null>(null)
   const [hosts, setHosts] = useState<string[]>([])
-  const show = useCallback((message: string, undo: () => void) => setToast({ message, undo }), [])
+  const show = useCallback((message: string, undo: Toast['undo']) => setToast({ message, undo }), [])
   const dismiss = useCallback(() => setToast(null), [])
 
   useEffect(() => {
@@ -25,7 +25,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
  * above its backdrop, and the page shows it once the dialog closes
  */
 export function ToastHost() {
-  const { toast, dismiss, hosts, setHosts } = useToastApi()
+  const { toast, show, dismiss, hosts, setHosts } = useToastApi()
   const id = useId()
 
   useEffect(() => {
@@ -45,8 +45,8 @@ export function ToastHost() {
           <button
             type="button"
             onClick={() => {
-              toast.undo()
               dismiss()
+              void runUndo(toast, show)
             }}
             className="cursor-pointer font-semibold text-toast-action"
           >

@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
+    "test": "node tests/run.mjs",
     "api": "openapi-typescript ../backend/openapi/FinanceTracker.Api.json -o src/api/schema.ts"
   },
   "dependencies": {

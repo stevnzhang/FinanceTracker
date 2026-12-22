@@ -31,6 +31,12 @@ builder.AddBackups();
 
 var app = builder.Build();
 
+// Terminal commands run and exit; restoring comes before migrating so it still works when a migration fails
+if (args is [RestoreCommand.CommandName, .. var restoreArguments])
+{
+    return await RestoreCommand.RunAsync(app.Services, restoreArguments);
+}
+
 // The build-time OpenAPI generator runs this file without a database
 var generatingOpenApiDocument = System.Reflection.Assembly.GetEntryAssembly()?.GetName().Name == "GetDocument.Insider";
 if (!generatingOpenApiDocument)
@@ -38,14 +44,9 @@ if (!generatingOpenApiDocument)
     await app.MigrateDatabaseAsync();
 }
 
-// Terminal commands that run and exit: reset-password, restore-backup
 if (args is [PasswordReset.CommandName, ..])
 {
     return await PasswordReset.RunCommandAsync(app.Services);
-}
-if (args is [RestoreCommand.CommandName, .. var restoreArguments])
-{
-    return await RestoreCommand.RunAsync(app.Services, restoreArguments);
 }
 
 app.UseFrontendFiles();

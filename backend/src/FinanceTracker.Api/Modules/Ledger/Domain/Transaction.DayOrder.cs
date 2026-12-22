@@ -60,7 +60,7 @@ public sealed partial class Transaction
         if (date == Date)
             return;
         CheckCurrentAccount(account);
-        if (Lines.Any(l => l.CategoryId is { } id && categories.TryGetValue(id, out var c) && c.Role is CategoryRole.OpeningBalance or CategoryRole.BalanceAdjustment))
+        if (IsBalanceEntry(categories))
             throw new LedgerRuleException("id", "Opening balances and adjustments keep their date");
         Date = date;
     }

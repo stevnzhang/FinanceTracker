@@ -50,6 +50,11 @@ public sealed partial class Transaction
         return transaction;
     }
 
+    /// <summary>An opening balance or an adjustment: made to match a balance, not something that happened at the bank</summary>
+    public bool IsBalanceEntry(IReadOnlyDictionary<Guid, Category> categories) =>
+        Lines.Any(l => l.CategoryId is { } id && categories.TryGetValue(id, out var category)
+            && category.Role is CategoryRole.OpeningBalance or CategoryRole.BalanceAdjustment);
+
     public bool IsOpeningBalance(IReadOnlyDictionary<Guid, Category> categories) =>
         Lines.Any(l => l.CategoryId is { } id && categories.TryGetValue(id, out var category) && category.Role == CategoryRole.OpeningBalance);
 }

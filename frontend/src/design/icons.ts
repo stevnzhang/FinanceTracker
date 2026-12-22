@@ -71,6 +71,10 @@ export const ICONS = {
 } as const
 
 export type IconName = keyof typeof ICONS
+
+/** A category's icon, or the plain one when it has none we know */
+export const iconOf = (category: { icon: string } | undefined): IconName => (category && category.icon in ICONS ? (category.icon as IconName) : 'misc')
+
 export const ICON_NAMES = Object.keys(ICONS) as IconName[]
 
 /** The icons a category can pick, in the order of the Categories group above */

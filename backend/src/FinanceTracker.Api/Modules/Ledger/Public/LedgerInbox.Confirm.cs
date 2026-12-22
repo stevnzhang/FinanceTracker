@@ -62,7 +62,10 @@ public sealed partial class LedgerInbox
             if (payee.IsArchived)
                 throw new LedgerRuleException("payeeName", "Pick an active payee");
             if (other is null)
+            {
+                transaction.CheckCurrentAccount(accounts[transaction.AccountId]);
                 transaction.Confirm(payee, category!);
+            }
             else if (!isPaired)
                 transfers.Add(await ConfirmTransferAsync(transaction, other, accounts, transferCategory, lines, pairedWith, ct));
 

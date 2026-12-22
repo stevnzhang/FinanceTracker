@@ -40,7 +40,7 @@ Run these from the repo folder:
 
 - **When:** every day at 1:00 PM. If the PC was off at 1:00 PM, a backup runs as soon as the app starts. Also automatically before every database update (migration) and before every restore.
 - **Where:** the `backups` folder in the repo (ignored by Git). Files look like `financetracker-20261214-180000Z-daily.backup`; the time is UTC.
-- **Kept:** 30 days. Older ones are deleted only after a new backup succeeds.
+- **Kept:** 30 days, and always the newest 10. Older ones are deleted only after a new backup succeeds.
 - **Encrypted** with `BACKUP_PASSPHRASE` from `.env`. **Without that passphrase no backup can be opened.** Keep a copy in my password manager. If I ever change it, old backups still need the old one.
 - **Not yet copied off this PC:** if the disk dies, the data and the backups go together. This must be fixed before the app becomes the only record of real money (open question in `docs/decisions.md`).
 - **Is it working?** Settings › Data & backups shows the newest backup's time and size, in orange when it's over 2 days old; **Back up now** there makes one at once (a `manual` file). `docker compose exec app restore-backup` also lists the backups. Failures show in `docker compose logs app` as "Backup failed".
@@ -51,6 +51,8 @@ Run these from the repo folder:
 1. `docker compose exec app restore-backup` and pick a file name from the list.
 2. `docker compose exec app restore-backup financetracker-...-daily.backup` and type `yes`. The current data is backed up first (a `before-restore` file), so a restore can itself be undone.
 3. `docker compose restart app`, then sign in with the password that was set when that backup was made.
+
+**If the app doesn't start** (such as after a failed update), use `docker compose run --rm app restore-backup <file name>` in step 2, and the same without a file name in step 1.
 
 **After a disk failure or on a new PC:** set up as below with the same `BACKUP_PASSPHRASE`, copy the backup files into the `backups` folder, start the app, then restore.
 
@@ -118,6 +120,7 @@ Frontend, from `frontend/`:
 | Dev server at http://localhost:5173 (`/api` goes to the backend on port 5156; `/design` shows every token and component) | `npm run dev` |
 | Type-check and build | `npm run build` |
 | Lint | `npm run lint` |
+| Tests (`frontend/tests`; no browser needed) | `npm test` |
 | Regenerate the API types after a backend change (build the backend first) | `npm run api` |
 
 **Troubleshooting**

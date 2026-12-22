@@ -126,6 +126,19 @@ public class PayeeTests(ApiFixture fixture)
     }
 
     [Fact]
+    public async Task R17_An_archived_payee_brought_back_without_a_category_keeps_its_usual_one()
+    {
+        using var api = await fixture.CreateSignedInBrowserAsync();
+        var category = await api.CreateCategoryAsync();
+        var payee = await api.CreatePayeeAsync(category.Id);
+        await api.SendOkAsync<PayeeResponse>(HttpMethod.Post, $"/api/payees/{payee.Id}/archive");
+
+        var again = await api.SendOkAsync<PayeeResponse>(HttpMethod.Post, "/api/payees", new CreatePayeeRequest(Guid.NewGuid(), payee.Name, null));
+
+        Assert.Equal((payee.Id, category.Id, false), (again.Id, again.DefaultCategoryId, again.Archived));
+    }
+
+    [Fact]
     public async Task Frequent_payees_are_the_most_used_in_the_last_60_days_then_the_most_recent()
     {
         // A database of its own, since every payee in it counts

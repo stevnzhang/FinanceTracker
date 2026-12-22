@@ -1,7 +1,7 @@
 import { Button } from '../../design/Button'
 import { monthLabel } from '../../design/dates'
 import { FilterChip, type FilterGroup } from '../../design/FilterChip'
-import { ICONS, type IconName } from '../../design/icons'
+import { iconOf } from '../../design/icons'
 import { type Category } from '../quick-add/useQuickAddData'
 import { TYPE_OPTIONS, useFilterChoices, type SetFilters } from './useFilterChoices'
 import { useTransactionMonths, type Filters } from './useTransactions'
@@ -13,8 +13,6 @@ type FilterBarProps = {
   narrowed: boolean
   onClear: () => void
 }
-
-export const iconOf = (c: Category): IconName => (c.icon in ICONS ? (c.icon as IconName) : 'misc')
 
 /** Month, Type, Account and Category as chips over the table */
 export function FilterBar({ filters, today, set, narrowed, onClear }: FilterBarProps) {

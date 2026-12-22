@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 namespace FinanceTracker.Api.Modules.Ledger.Public;
 
 /// <summary>An account a file can be imported into</summary>
-public sealed record ImportTarget(Guid Id, string Name, bool CanImport);
+public sealed record ImportTarget(Guid Id, string Name, bool CanImport, bool IsArchived = false);
 
 /// <summary>One row of a bank file; the caller picks the id so it can keep a record of it</summary>
 public sealed record ImportedLine(Guid TransactionId, DateOnly Date, decimal Amount);
@@ -48,12 +48,13 @@ public sealed class LedgerImports(AppDbContext db)
         }
     }
 
-    /// <summary>Removes the transactions with their lines, whatever was edited since; ones already removed are skipped</summary>
+    /// <summary>Removes the transactions with their lines, whatever was edited since; ones already removed are skipped, and one in an archived account refuses them all</summary>
     public async Task RemoveImportedAsync(IReadOnlyCollection<Guid> transactionIds, DateTimeOffset now, CancellationToken ct)
     {
         var transactions = await db.Set<Transaction>().Include(t => t.AllLines)
             .Where(t => transactionIds.Contains(t.Id))
             .ToListAsync(ct);
+        await LedgerQueries.RefuseArchivedAsync(db, transactions, ct);
         foreach (var transaction in transactions)
             transaction.Remove(now);
     }
@@ -75,5 +76,5 @@ public sealed class LedgerImports(AppDbContext db)
     }
 
     private static ImportTarget ToTarget(Account account) =>
-        new(account.Id, account.Name, account.TrackedBy == TrackedBy.Transactions && account.ArchivedAt is null);
+        new(account.Id, account.Name, account.TrackedBy == TrackedBy.Transactions && account.ArchivedAt is null, account.ArchivedAt is not null);
 }

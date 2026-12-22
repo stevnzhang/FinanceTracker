@@ -41,6 +41,8 @@ public static class ManageImportsEndpoints
             return TypedResults.NotFound();
         if (batch.UndoneAt is not null)
             return Problem("id", "That import was already undone");
+        if (await ledger.FindTargetAsync(batch.AccountId, ct) is { IsArchived: true })
+            return Problem("id", "This account is archived; restore it first");
 
         var now = clock.GetUtcNow();
         var records = await db.Set<ImportRecord>().Where(r => r.BatchId == id && r.TransactionId != null).ToListAsync(ct);

@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { components } from '../../api/schema'
 import { api } from '../../app/apiClient'
 import { useToast } from '../../design/useToast'
@@ -48,21 +48,24 @@ export function useBankRecord(transactionId: string) {
   })
 }
 
-const reason = (error: unknown) => (error instanceof RefusedError ? error.message : 'Could not reach Finance.')
-
 /** Confirm, keep, remove, merge and keep separate; each takes its row out at once, refreshes what it changes and offers Undo */
 export function useInboxActions() {
   const queryClient = useQueryClient()
   const toast = useToast()
   const [problem, setProblem] = useState<EditProblem | null>(null)
 
-  // Confirmed transactions now count everywhere, and new payees join the list
-  const refresh = () =>
-    Promise.all(
+  const saving = useRef(new Set<string>())
+
+  // Confirmed transactions now count everywhere, and new payees join the list; while a row is still being saved
+  // the server would send it back, so the last save to finish refreshes for all of them
+  const refresh = async () => {
+    if (saving.current.size > 0) return
+    await Promise.all(
       [inboxKeys.all, ['transactions'], ['balances'], ledgerKeys.accounts, ledgerKeys.payees].map((queryKey) =>
         queryClient.invalidateQueries({ queryKey }),
       ),
     )
+  }
   const hide = (ids: string[]) =>
     queryClient.setQueryData<InboxResponse>(inboxKeys.list, (data) => {
       if (!data) return data
@@ -84,80 +87,81 @@ export function useInboxActions() {
       return true
     } catch (error) {
       await refresh()
-      setProblem({ message: reason(error), retry: error instanceof RefusedError ? undefined : () => void attempt(save) })
+      setProblem({ message: (error as Error).message, retry: error instanceof RefusedError ? undefined : () => void attempt(save) })
       return false
     }
+  }
+
+  /** Takes the rows out, saves, and offers Undo; a second tap on a row still being saved does nothing */
+  const act = async <T,>(ids: string[], save: () => Promise<T>, message: string, undo: (saved: T) => Promise<unknown>) => {
+    if (ids.some((id) => saving.current.has(id))) return
+    await attempt(async () => {
+      ids.forEach((id) => saving.current.add(id))
+      let saved: T
+      try {
+        // A reload already running would bring the rows back
+        await queryClient.cancelQueries({ queryKey: inboxKeys.list })
+        hide(ids)
+        saved = await save()
+      } finally {
+        ids.forEach((id) => saving.current.delete(id))
+      }
+      await refresh()
+      toast(message, () =>
+        void attempt(async () => {
+          await undo(saved)
+          await refresh()
+        }),
+      )
+    })
   }
 
   const path = (transactionId: string) => ({ params: { path: { transactionId } } })
 
   /** Confirms the lines with the payee and category each carries; Undo puts them back in the Inbox */
   const confirm = (lines: ConfirmLine[], message: string) =>
-    attempt(async () => {
-      hide(lines.map((l) => l.transactionId))
-      const receipt = checked(await api.POST('/api/inbox/confirm', { body: { items: lines } }))
-      await refresh()
-      toast(message, () =>
-        void attempt(async () => {
-          checked(await api.POST('/api/inbox/confirm/undo', { body: receipt }), true)
-          await refresh()
-        }),
-      )
-    })
+    act(
+      lines.map((l) => l.transactionId),
+      async () => checked(await api.POST('/api/inbox/confirm', { body: { items: lines } })),
+      message,
+      async (receipt) => checked(await api.POST('/api/inbox/confirm/undo', { body: receipt }), true),
+    )
 
   /** Keeps a possible duplicate as its own transaction; it stays in the Inbox, in whichever section fits */
-  const keep = (transactionId: string, message: string) =>
-    attempt(async () => {
-      checked(await api.POST('/api/inbox/{transactionId}/keep', path(transactionId)), true)
-      await refresh()
-      toast(message, () =>
-        void attempt(async () => {
-          checked(await api.POST('/api/inbox/{transactionId}/keep/undo', path(transactionId)), true)
-          await refresh()
-        }),
-      )
-    })
+  const keep = (id: string, message: string) =>
+    act(
+      [id],
+      async () => checked(await api.POST('/api/inbox/{transactionId}/keep', path(id)), true),
+      message,
+      async () => checked(await api.POST('/api/inbox/{transactionId}/keep/undo', path(id)), true),
+    )
 
   /** Removes a possible duplicate; Undo brings it back */
-  const remove = (transactionId: string, message: string) =>
-    attempt(async () => {
-      hide([transactionId])
-      const { removedAt } = checked(await api.POST('/api/inbox/{transactionId}/remove', path(transactionId)))
-      await refresh()
-      toast(message, () =>
-        void attempt(async () => {
-          checked(await api.POST('/api/inbox/{transactionId}/remove/undo', { ...path(transactionId), body: { removedAt } }), true)
-          await refresh()
-        }),
-      )
-    })
+  const remove = (id: string, message: string) =>
+    act(
+      [id],
+      async () => checked(await api.POST('/api/inbox/{transactionId}/remove', path(id))),
+      message,
+      async ({ removedAt }) => checked(await api.POST('/api/inbox/{transactionId}/remove/undo', { ...path(id), body: { removedAt } }), true),
+    )
 
   /** Merges a waiting import into one of your entries; Undo puts both back */
-  const merge = (transactionId: string, entryId: string, message: string) =>
-    attempt(async () => {
-      hide([transactionId])
-      const receipt = checked(await api.POST('/api/inbox/{transactionId}/merge', { ...path(transactionId), body: { entryId } }))
-      await refresh()
-      toast(message, () =>
-        void attempt(async () => {
-          checked(await api.POST('/api/inbox/{transactionId}/merge/undo', { ...path(transactionId), body: receipt }), true)
-          await refresh()
-        }),
-      )
-    })
+  const merge = (id: string, entryId: string, message: string) =>
+    act(
+      [id],
+      async () => checked(await api.POST('/api/inbox/{transactionId}/merge', { ...path(id), body: { entryId } })),
+      message,
+      async (receipt) => checked(await api.POST('/api/inbox/{transactionId}/merge/undo', { ...path(id), body: receipt }), true),
+    )
 
   /** Keeps a waiting import apart from your entries so it stops asking; Undo asks again */
-  const separate = (transactionId: string, message: string) =>
-    attempt(async () => {
-      checked(await api.POST('/api/inbox/{transactionId}/separate', path(transactionId)), true)
-      await refresh()
-      toast(message, () =>
-        void attempt(async () => {
-          checked(await api.POST('/api/inbox/{transactionId}/separate/undo', path(transactionId)), true)
-          await refresh()
-        }),
-      )
-    })
+  const separate = (id: string, message: string) =>
+    act(
+      [id],
+      async () => checked(await api.POST('/api/inbox/{transactionId}/separate', path(id)), true),
+      message,
+      async () => checked(await api.POST('/api/inbox/{transactionId}/separate/undo', path(id)), true),
+    )
 
   return { confirm, keep, remove, merge, separate, problem, dismiss: () => setProblem(null) }
 }

@@ -5,7 +5,7 @@ import { Dialog } from '../../design/Dialog'
 import { useToday } from '../ledger/useLedger'
 import { CheckStep } from './CheckStep'
 import { ColumnStep } from './ColumnStep'
-import { isComplete, startingDraft, type ColumnDraft } from './columnDraft'
+import { inAccount, isComplete, sharedName, startingDraft, withMapping, type ColumnDraft } from './columnDraft'
 import { DoneStep } from './DoneStep'
 import { PickStep } from './PickStep'
 import { useImportActions, type FileMapping, type ImportResult, type Preview } from './useImport'
@@ -54,6 +54,8 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
   const choose = (picked: File[]) => {
     const csv = picked.filter((f) => f.name.toLowerCase().endsWith('.csv'))
     if (csv.length === 0) return setProblem('Choose CSV files.')
+    const shared = sharedName(csv)
+    if (shared) return setProblem(`Two files are named ${shared}. Import them one at a time.`)
     void attempt(() => check(csv, []))
   }
 
@@ -75,7 +77,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
       dateLayout: pending.columns.mapping.dateLayout,
       saveFormat: draft.save,
     }
-    void attempt(() => check(files, [...mappings.filter((m) => m.fileName !== mapping.fileName), mapping]))
+    void attempt(() => check(files, withMapping(mappings, mapping)))
   }
 
   const start = () => {
@@ -143,7 +145,14 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
         {step === 'columns' && pending && draft && preview && (
           <ColumnStep key={pending.fileName} file={pending} accounts={preview.accounts} draft={draft} onChange={setDraft} />
         )}
-        {step === 'check' && preview && <CheckStep files={preview.files} today={today} />}
+        {step === 'check' && preview && (
+          <CheckStep
+            preview={preview}
+            today={today}
+            busy={busy}
+            onAccount={(file, accountId) => void attempt(() => check(files, inAccount(file, accountId, mappings)))}
+          />
+        )}
         {step === 'done' && result && <DoneStep result={result} />}
       </div>
     </Dialog>

@@ -94,8 +94,6 @@ function moved(items: Transaction[], t: Transaction, body: MoveBody): Transactio
   return rest
 }
 
-const reason = (error: unknown) => (error instanceof RefusedError ? error.message : 'Could not reach Finance.')
-
 /** Saves edits from the list at once, shows each in the list before the server answers, and offers Undo */
 export function useTransactionEdits() {
   const queryClient = useQueryClient()
@@ -161,7 +159,7 @@ export function useTransactionEdits() {
       return true
     } catch (error) {
       const refused = error instanceof RefusedError
-      setProblem({ message: reason(error), retry: refused ? undefined : () => void attempt(save) })
+      setProblem({ message: (error as Error).message, retry: refused ? undefined : () => void attempt(save) })
       return false
     }
   }

@@ -72,15 +72,13 @@ public static class CategoryEndpoints
         return TypedResults.Ok(CategoryResponse.From(category));
     }
 
-    /// <summary>Payees stop suggesting an archived category</summary>
+    /// <summary>Its payees keep it as their usual category, which is only suggested again once restored</summary>
     private static async Task<Results<Ok<CategoryResponse>, NotFound>> ArchiveCategory(Guid id, AppDbContext db, TimeProvider clock)
     {
         if (await db.Set<Category>().FindAsync(id) is not { } category)
             return TypedResults.NotFound();
 
         category.Archive(clock.GetUtcNow());
-        foreach (var payee in await db.Set<Payee>().Where(p => p.DefaultCategoryId == id).ToListAsync())
-            payee.ForgetDefaultCategory();
         await db.SaveChangesAsync();
         return TypedResults.Ok(CategoryResponse.From(category));
     }

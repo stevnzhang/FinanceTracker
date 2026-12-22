@@ -76,7 +76,7 @@ function AddAccountForm({ onClose, onAdded }: Omit<AddAccountDialogProps, 'open'
       })
       onAdded(id)
       onClose()
-      toast(`Added ${name.trim()}`, () => void actions.remove(id))
+      toast(`Added ${name.trim()}`, () => actions.remove(id))
     } catch (error) {
       setErrors(error instanceof RefusedError ? error.errors : { form: [(error as Error).message] })
       setBusy(false)

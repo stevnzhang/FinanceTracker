@@ -13,6 +13,7 @@ public sealed partial class DatabaseBackups(
     public BackupOptions Options => options;
 
     // One backup at a time, so the daily job and Back up now never write the same file
+    private const int AlwaysKept = 10;
     private readonly SemaphoreSlim _creating = new(1, 1);
 
     private string Folder => options.Enabled
@@ -45,8 +46,9 @@ public sealed partial class DatabaseBackups(
         File.Move(path + ".partial", path);
         logger.LogInformation("Backup saved: {FileName}", file.Name);
 
-        // Only after a success, so failing backups can't delete every old one
-        DeleteExpired();
+        // Only after a success, so failing backups can't delete every old one, and never before a restore, which may need an old one
+        if (reason != BackupReason.BeforeRestore)
+            DeleteExpired();
         return file.Name;
     }
 
@@ -81,6 +83,7 @@ public sealed partial class DatabaseBackups(
 
         var database = new NpgsqlConnectionStringBuilder(connectionString).Database!;
         var staging = database + "_restore";
+        var replaced = database + "_replaced";
         await RunAdminSqlAsync($"DROP DATABASE IF EXISTS {Quote(staging)} WITH (FORCE)", cancellationToken);
         await RunAdminSqlAsync($"CREATE DATABASE {Quote(staging)}", cancellationToken);
         try
@@ -95,8 +98,16 @@ public sealed partial class DatabaseBackups(
         }
 
         NpgsqlConnection.ClearAllPools();
-        await RunAdminSqlAsync($"DROP DATABASE {Quote(database)} WITH (FORCE)", cancellationToken);
-        await RunAdminSqlAsync($"ALTER DATABASE {Quote(staging)} RENAME TO {Quote(database)}", cancellationToken);
+        await RunAdminSqlAsync($"DROP DATABASE IF EXISTS {Quote(replaced)} WITH (FORCE)", cancellationToken);
+        // Both renames happen or neither, so a crash never leaves the app without a database
+        await RunAdminSqlAsync($"""
+            BEGIN;
+            SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '{database.Replace("'", "''")}';
+            ALTER DATABASE {Quote(database)} RENAME TO {Quote(replaced)};
+            ALTER DATABASE {Quote(staging)} RENAME TO {Quote(database)};
+            COMMIT;
+            """, cancellationToken);
+        await RunAdminSqlAsync($"DROP DATABASE {Quote(replaced)} WITH (FORCE)", cancellationToken);
         logger.LogInformation("Backup restored: {FileName}", file.Name);
         return safetyBackup;
     }
@@ -104,7 +115,8 @@ public sealed partial class DatabaseBackups(
     private void DeleteExpired()
     {
         var now = clock.GetUtcNow();
-        foreach (var file in List().Where(file => file.CreatedAt < now.AddDays(-options.KeepDays)))
+        // The newest stay whatever their age: on a new PC every backup copied to it may be old
+        foreach (var file in List().Skip(AlwaysKept).Where(file => file.CreatedAt < now.AddDays(-options.KeepDays)))
         {
             File.Delete(Path.Combine(Folder, file.Name));
             logger.LogInformation("Old backup deleted: {FileName}", file.Name);

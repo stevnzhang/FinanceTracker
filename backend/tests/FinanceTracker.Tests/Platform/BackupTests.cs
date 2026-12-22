@@ -135,12 +135,119 @@ public class BackupTests(ApiFixture fixture) : IDisposable
         var database = await CreateMigratedDatabaseAsync();
         var now = DateTimeOffset.Parse("2026-12-14T18:00Z");
         var old = Touch(BackupFile.Create(now.AddDays(-31), BackupReason.Daily));
-        var recent = Touch(BackupFile.Create(now.AddDays(-29), BackupReason.Daily));
+        var recent = Enumerable.Range(20, 10).Select(days => Touch(BackupFile.Create(now.AddDays(-days), BackupReason.Daily))).ToList();
 
         var created = await Backups(database, new FixedClock(now)).CreateAsync(BackupReason.Daily);
 
-        Assert.Equal([created, recent], Backups(database).List().Select(file => file.Name));
+        Assert.Equal([created, .. recent], Backups(database).List().Select(file => file.Name));
         Assert.False(File.Exists(Path.Combine(_folder, old)));
+    }
+
+    [Fact]
+    public async Task The_newest_10_backups_are_kept_however_old_so_a_new_PCs_first_backup_leaves_those_copied_to_it()
+    {
+        var database = await CreateMigratedDatabaseAsync();
+        var now = DateTimeOffset.Parse("2026-12-14T18:00Z");
+        var copied = Enumerable.Range(35, 10).Select(days => Touch(BackupFile.Create(now.AddDays(-days), BackupReason.Daily))).ToList();
+
+        var created = await Backups(database, new FixedClock(now)).CreateAsync(BackupReason.Daily);
+
+        Assert.Equal([created, .. copied.Take(9)], Backups(database).List().Select(file => file.Name));
+    }
+
+    [Fact]
+    public async Task Restoring_an_old_backup_does_not_delete_it()
+    {
+        var database = await CreateMigratedDatabaseAsync();
+        var now = DateTimeOffset.UtcNow;
+        var old = await Backups(database, new FixedClock(now.AddDays(-60))).CreateAsync(BackupReason.Daily);
+        foreach (var days in Enumerable.Range(1, 12))
+            Touch(BackupFile.Create(now.AddDays(-days), BackupReason.Daily));
+
+        await Backups(database).RestoreAsync(old);
+
+        Assert.True(File.Exists(Path.Combine(_folder, old)));
+    }
+
+    [Fact]
+    public async Task Restore_works_while_the_app_keeps_connecting_and_after_an_earlier_one_was_cut_off()
+    {
+        var database = await CreateMigratedDatabaseAsync();
+        await SetPasswordAsync(database, "password at backup time");
+        var backup = await Backups(database).CreateAsync(BackupReason.Daily);
+        await SetPasswordAsync(database, "password changed later");
+        var name = new Npgsql.NpgsqlConnectionStringBuilder(database).Database;
+        // A restore cut off before its last step leaves the replaced database behind
+        await using (var connection = new Npgsql.NpgsqlConnection(fixture.ConnectionString))
+        {
+            await connection.OpenAsync();
+            await using var command = new Npgsql.NpgsqlCommand($"CREATE DATABASE \"{name}_replaced\"", connection);
+            await command.ExecuteNonQueryAsync();
+        }
+
+        using var stop = new CancellationTokenSource();
+        var busy = Enumerable.Range(0, 4).Select(_ => Task.Run(() => KeepConnectingAsync(database, stop.Token))).ToList();
+        try
+        {
+            await Backups(database).RestoreAsync(backup);
+        }
+        finally
+        {
+            await stop.CancelAsync();
+            await Task.WhenAll(busy);
+        }
+
+        Npgsql.NpgsqlConnection.ClearAllPools();
+        Assert.True(await PasswordWorksAsync(database, "password at backup time"));
+        await using var check = fixture.CreateDb();
+        Assert.Equal([name!], await check.Database.SqlQueryRaw<string>("SELECT datname::text AS \"Value\" FROM pg_database")
+            .Where(d => d.StartsWith(name!)).ToListAsync());
+    }
+
+    // Being cut off by the restore is expected, so it just connects again
+    private static async Task KeepConnectingAsync(string database, CancellationToken stop)
+    {
+        while (!stop.IsCancellationRequested)
+        {
+            try
+            {
+                await using var connection = new Npgsql.NpgsqlConnection(database);
+                await connection.OpenAsync(CancellationToken.None);
+                await using var command = new Npgsql.NpgsqlCommand("SELECT 1", connection);
+                await command.ExecuteScalarAsync(CancellationToken.None);
+            }
+            catch (Npgsql.NpgsqlException)
+            {
+                await Task.Delay(5, CancellationToken.None);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task Restore_command_works_when_the_database_cannot_be_migrated()
+    {
+        var database = await CreateMigratedDatabaseAsync();
+        await SetPasswordAsync(database, "password at backup time");
+        var backup = await Backups(database).CreateAsync(BackupReason.Daily);
+        await SetPasswordAsync(database, "password changed later");
+        // Without its history every migration runs again, and the first one fails on tables that exist
+        await using (var db = fixture.CreateDb(database))
+            await db.Database.ExecuteSqlRawAsync("DELETE FROM \"__EFMigrationsHistory\"");
+
+        var typed = Console.In;
+        Console.SetIn(new StringReader("yes"));
+        try
+        {
+            string[] arguments = [RestoreCommand.CommandName, backup, $"--ConnectionStrings:Default={database}", $"--Backups:Folder={_folder}",
+                $"--Backups:Passphrase={Passphrase}", $"--Backups:ToolsFolder={PostgresTools.Folder}"];
+            Assert.Equal(0, typeof(Program).Assembly.EntryPoint!.Invoke(null, [arguments]));
+        }
+        finally
+        {
+            Console.SetIn(typed);
+        }
+
+        Assert.True(await PasswordWorksAsync(database, "password at backup time"));
     }
 
     [Fact]

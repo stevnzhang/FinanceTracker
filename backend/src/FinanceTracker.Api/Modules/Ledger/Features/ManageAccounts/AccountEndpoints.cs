@@ -1,4 +1,5 @@
 using FinanceTracker.Api.Modules.Ledger.Domain;
+using FinanceTracker.Api.Modules.Ledger.Public;
 using FinanceTracker.Api.Platform.Database;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
@@ -120,22 +121,34 @@ public static class AccountEndpoints
     }
 
     /// <summary>Only an account whose balance is zero can be archived; its history stays in reports</summary>
-    private static async Task<Results<Ok<AccountResponse>, NotFound>> ArchiveAccount(Guid id, AppDbContext db, TimeProvider clock)
+    /// <summary>Imports still waiting for review are removed with it</summary>
+    private static async Task<Results<Ok<AccountResponse>, NotFound>> ArchiveAccount(
+        Guid id, AppDbContext db, LedgerImports imports, TimeProvider clock, CancellationToken ct)
     {
-        if (await db.Set<Account>().FindAsync(id) is not { } account)
+        if (await db.Set<Account>().FindAsync([id], ct) is not { } account)
             return TypedResults.NotFound();
 
-        account.Archive(await db.Set<Transaction>().Where(t => t.AccountId == id && !t.IsWaiting).SumAsync(t => t.Amount), clock.GetUtcNow());
+        var now = clock.GetUtcNow();
+        var waiting = await db.Set<Transaction>().Where(t => t.AccountId == id && t.IsWaiting).Select(t => t.Id).ToListAsync(ct);
+        await imports.RemoveImportedAsync(waiting, now, ct);
+        account.Archive(await db.Set<Transaction>().Where(t => t.AccountId == id && !t.IsWaiting).SumAsync(t => t.Amount, ct), now);
         await db.SaveChangesAsync();
         return TypedResults.Ok(await ResponseAsync(db, account));
     }
 
-    private static async Task<Results<Ok<AccountResponse>, NotFound>> RestoreAccount(Guid id, AppDbContext db)
+    /// <summary>The imports removed when it was archived come back to be reviewed</summary>
+    private static async Task<Results<Ok<AccountResponse>, NotFound>> RestoreAccount(Guid id, AppDbContext db, LedgerImports imports, CancellationToken ct)
     {
-        if (await db.Set<Account>().FindAsync(id) is not { } account)
+        if (await db.Set<Account>().FindAsync([id], ct) is not { } account)
             return TypedResults.NotFound();
 
-        account.Restore();
+        if (account.ArchivedAt is { } archivedAt)
+        {
+            account.Restore();
+            var removed = await db.Set<Transaction>().IgnoreQueryFilters()
+                .Where(t => t.AccountId == id && t.IsWaiting && t.DeletedAt == archivedAt).Select(t => t.Id).ToListAsync(ct);
+            await imports.RestoreImportedAsync(removed, archivedAt, ct);
+        }
         await db.SaveChangesAsync();
         return TypedResults.Ok(await ResponseAsync(db, account));
     }

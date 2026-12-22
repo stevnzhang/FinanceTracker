@@ -18,6 +18,7 @@ public sealed partial class LedgerInbox
         var reviewed = receipt.TransactionIds.Select(transactions.GetValueOrDefault).OfType<Transaction>().Where(t => !t.IsWaiting).ToList();
         if (reviewed.Count == 0)
             return [];
+        await LedgerQueries.RefuseArchivedAsync(db, transactions.Values, ct);
 
         var takenBack = new List<Guid>();
         foreach (var transfer in receipt.Transfers)
@@ -84,6 +85,7 @@ public sealed partial class LedgerInbox
         var groups = own.Select(t => t.TransferGroupId!.Value).Distinct().ToList();
         var legs = await db.Set<Transaction>().Include(t => t.AllLines)
             .Where(t => t.TransferGroupId != null && groups.Contains(t.TransferGroupId.Value)).ToListAsync(ct);
+        await LedgerQueries.RefuseArchivedAsync(db, legs, ct);
         var waiting = new List<Guid>();
         foreach (var transaction in own.Where(t => t.IsTransfer))
         {
