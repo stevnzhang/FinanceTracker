@@ -4,6 +4,7 @@ import { ButtonsSection } from './reference/ButtonsSection'
 import { CategoriesSection } from './reference/CategoriesSection'
 import { ChoicesSection } from './reference/ChoicesSection'
 import { DialogsSection } from './reference/DialogsSection'
+import { FiguresSection } from './reference/FiguresSection'
 import { FeedbackSection } from './reference/FeedbackSection'
 import { MoneySection } from './reference/MoneySection'
 import { PatternsSection } from './reference/PatternsSection'
@@ -26,6 +27,7 @@ const SECTIONS = [
   ['choices', 'Choices'],
   ['categories', 'Categories'],
   ['money', 'Money and dates'],
+  ['figures', 'Figures and charts'],
   ['dialogs', 'Dialogs and toasts'],
   ['feedback', 'Loading, empty, errors'],
   ['patterns', 'Patterns'],
@@ -65,6 +67,7 @@ export function DesignPage() {
       <ChoicesSection />
       <CategoriesSection />
       <MoneySection />
+      <FiguresSection />
       <DialogsSection />
       <FeedbackSection />
       <PatternsSection />

@@ -101,7 +101,7 @@ type Move = { fromAccountId: string; toAccountId: string; date: string; amount: 
 export function useQuickAddActions() {
   const queryClient = useQueryClient()
   const refresh = () =>
-    Promise.all([['balances'], ['transactions'], ledgerKeys.payees].map((queryKey) => queryClient.invalidateQueries({ queryKey })))
+    Promise.all([['reports'], ['transactions'], ledgerKeys.payees].map((queryKey) => queryClient.invalidateQueries({ queryKey })))
 
   return {
     addEntry: async (e: Entry, ids: EntryIds) => {

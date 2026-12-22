@@ -32,8 +32,8 @@ public static class RowReader
                 var date = DateLayouts.Parse(Field(dateAt), mapping.DateLayout);
                 var amount = AmountOf(Field(amountAt), Field(outAt), Field(inAt), mapping, amountAt >= 0)
                     ?? throw new ImportFileException("A row has no amount");
-                var bankCategory = Field(categoryAt).Trim();
-                rows.Add(new ParsedRow(line, date, amount, Field(descriptionAt).Trim(), ToCsv(fields),
+                var bankCategory = Descriptions.Repair(Field(categoryAt));
+                rows.Add(new ParsedRow(line, date, amount, Descriptions.Repair(Field(descriptionAt)), ToCsv(fields),
                     bankCategory.Length == 0 ? null : bankCategory));
             }
             catch (ImportFileException e)

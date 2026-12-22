@@ -96,6 +96,7 @@ const SIZES = [
   ['Dialog', '480px wide (760px for import), 96px from the top; a bottom sheet on phone'],
   ['Calendar', 'Days 44px on phone, 36px on desktop; panel 304px'],
   ['Sidebar · list pane', '232px (72 collapsed) · 340px'],
+  ['Drawer', '420px'],
   ['Phone header · tab bar · + button', '56 · 84 · 52px'],
 ] as const
 

@@ -46,9 +46,9 @@ MoSCoW applies to the **budgeting release**. Every feature has a stable ID; test
 | F-IMP-04 | Merge provisional manual entries with imported records (R22) |
 | F-IMP-05 | Transfer-match suggestions (R23) |
 | F-INB-01 | Review inbox: newly imported transactions to confirm or fix |
-| F-DSH-01 | Dashboard: income, expenses, left over, saved and savings rate (R10) for a selected period (this month, last month, this year, last year, custom) |
-| F-DSH-02 | Dashboard: spending by category, income vs. expenses over time |
-| F-DSH-03 | Drill-down: click any number or chart segment to see its transactions |
+| F-DSH-01 | Dashboard: income, expenses, left over, saved and savings rate (R10) for a selected month (D233) |
+| F-DSH-02 | Dashboard: spending by category, and flexible spending over the last 6 months (income vs. expenses over time: F-RPT-01) |
+| F-DSH-03 | Drill-down: click a spending or income number or a category to see its transactions (D235) |
 | F-DSH-04 | Dashboard: comparisons with your "usual", fair mid-month (R29); fixed vs. flexible split (R05) |
 | F-DSH-05 | Dashboard: account balances (checking, card owed), so you don't need the bank app to see where you stand |
 | F-PLT-01 | Login (single user) |
@@ -75,7 +75,7 @@ MoSCoW applies to the **budgeting release**. Every feature has a stable ID; test
 ### Could (budgeting, nice to have)
 | ID | Feature |
 |---|---|
-| F-RPT-01 | Reports tab: year view (category × month grid) for monitoring trends, year-in-review |
+| F-RPT-01 | Reports tab: year view (category × month grid) for monitoring trends, income vs. expenses over time, year-in-review |
 | F-ATT-01 | Receipt attachments |
 | F-NTF-01 | Bill reminders and notifications |
 | F-ADD-02 | Type-a-sentence Quick add (`12 uber yesterday`, `+60 alex checking`): fixed local rules, no AI; switchable with the form in Settings; groundwork for voice entry (X-VOICE) |

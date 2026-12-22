@@ -1,4 +1,5 @@
 using FinanceTracker.Api.Modules.Reporting.Features.AccountBalances;
+using FinanceTracker.Api.Modules.Reporting.Features.MonthTrend;
 using FinanceTracker.Api.Modules.Reporting.Features.PeriodSummary;
 
 namespace FinanceTracker.Api.Modules.Reporting;
@@ -11,5 +12,6 @@ public static class ReportingModule
         var reports = app.MapGroup("/api/reports").WithTags("Reports").ProducesValidationProblem();
         reports.MapPeriodSummaryEndpoint();
         reports.MapAccountBalancesEndpoint();
+        reports.MapMonthTrendEndpoint();
     }
 }

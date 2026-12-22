@@ -149,13 +149,17 @@ function Calendar({ value, today, max, onPick, onEscape }: CalendarProps) {
   )
 }
 
-function MonthButton({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
+type MonthButtonProps = { label: string; disabled?: boolean; onClick: () => void; children: ReactNode }
+
+/** A round ‹ or › that moves by a month or a year */
+export function MonthButton({ label, disabled, onClick, children }: MonthButtonProps) {
   return (
     <button
       type="button"
       aria-label={label}
       onClick={onClick}
-      className="flex size-touch cursor-pointer items-center justify-center rounded-full text-title text-text-secondary hover:bg-surface-hover md:size-9"
+      disabled={disabled}
+      className="flex size-touch cursor-pointer items-center justify-center rounded-full text-title text-text-secondary hover:bg-surface-hover disabled:invisible md:size-9"
     >
       {children}
     </button>

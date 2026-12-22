@@ -111,8 +111,9 @@ public static partial class InboxEndpoints
         return new LastImport(date, names.Order(StringComparer.OrdinalIgnoreCase).ToList());
     }
 
-    private static async Task<Ok<InboxCountResponse>> GetCount(LedgerInbox ledger, CancellationToken ct) =>
-        TypedResults.Ok(new InboxCountResponse(await ledger.WaitingCountAsync(ct)));
+    /// <summary>How many imports wait, of any date or between from and to, both included</summary>
+    private static async Task<Ok<InboxCountResponse>> GetCount(LedgerInbox ledger, CancellationToken ct, DateOnly? from = null, DateOnly? to = null) =>
+        TypedResults.Ok(new InboxCountResponse(await ledger.WaitingCountAsync(from, to, ct)));
 
     /// <summary>Confirms the imports as one step and teaches the app from each; nothing changes if one can't be confirmed</summary>
     private static async Task<Results<Ok<ConfirmResponse>, ValidationProblem>> Confirm(

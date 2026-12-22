@@ -10,11 +10,12 @@ namespace FinanceTracker.Api.Modules.Ledger.Features.SearchTransactions;
 
 public enum TransactionSort { Newest, Oldest, AmountHighToLow, AmountLowToHigh }
 
-/// <summary>From and to are inclusive; q matches a payee's name, the notes or an exact amount</summary>
+/// <summary>From and to are inclusive; isFixed keeps only fixed (true) or flexible (false) spending; q matches a payee's name, the notes or an exact amount</summary>
 public sealed record TransactionFilter(
     [FromQuery(Name = "from")] DateOnly? From, [FromQuery(Name = "to")] DateOnly? To,
     [FromQuery(Name = "accountId")] Guid? AccountId, [FromQuery(Name = "categoryId")] Guid? CategoryId,
-    [FromQuery(Name = "type")] TransactionType? Type, [FromQuery(Name = "q")] string? Q);
+    [FromQuery(Name = "type")] TransactionType? Type, [FromQuery(Name = "isFixed")] bool? IsFixed,
+    [FromQuery(Name = "q")] string? Q);
 
 /// <summary>One page of the list; next is the offset of the following page, empty after the last</summary>
 public sealed record TransactionPage(List<TransactionResponse> Items, int? Next);
@@ -67,6 +68,8 @@ public static class SearchTransactionsEndpoints
             lines = lines.Where(l => l.CategoryId == categoryId);
         if (filter.Type is { } type)
             lines = OfType(lines, categories.Values, type);
+        if (filter.IsFixed is { } isFixed)
+            lines = Spending(lines, categories.Values, isFixed);
 
         var spending = TransactionTypes.CategoryIds(categories.Values, TransactionType.Spending);
         var income = TransactionTypes.CategoryIds(categories.Values, TransactionType.Income);
@@ -99,6 +102,11 @@ public static class SearchTransactionsEndpoints
             var ofType = OfType(db.Set<TransactionLine>(), (await LedgerQueries.CategoriesAsync(db)).Values, type);
             shown = shown.Where(t => ofType.Any(l => l.TransactionId == t.Id));
         }
+        if (filter.IsFixed is { } isFixed)
+        {
+            var spending = Spending(db.Set<TransactionLine>(), (await LedgerQueries.CategoriesAsync(db)).Values, isFixed);
+            shown = shown.Where(t => spending.Any(l => l.TransactionId == t.Id));
+        }
         if (!string.IsNullOrWhiteSpace(filter.Q))
             shown = Matching(db, shown, filter.Q.Trim());
         return shown;
@@ -110,6 +118,14 @@ public static class SearchTransactionsEndpoints
         return type == TransactionType.Spending
             ? lines.Where(l => l.CategoryId == null || ids.Contains(l.CategoryId.Value))
             : lines.Where(l => l.CategoryId != null && ids.Contains(l.CategoryId.Value));
+    }
+
+    // A line with no category is flexible, as in every report
+    private static IQueryable<TransactionLine> Spending(IQueryable<TransactionLine> lines, IEnumerable<Category> categories, bool isFixed)
+    {
+        var fixedIds = categories.Where(c => c.IsFixed).Select(c => c.Id).ToArray();
+        return OfType(lines, categories, TransactionType.Spending)
+            .Where(l => (l.CategoryId != null && fixedIds.Contains(l.CategoryId.Value)) == isFixed);
     }
 
     // Part of a payee's name or the notes, ignoring case; text that reads as an amount also finds that amount, in or out

@@ -101,7 +101,7 @@ export function useTransactionEdits() {
   const [problem, setProblem] = useState<EditProblem | null>(null)
 
   const refresh = () => {
-    for (const queryKey of [['transactions'], ['balances']]) void queryClient.invalidateQueries({ queryKey })
+    for (const queryKey of [['transactions'], ['reports']]) void queryClient.invalidateQueries({ queryKey })
   }
   // Changes the rows in every loaded list before the server answers, keeping each page its size
   const showIn = async (change: (items: Transaction[]) => Transaction[] | null) => {

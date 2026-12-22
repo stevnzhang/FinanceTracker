@@ -302,11 +302,15 @@ public class InboxTests(ApiFixture fixture)
 
         Assert.Equal(HttpStatusCode.NoContent, (await api.SendAsync(HttpMethod.Post, $"/api/imports/{batch}/undo")).StatusCode);
 
+        async Task<int> CountOnAsync(string from, string to) =>
+            (await api.GetFromJsonAsync<InboxCountResponse>($"/api/inbox/count?from={from}&to={to}", LedgerApi.Json))!.Count;
         Assert.Empty(await MineAsync(api, account));
+        var (tenth, both) = (await CountOnAsync("2054-03-10", "2054-03-10"), await CountOnAsync("2054-03-10", "2054-03-11"));
         Assert.Equal(count - 2, (await api.GetFromJsonAsync<InboxCountResponse>("/api/inbox/count", LedgerApi.Json))!.Count);
         await api.SendRefusedAsync(HttpMethod.Post, "/api/inbox/confirm", new ConfirmRequest([new ConfirmItem(ids[0], "Shop", Guid.NewGuid())]), "items");
 
         Assert.Equal(HttpStatusCode.NoContent, (await api.SendAsync(HttpMethod.Post, $"/api/imports/{batch}/restore")).StatusCode);
+        Assert.Equal((tenth + 1, both + 2), (await CountOnAsync("2054-03-10", "2054-03-10"), await CountOnAsync("2054-03-10", "2054-03-11")));
         Assert.Equal(2, (await MineAsync(api, account)).Count);
     }
 

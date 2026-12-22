@@ -278,7 +278,7 @@ public class LedgerInboxTests(ApiFixture fixture)
         Assert.DoesNotContain(categories, c => c.Id == gone.Id);
         Assert.Equal([late, early], waiting.Select(w => w.Id));
         Assert.Equal((account.Name, -2.00m), (waiting[0].AccountName, waiting[0].Amount));
-        Assert.True(await inbox.WaitingCountAsync(default) >= 2);
+        Assert.True(await inbox.WaitingCountAsync(null, null, default) >= 2);
         var described = await inbox.DescribeAsync([early, learned, Guid.NewGuid()], default);
         Assert.Equal(2, described.Count);
         Assert.Equal((payee.Name, income.Name, false), (described.Single(d => d.Id == learned).PayeeName, described.Single(d => d.Id == learned).CategoryName, described.Single(d => d.Id == learned).IsWaiting));

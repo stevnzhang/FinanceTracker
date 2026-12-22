@@ -2,10 +2,18 @@ import type { Category } from '../quick-add/useQuickAddData'
 import { useAccounts, useCategories } from '../ledger/useLedger'
 import type { Filters, TypeFilter, useTransactionFilters } from './useTransactions'
 
+/** Whether a category can hold transactions of this type */
+const fitsType = (c: Category, type: TypeFilter | null) =>
+  type === null ||
+  (type === 'income' && c.kind === 'Income') ||
+  (c.kind === 'Expense' && (type === 'spending' || (type === 'fixed' && c.isFixed) || (type === 'flexible' && !c.isFixed)))
+
 export type SetFilters = ReturnType<typeof useTransactionFilters>['set']
 
 export const TYPE_OPTIONS: { value: TypeFilter; label: string }[] = [
   { value: 'spending', label: 'Spending' },
+  { value: 'flexible', label: 'Flexible spending' },
+  { value: 'fixed', label: 'Fixed spending' },
   { value: 'income', label: 'Income' },
   { value: 'transfers', label: 'Transfers' },
 ]
@@ -16,18 +24,17 @@ export function useFilterChoices(filters: Filters, set: SetFilters) {
   const categories = useCategories().data ?? []
   // Archived and merged ones are left out unless one is already chosen, as from an old link
   const usable = categories.filter((c) => (c.role === null && !c.archived && !c.mergedIntoId) || c.id === filters.category)
-  const of = (kind: Category['kind']) => usable.filter((c) => c.kind === kind)
+  const of = (kind: Category['kind']) => usable.filter((c) => c.kind === kind && fitsType(c, filters.type))
 
   const pickType = (type: TypeFilter | null) => {
-    const kind = categories.find((c) => c.id === filters.category)?.kind
-    const fits = !type || (type === 'spending' && kind === 'Expense') || (type === 'income' && kind === 'Income')
-    set({ type, category: fits ? filters.category : null })
+    const chosen = categories.find((c) => c.id === filters.category)
+    set({ type, category: chosen && fitsType(chosen, type) ? chosen.id : null })
   }
 
   return {
     accounts: accounts.filter((a) => !a.archived || a.id === filters.account),
-    spending: filters.type === 'income' || filters.type === 'transfers' ? [] : of('Expense'),
-    income: filters.type === 'spending' || filters.type === 'transfers' ? [] : of('Income'),
+    spending: of('Expense'),
+    income: of('Income'),
     pickType,
   }
 }

@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text.RegularExpressions;
 
 namespace FinanceTracker.Api.Modules.Ingestion.Domain;
@@ -5,6 +6,13 @@ namespace FinanceTracker.Api.Modules.Ingestion.Domain;
 /// <summary>Cleans a bank description down to the part that names the merchant</summary>
 public static partial class Descriptions
 {
+    /// <summary>Undoes what banks do to special characters: web codes such as &amp;amp; are read, a ? between letters was an apostrophe, and a ? on its own stood for a character that is lost</summary>
+    public static string Repair(string text)
+    {
+        var s = LostApostrophe().Replace(WebUtility.HtmlDecode(text), "'");
+        return LoneQuestionMark().Replace(s, "").Trim();
+    }
+
     public static string Clean(string? description)
     {
         var s = (description ?? "").ToUpperInvariant();
@@ -31,6 +39,12 @@ public static partial class Descriptions
     private static string Limit(string name) => name.Length <= MaxBankNameLength ? name : name[..MaxBankNameLength].TrimEnd();
 
     private const int MaxBankNameLength = 100;
+
+    [GeneratedRegex(@"(?<=\p{L})\?(?=\p{L})")]
+    private static partial Regex LostApostrophe();
+
+    [GeneratedRegex(@"\s*(?<!\S)\?+(?!\S)")]
+    private static partial Regex LoneQuestionMark();
 
     [GeneratedRegex(@"(WEB ID:|PPD ID:|TRANSACTION#:).*$")]
     private static partial Regex ReferenceTail();

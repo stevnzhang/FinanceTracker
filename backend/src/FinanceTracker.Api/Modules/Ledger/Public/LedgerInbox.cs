@@ -69,7 +69,8 @@ public sealed partial class LedgerInbox(AppDbContext db)
         return waiting.Select(t => new WaitingTransaction(t.Id, t.AccountId, accounts.GetValueOrDefault(t.AccountId, ""), t.Date, t.Amount, t.DayOrder)).ToList();
     }
 
-    public Task<int> WaitingCountAsync(CancellationToken ct) => db.Set<Transaction>().CountAsync(t => t.IsWaiting, ct);
+    public Task<int> WaitingCountAsync(DateOnly? from, DateOnly? to, CancellationToken ct) =>
+        db.Set<Transaction>().CountAsync(t => t.IsWaiting && (from == null || t.Date >= from) && (to == null || t.Date <= to), ct);
 
     public async Task<IReadOnlyList<TransactionSummary>> DescribeAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct)
     {

@@ -53,7 +53,7 @@ export function useImportActions() {
   const queryClient = useQueryClient()
   const refresh = () =>
     Promise.all(
-      [ledgerKeys.accounts, ['balances'], ['transactions'], ['imports'], ['inbox'], importKeys.formats].map((queryKey) =>
+      [ledgerKeys.accounts, ['reports'], ['transactions'], ['imports'], ['inbox'], importKeys.formats].map((queryKey) =>
         queryClient.invalidateQueries({ queryKey }),
       ),
     )

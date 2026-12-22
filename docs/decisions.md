@@ -4,7 +4,7 @@ Everything the owner has decided, so no session asks twice. **Search it (Grep fo
 
 ## How to keep this file
 - Before asking the owner a question, search here. If it's answered, follow it; if it seems wrong for the situation, cite the entry and ask whether to revisit it.
-- After the owner answers a product, design, business or technical question, add one line in the same change: `- **D###** decision. *Reason.*` Next ID: **D231**. IDs are permanent and in date order (git has the dates).
+- After the owner answers a product, design, business or technical question, add one line in the same change: `- **D###** decision. *Reason.*` Next ID: **D243**. IDs are permanent and in date order (git has the dates).
 - One line per entry, only the decision and its reason. Detailed behavior goes in `ledger-rules.md`, `product.md`, `design.md` or `architecture.md`, with a pointer here.
 - When a new decision replaces an old one, delete the old entry and add its ID to **Retired IDs**; when it replaces part of one, remove that part and point to the new entry.
 
@@ -67,6 +67,16 @@ Everything the owner has decided, so no session asks twice. **Search it (Grep fo
 - **D75** `ledger-rules.md` reviewed and marked v1.0.
 - **D77** Paybacks from friends go into one **Paybacks** category (Expense kind, reduces total spending), counted when the money reaches Checking (Zelle, Venmo cash-out or cash deposit alike) (R06). No Venmo or bucket account; v1 accounts stay card + checking. *One path for every payback. Trade-off: per-category totals (Restaurants) show the full bill.*
 - **D82** Phone Home: tapping a bar switches the whole screen to that month (no preview card). *The preview repeated the screen.*
+- **D233** **Home shows one month at a time** (D57, D67): any month, from the arrows or the month picker; no year or custom period. *"Usual" and the 6-month chart have no meaning for a year or a custom range.*
+- **D234** **Income vs. expenses over time belongs in Reports** (F-RPT-01), not on Home, which keeps the month's income, spending and left over as numbers. *The approved Home chart is flexible spending only.*
+- **D235** **Clicking a number on Home opens a list that adds up to it:** flexible, fixed, total, income and each category. Left over, saved and savings rate open nothing. *A $181.90 headline opening $1,981.90 of transactions would confuse.*
+- **D236** **Home as built** (D71, D82), where it differs from the mockups: account balances are at the end of the chosen month (D57); the phone has no "Back to this month" row, which would push the chart down under the thumb (D140), but **This month** in the picker; "Coming up" and budgets wait until they exist (D221). *A picked month should agree with itself everywhere on the screen.*
+- **D237** **The Home chart moves in steps of six months:** the last six, then the six before those. Choosing a month on show moves neither the bars nor the dashed "usual month" line, which is the usual of the newest month shown; the headline and categories compare with that same usual (R29). *Every click used to redraw the chart.*
+- **D238** **A month with nothing in it says so** and offers **Latest month with transactions**, instead of zeros and an empty chart. *Imports can be a year older than today, and a button naming a month doesn't say why that one.*
+- **D239** **Home's figures and tiles that open a list tint under the pointer**, with no arrow or underline; on phones, which have no pointer, they end in ›, and Transactions' Type filter has Flexible and Fixed spending for them to open. Category tiles show a bar against the usual ("$40.00 over usual", "Usually $80.00") in place of the share of all spending; a fixed cost under its usual this month shows no difference, since it may not have posted yet (R29). *Underlined amounts looked odd and an arrow on each cluttered the page; shares were small because rent is in the total.*
+- **D240** **Home says how many imports of the month on show still wait in the Inbox**, with a link, since they count nowhere (R32). *Explains a total that looks low.*
+- **D241** **Names the bank garbled are repaired on import** (R40), and those already imported were repaired once. *Chase's files hold "&amp;" for & and "?" for a curly apostrophe.*
+- **D242** **Home lists the accounts only**, with their balances; "After paying your card" stays on the Accounts page. *A total in the same card competed with the accounts, however it was set apart.*
 - **D86** Navigation order everywhere: Home, Transactions, Inbox, Accounts.
 - **D98** M1 (Design) complete: every core screen approved, desktop and phone (the canvas's "Final draft" page); tokens in `design.md` §3; light theme only for v1 (D55).
 

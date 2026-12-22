@@ -93,7 +93,7 @@ function Sidebar() {
 }
 
 // Screens with their own phone header, for buttons beside Settings
-const OWN_HEADER = ['/transactions']
+const OWN_HEADER = ['/', '/transactions']
 
 /** Phone: page title with Settings as a ⚙ at the top right of every tab; inner screens draw their own back link */
 function PhoneHeader() {

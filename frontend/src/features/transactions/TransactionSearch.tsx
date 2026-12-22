@@ -1,14 +1,17 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { useLocation } from 'react-router'
 import { Button } from '../../design/Button'
 import { Icon } from '../../design/Icon'
 import { SettingsLink } from '../../app/AppShell'
-import { ignoresShortcut } from '../../app/keys'
 import { SearchField } from '../../design/Input'
+import { useSlashKey } from '../../design/useSlashKey'
 import { type Filters } from './useTransactions'
 
 /** Phone: the title with Search and Settings; Search opens a box under it, kept open while it holds a search */
 export function PhoneHeader({ filters, onSearch }: { filters: Filters; onSearch: (q: string) => void }) {
-  const [searching, setSearching] = useState(filters.q !== '')
+  // Search on Home opens this screen with the box ready to type in
+  const asked = (useLocation().state as { search?: boolean } | null)?.search === true
+  const [searching, setSearching] = useState(asked || filters.q !== '')
   const close = () => {
     onSearch('')
     setSearching(false)
@@ -52,18 +55,7 @@ type SearchBoxProps = { filters: Filters; onSearch: (q: string) => void; classNa
 export function SearchBox({ filters, onSearch, className, autoFocus }: SearchBoxProps) {
   const [text, setText] = useState(filters.q)
   const id = useId()
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== '/' || ignoresShortcut(e)) return
-      const box = document.getElementById(id) as HTMLInputElement | null
-      if (!box) return
-      e.preventDefault()
-      box.focus()
-      box.select()
-    }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [id])
+  useSlashKey(id)
   const search = useRef(onSearch)
   useEffect(() => {
     search.current = onSearch

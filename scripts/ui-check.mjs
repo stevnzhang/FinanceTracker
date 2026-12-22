@@ -1,5 +1,5 @@
 // Screenshots app pages at iPhone and desktop size from a throwaway copy of the app filled with the test ledger
-// Usage: node scripts/ui-check.mjs [--phone|--desktop] [--click "<text>" ...] inbox transactions accounts/<id> home ...
+// Usage: node scripts/ui-check.mjs [--phone|--desktop] [--empty] [--click "<text>" ...] inbox transactions accounts/<id> home ...
 import { spawn, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
@@ -22,6 +22,7 @@ const args = process.argv.slice(2);
 // Each --key presses one key, such as n or ?, in order with the clicks
 // Each --swipe drags the row found the same way as for --click to the left, in order with them
 const STEP_FLAGS = ['--click', '--key', '--swipe'];
+// --empty leaves out the sample data, for a screen's empty state
 const steps = args.flatMap((a, i) => STEP_FLAGS.includes(a) ? [{ kind: a, value: args[i + 1] }] : []);
 const routes = args.filter((a, i) => !a.startsWith('--') && !STEP_FLAGS.includes(args[i - 1])).map(a => a === 'home' ? '/' : '/' + a.replace(/^\/+/, ''));
 const layouts = args.includes('--phone') ? ['phone'] : args.includes('--desktop') ? ['desktop'] : ['phone', 'desktop'];
@@ -96,6 +97,8 @@ async function seed(base) {
   const cookie = signIn.headers.getSetCookie().map(c => c.split(';')[0]).join('; ');
   const session = cookie.split('=').slice(1).join('=');
 
+  if (args.includes('--empty')) return session;
+
   async function api(method, url, body) {
     const isForm = body instanceof FormData;
     const response = await fetch(`${base}/api${url}`, {
@@ -111,11 +114,16 @@ async function seed(base) {
   const day = iso => { const d = new Date(iso); d.setDate(d.getDate() + shift); return d.toISOString().slice(0, 10); };
   const daysAgo = n => { const d = new Date(); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10); };
 
-  const account = async (name, type, accountClass, opening, countsAsSaving = false) => {
+  // Seven months of history before the ledger, so Home has a usual to compare with
+  const monthStart = back => { const d = new Date(); return new Date(Date.UTC(d.getFullYear(), d.getMonth() - back, 1)); };
+  const past = (back, date) => { const d = monthStart(back); d.setUTCDate(date); return d.toISOString().slice(0, 10); };
+  const opening = past(7, 1);
+
+  const account = async (name, type, accountClass, openingBalance, countsAsSaving = false) => {
     const id = randomUUID();
     await api('POST', '/accounts', {
       id, name, type, class: accountClass, institution: null, currency: 'USD', countsAsSaving, manualOnly: false,
-      trackedBy: 'Transactions', openingBalance: opening, openingDate: day('2026-12-31'), lastFour: null,
+      trackedBy: 'Transactions', openingBalance, openingDate: opening, lastFour: null,
     });
     return id;
   };
@@ -167,6 +175,16 @@ async function seed(base) {
   await spend(checking, '2027-01-20', p.employer, c.paycheck, 3000);
   await spend(visa, '2027-01-20', p.clothing, c.shopping, 30);
   await spend(visa, '2027-01-22', p.ramen, c.travel, -25.4, [-3700, 'JPY']);
+  const history = (accountId, date, payeeId, categoryId, amount) => api('POST', '/transactions', {
+    id: randomUUID(), accountId, date, amount, payeeId, notes: null, originalAmount: null, originalCurrency: null, lines: [{ categoryId, amount }],
+  });
+  for (let back = 7; back >= 1; back--) {
+    await history(checking, past(back, 1), p.landlord, c.rent, -1800);
+    await history(checking, past(back, 5), p.employer, c.paycheck, 6000);
+    await history(visa, past(back, 8), p.bistro, c.restaurants, -(90 + back * 17));
+    await history(visa, past(back, 17), p.clothing, c.shopping, -(140 - back * 12.5));
+    await history(visa, past(back, 26), p.ramen, c.travel, -(30 + (back % 3) * 60));
+  }
   const transfer = (from, to, date, amount) => api('POST', '/transfers', { id: randomUUID(), fromAccountId: from, toAccountId: to, date: day(date), amount, notes: null });
   await transfer(checking, savings, '2027-01-16', 500);
   await transfer(checking, visa, '2027-01-25', 200);

@@ -17,7 +17,7 @@ Open only the sections a task needs: Grep the heading or sentence; doc lines are
 3. **Prove it:** never say done, fixed or passing without running the check in the same turn; run the affected tests and builds; for UI, run `node scripts/ui-check.mjs <pages>` (add `--click "<text>"` steps to reach a state) and look at the screenshots. State plainly what went unverified. Then `docker compose up -d --build` and confirm a clean start with `docker compose ps` and `docker compose logs app --tail 40` (D129).
 4. **Simplest change that works:** minimal, targeted, maintainable (D36).
 5. **Explain concisely, in plain language:** what changed, why, what I should check. For unfamiliar concepts give an example and the trade-offs, then one recommendation (D37).
-6. **Record answers:** each new product, design, business or technical answer goes into `docs/decisions.md` in the same change; each correction that could recur becomes a rule here tagged `(L##)`, next L09.
+6. **Record answers:** each new product, design, business or technical answer goes into `docs/decisions.md` in the same change; each correction that could recur becomes a rule here tagged `(L##)`, next L10.
 
 ## My preferences
 - Few, consolidated docs (D38).
@@ -55,6 +55,7 @@ Open only the sections a task needs: Grep the heading or sentence; doc lines are
 
 ## Gotchas
 - A cell that sticks out past its row (`CellButton` with `-mr-2.5`) needs no `overflow-hidden` parent on that layout: the clip cuts its box, and focusing it scrolls the row sideways so labels lose their first letter (L06).
+- iPhone Safari 18 doesn't stretch items inside a `<button>` flex column: give them `w-full`. `ui-check.mjs` runs Chrome and won't show it (L09).
 - A `FinanceTracker.Api` process you didn't start can lock `backend/src/FinanceTracker.Api/bin/`: ask me to close it; never build elsewhere (`--artifacts-path` breaks `ModuleBoundaryTests`) (L07).
 - API tests use the real clock, and test-ledger dates (2027) are in the future: build "today"-sensitive tests from `TimeProvider.System.GetLocalNow()` (L08).
 - `.gitignore` matching is case-insensitive on Windows (`backups/` once hid `Platform/Backups/`); after adding a folder, check `git status --untracked-files=all` lists its files (L04).

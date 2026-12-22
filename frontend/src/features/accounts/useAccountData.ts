@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { components } from '../../api/schema'
 import { api } from '../../app/apiClient'
 import { checked } from '../ledger/apiResult'
@@ -13,11 +13,12 @@ const RECENT_COUNT = 5
 // Each day comes in the order it happened, so enough is loaded to reach the end of a busy day
 const RECENT_LOADED = 50
 
-/** Every account's balance and the summary totals at the end of today */
-export function useBalances(today: string) {
+/** Every account's balance and the summary totals at the end of a day */
+export function useBalances(asOf: string) {
   return useQuery({
-    queryKey: ['balances', today],
-    queryFn: async () => checked(await api.GET('/api/reports/balances', { params: { query: { asOf: today } } })),
+    queryKey: ['reports', 'balances', asOf],
+    queryFn: async () => checked(await api.GET('/api/reports/balances', { params: { query: { asOf } } })),
+    placeholderData: keepPreviousData,
   })
 }
 
@@ -38,7 +39,7 @@ export function useAccountActions() {
   const queryClient = useQueryClient()
   const refresh = () =>
     Promise.all(
-      [ledgerKeys.accounts, ['balances'], ['transactions'], ['inbox']].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
+      [ledgerKeys.accounts, ['reports'], ['transactions'], ['inbox']].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
     )
   const path = (id: string) => ({ params: { path: { id } } })
 

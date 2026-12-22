@@ -99,6 +99,7 @@
   /* Desktop dialogs sit 96px from the top and keep 32px clear below */
   --spacing-dialog-max: calc(100dvh - 128px);
   --spacing-list-pane: 340px;
+  --spacing-drawer: 420px;
   --spacing-details: 320px;
   --spacing-details-max: calc(100dvh - 166px);
   --spacing-icon-list: 40px;

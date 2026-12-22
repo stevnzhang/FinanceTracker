@@ -9,7 +9,8 @@ export type Transaction = components['schemas']['TransactionResponse']
 type SearchQuery = NonNullable<operations['GetSearchTotals']['parameters']['query']>
 type ServerType = NonNullable<components['schemas']['TransactionType']>
 
-export type TypeFilter = 'spending' | 'income' | 'transfers'
+/** Flexible and fixed are the two parts of spending */
+export type TypeFilter = 'spending' | 'flexible' | 'fixed' | 'income' | 'transfers'
 /** high and low sort by amount; oldest is offered on phones only */
 export type SortOrder = 'newest' | 'oldest' | 'high' | 'low'
 
@@ -22,7 +23,7 @@ export type Filters = {
   q: string
 }
 
-const TYPES: Record<TypeFilter, ServerType> = { spending: 'Spending', income: 'Income', transfers: 'Transfer' }
+const TYPES: Record<TypeFilter, ServerType> = { spending: 'Spending', flexible: 'Spending', fixed: 'Spending', income: 'Income', transfers: 'Transfer' }
 const SORTS: Record<SortOrder, components['schemas']['TransactionSort']> = {
   newest: 'Newest',
   oldest: 'Oldest',
@@ -46,7 +47,7 @@ export function useTransactionFilters() {
   }
   const filters: Filters = {
     month: month && /^\d{4}-\d{2}$/.test(month) ? month : null,
-    type: pick('type', ['spending', 'income', 'transfers'] as const),
+    type: pick('type', ['spending', 'flexible', 'fixed', 'income', 'transfers'] as const),
     account: id('account'),
     category: id('category'),
     q: params.get('q') ?? '',
@@ -79,6 +80,7 @@ function asQuery(f: Filters): SearchQuery {
     accountId: f.account ?? undefined,
     categoryId: f.type === 'transfers' ? undefined : (f.category ?? undefined),
     type: f.type ? TYPES[f.type] : undefined,
+    isFixed: f.type === 'fixed' ? true : f.type === 'flexible' ? false : undefined,
     q: f.q.trim() || undefined,
   }
 }

@@ -117,6 +117,31 @@ public class TestLedgerTests(ApiFixture fixture)
         Assert.Equal(new TransactionTotals(2, 0m, 0m), await Totals("type=Transfer"));
     }
 
+    [Fact]
+    public async Task R05_Fixed_and_flexible_lists_add_up_to_the_summary()
+    {
+        var (app, api) = await fixture.CreateIsolatedAppAsync();
+        await using var _ = app;
+        using var __ = api;
+        var ledger = await BuildAsync(api);
+        async Task<TransactionTotals> Totals(string query) =>
+            (await api.GetFromJsonAsync<TransactionTotals>($"/api/transactions/search/totals?from=2027-01-01&to=2027-01-31&{query}", LedgerApi.Json))!;
+
+        Assert.Equal(new TransactionTotals(1, 1800.00m, 0m), await Totals("isFixed=true"));
+        Assert.Equal(new TransactionTotals(7, 181.90m, 0m), await Totals("isFixed=false"));
+
+        // One purchase split between rent and shopping is in both lists, each counting only its own line
+        await api.CreateTransactionAsync(LedgerApi.NewTransaction(ledger.Visa, -50.00m, date: new DateOnly(2027, 1, 28)) with
+        {
+            Lines = [new LineInput(ledger.CategoryIds["Rent"], -20.00m), new LineInput(ledger.CategoryIds["Shopping"], -30.00m)],
+        });
+
+        var summary = await api.SummaryAsync(January1, January31);
+        Assert.Equal((1820.00m, 211.90m), (summary.FixedSpending, summary.FlexibleSpending));
+        Assert.Equal(new TransactionTotals(2, summary.FixedSpending, 0m), await Totals("isFixed=true"));
+        Assert.Equal(new TransactionTotals(8, summary.FlexibleSpending, 0m), await Totals("isFixed=false"));
+    }
+
     private sealed record Ledger(Guid Checking, Guid Savings, Guid Visa, Dictionary<string, Guid> CategoryIds)
     {
         public Dictionary<Guid, string> CategoryNames => CategoryIds.ToDictionary(c => c.Value, c => c.Key);

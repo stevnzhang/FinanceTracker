@@ -113,6 +113,22 @@ public class ImportParsingTests
         Assert.Equal([2, 3, 4], checkingRows.Select(r => r.Line));
     }
 
+    [Theory]
+    [InlineData("D&amp;PCAFE", "D&PCAFE", "D&PCAFE")]
+    [InlineData("TRADER JOE&#39;S", "TRADER JOE'S", "TRADER JOE'S")]
+    [InlineData("SQ *L?INDUSTRIE PIZZERIA", "SQ *L'INDUSTRIE PIZZERIA", "L'INDUSTRIE PIZZERIA")]
+    [InlineData("SQ *CYBER CAFE ?", "SQ *CYBER CAFE", "CYBER CAFE")]
+    [InlineData("A ? B", "A B", "A B")]
+    [InlineData("WHO KNEW? BAR", "WHO KNEW? BAR", "WHO KNEW? BAR")]
+    public void R40_Characters_the_bank_garbled_are_repaired(string sent, string description, string cleaned)
+    {
+        var table = CsvReader.Read($"Date,Description,Amount\n1/5/2026,{sent},-4.00\n");
+        var row = RowReader.Read(table, ColumnGuess.Guess(table)).Single();
+
+        Assert.Equal((description, cleaned), (row.Description, Descriptions.Clean(row.Description)));
+        Assert.Contains(sent, row.Raw);
+    }
+
     [Fact]
     public void Raw_keeps_the_row_as_received()
     {

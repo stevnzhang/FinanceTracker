@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import type { components } from '../../api/schema'
 import { api } from '../../app/apiClient'
@@ -28,11 +28,12 @@ export function useInbox() {
   })
 }
 
-/** How many transactions wait, for the badge on the Inbox place */
-export function useInboxCount() {
+/** How many transactions wait, for the badge on the Inbox place, or only those between two days */
+export function useInboxCount(range: { from?: string; to?: string } = {}) {
   return useQuery({
-    queryKey: inboxKeys.count,
-    queryFn: async () => checked(await api.GET('/api/inbox/count')).count,
+    queryKey: [...inboxKeys.count, range],
+    queryFn: async () => checked(await api.GET('/api/inbox/count', { params: { query: range } })).count,
+    placeholderData: keepPreviousData,
   })
 }
 
@@ -61,7 +62,7 @@ export function useInboxActions() {
   const refresh = async () => {
     if (saving.current.size > 0) return
     await Promise.all(
-      [inboxKeys.all, ['transactions'], ['balances'], ledgerKeys.accounts, ledgerKeys.payees].map((queryKey) =>
+      [inboxKeys.all, ['transactions'], ['reports'], ledgerKeys.accounts, ledgerKeys.payees].map((queryKey) =>
         queryClient.invalidateQueries({ queryKey }),
       ),
     )
