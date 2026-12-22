@@ -6,7 +6,7 @@ import { Section, Labelled } from './parts'
 import { useState } from 'react'
 
 const sampleCategory = (name: string, icon: string, kind: Category['kind']): Category => ({
-  id: name, name, icon, kind, isFixed: false, role: null, archived: false, mergedIntoId: null,
+  id: name, name, icon, kind, isFixed: false, role: null, archived: false, mergedIntoId: null, usedThisYear: 0,
 })
 const INCOME = [sampleCategory('Paycheck', 'paycheck', 'Income'), sampleCategory('Interest', 'percent', 'Income'), sampleCategory('Rewards', 'rewards', 'Income')]
 const SPENDING = ['Groceries', 'Restaurants', 'Rent', 'Shopping', 'Travel', 'Health', 'Gifts', 'Misc'].map((n) =>

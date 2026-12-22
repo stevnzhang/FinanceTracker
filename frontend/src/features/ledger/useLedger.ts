@@ -20,17 +20,19 @@ export function useAccounts() {
   })
 }
 
+/** Archived ones too, since past transactions still show their names; pickers leave them out */
 export function useCategories() {
   return useQuery({
     queryKey: ledgerKeys.categories,
-    queryFn: async () => unwrap(await api.GET('/api/categories')),
+    queryFn: async () => unwrap(await api.GET('/api/categories', { params: { query: { includeArchived: true } } })),
   })
 }
 
+/** Archived ones too, since past transactions still show their names; pickers leave them out */
 export function usePayees() {
   return useQuery({
     queryKey: ledgerKeys.payees,
-    queryFn: async () => unwrap(await api.GET('/api/payees')),
+    queryFn: async () => unwrap(await api.GET('/api/payees', { params: { query: { includeArchived: true } } })),
   })
 }
 

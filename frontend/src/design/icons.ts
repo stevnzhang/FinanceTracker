@@ -29,6 +29,10 @@ export const ICONS = {
   filter: ['M3 5h18M6 12h12M10 19h4'],
   chevronDown: ['m6 9 6 6 6-6'],
   all: ['M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z'],
+  person: ['M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z'],
+  database: ['M12 3c4.4 0 8 1.3 8 3s-3.6 3-8 3-8-1.3-8-3 3.6-3 8-3zM4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6'],
+  lock: ['M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4'],
+  keyboard: ['M3 6h18v12H3zM7 10h.01M11 10h.01M15 10h.01M7 14h10'],
   grip: ['M9 6m-1 0a1 1 0 1 0 2 0a1 1 0 1 0-2 0M15 6m-1 0a1 1 0 1 0 2 0a1 1 0 1 0-2 0M9 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0-2 0M15 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0-2 0M9 18m-1 0a1 1 0 1 0 2 0a1 1 0 1 0-2 0M15 18m-1 0a1 1 0 1 0 2 0a1 1 0 1 0-2 0'],
 
   // Categories
@@ -68,3 +72,6 @@ export const ICONS = {
 
 export type IconName = keyof typeof ICONS
 export const ICON_NAMES = Object.keys(ICONS) as IconName[]
+
+/** The icons a category can pick, in the order of the Categories group above */
+export const CATEGORY_ICONS = ICON_NAMES.slice(ICON_NAMES.indexOf('rent'), ICON_NAMES.indexOf('phone') + 1)

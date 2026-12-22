@@ -1,43 +1,58 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
-import { Icon } from '../../design/Icon'
+import { Icon } from './Icon'
 
-// How far a row is dragged left before letting go confirms it, and the furthest it follows
-const CONFIRM_AT_PX = 100
+// How far a row is dragged left before letting go acts on it, and the furthest it follows
+const ACT_AT_PX = 100
 const FOLLOW_UP_TO_PX = 320
 // Moving less than this is still a tap
 const TAP_SLOP_PX = 6
-// Matches --duration-base: the row slides out, then the gap closes, then it is confirmed
+// Matches --duration-base: the row slides out, then the gap closes, then the action runs
 const LEAVE_MS = 200
+
+// What shows behind the row: green confirms, orange archives, red deletes
+const TONES = { accent: 'bg-accent', warning: 'bg-warning', danger: 'bg-danger' }
 
 type SwipeRowProps = {
   label: string
+  /** The word behind the row, such as Confirm */
+  action: string
+  tone: keyof typeof TONES
+  /** The row's least height */
+  height?: string
   onOpen: () => void
-  onConfirm: () => void
+  /** Resolves to false when it failed, which brings the row back */
+  onSwipe: () => void | Promise<boolean>
   children: ReactNode
 }
 
-/** A phone list row that opens with a tap and confirms when swiped left, a green Confirm showing behind it */
-export function SwipeRow({ label, onOpen, onConfirm, children }: SwipeRowProps) {
+/** A phone list row that opens with a tap and acts when swiped left, the action showing behind it */
+export function SwipeRow({ label, action, tone, height = 'min-h-17', onOpen, onSwipe, children }: SwipeRowProps) {
   const [dx, setDx] = useState(0)
   const [dragging, setDragging] = useState(false)
   const [phase, setPhase] = useState<'idle' | 'out' | 'closing'>('idle')
-  const start = useRef<{ x: number; moved: boolean } | null>(null)
+  // The distance is kept here too, as a quick release can come before dx has updated
+  const start = useRef<{ x: number; dx: number; moved: boolean } | null>(null)
   const swiped = useRef(false)
-  const confirmRef = useRef(onConfirm)
+  const swipeRef = useRef(onSwipe)
   useEffect(() => {
-    confirmRef.current = onConfirm
+    swipeRef.current = onSwipe
   })
 
   useEffect(() => {
     if (phase === 'idle') return
-    const timer = setTimeout(() => (phase === 'out' ? setPhase('closing') : confirmRef.current()), LEAVE_MS)
+    const act = async () => {
+      if ((await swipeRef.current()) !== false) return
+      setPhase('idle')
+      setDx(0)
+    }
+    const timer = setTimeout(() => (phase === 'out' ? setPhase('closing') : void act()), LEAVE_MS)
     return () => clearTimeout(timer)
   }, [phase])
 
   const down = (e: PointerEvent<HTMLButtonElement>) => {
     if (phase !== 'idle') return
     swiped.current = false
-    start.current = { x: e.clientX, moved: false }
+    start.current = { x: e.clientX, dx: 0, moved: false }
     e.currentTarget.setPointerCapture(e.pointerId)
   }
   const move = (e: PointerEvent<HTMLButtonElement>) => {
@@ -45,19 +60,20 @@ export function SwipeRow({ label, onOpen, onConfirm, children }: SwipeRowProps) 
     if (!s) return
     const next = Math.max(-FOLLOW_UP_TO_PX, Math.min(0, e.clientX - s.x))
     if (Math.abs(next) > TAP_SLOP_PX) s.moved = true
+    s.dx = next
     if (s.moved) {
       setDragging(true)
       setDx(next)
     }
   }
-  const up = (confirm: boolean) => {
+  const up = (released: boolean) => {
     const s = start.current
     start.current = null
     if (!s) return
     // The click that follows a swipe must not also open the row
     swiped.current = s.moved
     setDragging(false)
-    if (confirm && dx < -CONFIRM_AT_PX) setPhase('out')
+    if (released && s.dx < -ACT_AT_PX) setPhase('out')
     else setDx(0)
   }
 
@@ -72,11 +88,11 @@ export function SwipeRow({ label, onOpen, onConfirm, children }: SwipeRowProps) 
       <div className="relative min-h-0 overflow-hidden">
         <div
           aria-hidden="true"
-          style={{ opacity: phase === 'idle' ? Math.min(1, -dx / CONFIRM_AT_PX) : 1 }}
-          className="absolute inset-0 flex items-center justify-end gap-1.5 bg-accent pr-5 text-body font-semibold text-on-accent"
+          style={{ opacity: phase === 'idle' ? Math.min(1, -dx / ACT_AT_PX) : 1 }}
+          className={'absolute inset-0 flex items-center justify-end gap-1.5 pr-5 text-body font-semibold text-on-accent ' + TONES[tone]}
         >
-          <Icon name="check" size={18} />
-          Confirm
+          {tone === 'accent' && <Icon name="check" size={18} />}
+          {action}
         </div>
         <button
           type="button"
@@ -91,7 +107,7 @@ export function SwipeRow({ label, onOpen, onConfirm, children }: SwipeRowProps) 
           onPointerCancel={() => up(false)}
           style={{ transform: phase === 'idle' ? `translateX(${dx}px)` : 'translateX(-100%)' }}
           className={
-            'relative flex min-h-17 w-full cursor-pointer touch-pan-y items-center gap-3 bg-surface px-3.5 py-2.5 text-left select-none ' +
+            `relative flex ${height} w-full cursor-pointer touch-pan-y items-center gap-3 bg-surface px-3.5 py-2.5 text-left select-none ` +
             (dragging ? '' : 'transition-transform duration-(--duration-base) ease-out')
           }
         >

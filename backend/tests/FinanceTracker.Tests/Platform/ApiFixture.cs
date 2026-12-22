@@ -32,11 +32,16 @@ public sealed class ApiFixture : IAsyncLifetime
     public Task<HttpClient> CreateSignedInBrowserAsync() => SignInAsync(App, ConnectionString);
 
     /// <summary>The app on a new database of its own, signed in, for totals no other test can touch</summary>
-    public async Task<(WebApplicationFactory<Program> App, HttpClient Browser)> CreateIsolatedAppAsync()
+    public async Task<(WebApplicationFactory<Program> App, HttpClient Browser)> CreateIsolatedAppAsync(
+        params (string Key, string Value)[] settings)
     {
         var connectionString = await CreateDatabaseAsync();
         var app = new WebApplicationFactory<Program>().WithWebHostBuilder(host =>
-            host.UseSetting("ConnectionStrings:Default", connectionString));
+        {
+            host.UseSetting("ConnectionStrings:Default", connectionString);
+            foreach (var (key, value) in settings)
+                host.UseSetting(key, value);
+        });
         app.CreateClient().Dispose(); // starts the app, which runs the migrations
         return (app, await SignInAsync(app, connectionString));
     }

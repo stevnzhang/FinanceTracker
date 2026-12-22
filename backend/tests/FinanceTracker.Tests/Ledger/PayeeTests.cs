@@ -21,6 +21,25 @@ public class PayeeTests(ApiFixture fixture)
     }
 
     [Fact]
+    public async Task R33_A_payee_lists_the_bank_names_it_matches()
+    {
+        using var api = await fixture.CreateSignedInBrowserAsync();
+        var payee = await api.CreatePayeeAsync();
+        var (first, second) = (LedgerApi.Unique("UBER EATS").ToUpperInvariant(), LedgerApi.Unique("UBER TRIP").ToUpperInvariant());
+        await using (var db = fixture.CreateDb())
+        {
+            db.AddRange(
+                new PayeeBankName { Id = Guid.CreateVersion7(), PayeeId = payee.Id, Name = second },
+                new PayeeBankName { Id = Guid.CreateVersion7(), PayeeId = payee.Id, Name = first });
+            await db.SaveChangesAsync();
+        }
+
+        var listed = (await api.PayeesAsync()).Single(p => p.Id == payee.Id);
+
+        Assert.Equal([first, second], listed.BankNames);
+    }
+
+    [Fact]
     public async Task R04_The_usual_category_must_be_an_active_income_or_spending_category()
     {
         using var api = await fixture.CreateSignedInBrowserAsync();
@@ -90,6 +109,20 @@ public class PayeeTests(ApiFixture fixture)
 
         await api.SendOkAsync<PayeeResponse>(HttpMethod.Post, $"/api/payees/{payee.Id}/restore");
         Assert.Contains(await api.PayeesAsync(), p => p.Id == payee.Id);
+    }
+
+    [Fact]
+    public async Task R17_Adding_an_archived_payees_name_brings_that_payee_back_with_the_category_given()
+    {
+        using var api = await fixture.CreateSignedInBrowserAsync();
+        var category = await api.CreateCategoryAsync();
+        var payee = await api.CreatePayeeAsync();
+        await api.SendOkAsync<PayeeResponse>(HttpMethod.Post, $"/api/payees/{payee.Id}/archive");
+
+        var again = await api.SendOkAsync<PayeeResponse>(HttpMethod.Post, "/api/payees",
+            new CreatePayeeRequest(Guid.NewGuid(), payee.Name.ToUpperInvariant(), category.Id));
+
+        Assert.Equal((payee.Id, category.Id, false), (again.Id, again.DefaultCategoryId, again.Archived));
     }
 
     [Fact]

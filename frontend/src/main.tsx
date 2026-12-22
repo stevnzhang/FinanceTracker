@@ -31,6 +31,7 @@ createRoot(document.getElementById('root')!).render(
               <Route path="accounts" element={<AccountsPage />} />
               <Route path="accounts/:accountId" element={<AccountsPage />} />
               <Route path="settings" element={<SettingsPage />} />
+              <Route path="settings/:section" element={<SettingsPage />} />
             </Route>
             {/* Hidden reference: every component in every state */}
             <Route path="design" element={<RequireSession><DesignPage /></RequireSession>} />

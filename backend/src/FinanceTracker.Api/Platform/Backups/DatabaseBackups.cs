@@ -12,12 +12,28 @@ public sealed partial class DatabaseBackups(
 {
     public BackupOptions Options => options;
 
+    // One backup at a time, so the daily job and Back up now never write the same file
+    private readonly SemaphoreSlim _creating = new(1, 1);
+
     private string Folder => options.Enabled
         ? options.Folder!
         : throw new BackupException("Backups are off: Backups:Folder is not set.");
 
     /// <summary>Backs up the database now and returns the file name</summary>
     public async Task<string> CreateAsync(string reason, CancellationToken cancellationToken = default)
+    {
+        await _creating.WaitAsync(cancellationToken);
+        try
+        {
+            return await CreateNowAsync(reason, cancellationToken);
+        }
+        finally
+        {
+            _creating.Release();
+        }
+    }
+
+    private async Task<string> CreateNowAsync(string reason, CancellationToken cancellationToken)
     {
         Directory.CreateDirectory(Folder);
         var dump = await RunToolAsync("pg_dump", ["--format=custom"], input: null, database: null, cancellationToken);
@@ -44,6 +60,9 @@ public sealed partial class DatabaseBackups(
             .ToList();
 
     public BackupFile? Newest() => List().FirstOrDefault();
+
+    /// <summary>The backup file's size in bytes</summary>
+    public long SizeOf(BackupFile file) => new FileInfo(Path.Combine(Folder, file.Name)).Length;
 
     /// <summary>
     /// Replaces the database with a backup and returns the name of the safety backup made first
@@ -168,6 +187,7 @@ public static class BackupReason
     public const string Daily = "daily";
     public const string BeforeMigration = "before-migration";
     public const string BeforeRestore = "before-restore";
+    public const string Manual = "manual";
 }
 
 /// <summary>A backup file such as financetracker-20261214-180000Z-daily.backup (UTC)</summary>

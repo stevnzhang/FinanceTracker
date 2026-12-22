@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { Button } from '../../design/Button'
 import { Icon } from '../../design/Icon'
 import { SettingsLink } from '../../app/AppShell'
+import { ignoresShortcut } from '../../app/keys'
 import { SearchField } from '../../design/Input'
 import { type Filters } from './useTransactions'
 
@@ -53,9 +54,7 @@ export function SearchBox({ filters, onSearch, className, autoFocus }: SearchBox
   const id = useId()
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return
-      const target = e.target as HTMLElement
-      if (target.closest('input, textarea, select, [contenteditable="true"]') || document.querySelector('dialog[open], :popover-open')) return
+      if (e.key !== '/' || ignoresShortcut(e)) return
       const box = document.getElementById(id) as HTMLInputElement | null
       if (!box) return
       e.preventDefault()

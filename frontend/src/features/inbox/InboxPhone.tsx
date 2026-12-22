@@ -2,11 +2,11 @@ import { useState, type ComponentProps, type ReactNode } from 'react'
 import { Button } from '../../design/Button'
 import { Money } from '../../design/Money'
 import { LIST_CARD } from '../../design/patterns'
+import { SwipeRow } from '../../design/SwipeRow'
 import { AllCaughtUp, GroupHeading, ItemIcon, NoteCard } from './InboxParts'
 import { entryLabel, existingLabel, metaText, transferLabel } from './inboxRows'
 import type { InboxView } from './InboxPage'
 import { ReviewSheet } from './ReviewSheet'
-import { SwipeRow } from './SwipeRow'
 import type { InboxDuplicate, InboxItem, InboxMerge, YourEntry } from './useInbox'
 
 /** Phone: the three sections as grouped cards; a row opens a sheet, and a row that looks right also confirms with a swipe */
@@ -128,7 +128,7 @@ function PhoneRow({ item, view, swipe = false, onOpen }: { item: InboxItem; view
   )
   if (swipe)
     return (
-      <SwipeRow label={label} onOpen={onOpen} onConfirm={() => view.confirm(item, null)}>
+      <SwipeRow label={label} action="Confirm" tone="accent" onOpen={onOpen} onSwipe={() => view.confirm(item, null)}>
         {content}
       </SwipeRow>
     )

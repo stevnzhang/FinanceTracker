@@ -20,7 +20,7 @@ import { useCategories, useFrequentPayees, usePayees, useToday } from '../ledger
 import { CategoryGrid } from './CategoryGrid'
 import { PayeeField } from './PayeeField'
 import { TransferFields } from './TransferFields'
-import { rememberAccount, rememberedAccount, useAccountChoices, useQuickAddActions, type Payee } from './useQuickAddData'
+import { payeeNamed, rememberAccount, rememberedAccount, useAccountChoices, useQuickAddActions, type Payee } from './useQuickAddData'
 
 type Kind = 'out' | 'in' | 'move'
 
@@ -112,7 +112,7 @@ export function QuickAddForm({ onClose }: { onClose: () => void }) {
         toast(`Moved ${moneyText(value)} from ${from.name} to ${to.name}`, () => void actions.removeMove(id))
       } else if (account && category) {
         const name = payee.name.trim()
-        const same = (payees.data ?? []).find((p) => !p.mergedIntoId && p.name.toLowerCase() === name.toLowerCase())
+        const same = payeeNamed(payees.data ?? [], name)
         const entry = { accountId: account.id, date, amount: signed, payeeId: payee.id ?? same?.id ?? null, payeeName: name, categoryId: category.id, notes }
         const id = await actions.addEntry(entry)
         rememberAccount(account.id)

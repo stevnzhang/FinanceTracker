@@ -169,9 +169,9 @@ export function useTransactionEdits() {
   /** A new payee starts with no usual category, since an edit changes only what was touched; its id is made once, so trying again can't add it twice */
   const payeeId = async (payee: { id: string | null; name: string }, id: string) => {
     if (payee.id) return payee.id
-    checked(await api.POST('/api/payees', { body: { id, name: payee.name.trim(), defaultCategoryId: null } }))
+    const saved = checked(await api.POST('/api/payees', { body: { id, name: payee.name.trim(), defaultCategoryId: null } }))
     void queryClient.invalidateQueries({ queryKey: ledgerKeys.payees })
-    return id
+    return saved.id
   }
 
   const changeEntry = (t: Transaction, change: EntryChange, message: string) => {

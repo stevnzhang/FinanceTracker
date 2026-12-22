@@ -6,10 +6,10 @@ using Microsoft.EntityFrameworkCore;
 namespace FinanceTracker.Api.Modules.Ledger.Features.ManageCategories;
 
 public sealed record CategoryResponse(
-    Guid Id, string Name, string Icon, CategoryKind Kind, bool IsFixed, CategoryRole? Role, bool Archived, Guid? MergedIntoId)
+    Guid Id, string Name, string Icon, CategoryKind Kind, bool IsFixed, CategoryRole? Role, bool Archived, Guid? MergedIntoId, int UsedThisYear)
 {
-    public static CategoryResponse From(Category c) =>
-        new(c.Id, c.Name, c.Icon, c.Kind, c.IsFixed, c.Role, c.IsArchived, c.MergedIntoId);
+    public static CategoryResponse From(Category c, int usedThisYear = 0) =>
+        new(c.Id, c.Name, c.Icon, c.Kind, c.IsFixed, c.Role, c.IsArchived, c.MergedIntoId, usedThisYear);
 }
 
 public sealed record CreateCategoryRequest(Guid Id, string Name, string Icon, CategoryKind Kind, bool IsFixed);
@@ -31,13 +31,23 @@ public static class CategoryEndpoints
         categories.MapPost("/{id:guid}/merge", MergeCategory).WithName("MergeCategory");
     }
 
-    /// <summary>Income first, then spending, transfer and the hidden equity categories, each by name</summary>
-    private static async Task<Ok<List<CategoryResponse>>> ListCategories(AppDbContext db, bool includeArchived = false)
+    /// <summary>Income first, then spending, transfer and the hidden equity categories, each by name, with how many confirmed transactions used each this year</summary>
+    private static async Task<Ok<List<CategoryResponse>>> ListCategories(AppDbContext db, TimeProvider clock, bool includeArchived = false)
     {
         var categories = await db.Set<Category>().Where(c => includeArchived || c.ArchivedAt == null).ToListAsync();
+        var start = new DateOnly(clock.GetLocalNow().Year, 1, 1);
+        var end = start.AddYears(1);
+        var used = await db.Set<TransactionLine>()
+            .Where(l => l.CategoryId != null)
+            .Join(db.Set<Transaction>().Where(t => t.Date >= start && t.Date < end && !t.IsWaiting),
+                l => l.TransactionId, t => t.Id, (l, t) => new { CategoryId = l.CategoryId!.Value, TransactionId = t.Id })
+            .Distinct()
+            .GroupBy(x => x.CategoryId)
+            .Select(g => new { g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.Key, x => x.Count);
         return TypedResults.Ok(categories
             .OrderBy(c => c.Kind).ThenBy(c => c.Name, StringComparer.OrdinalIgnoreCase)
-            .Select(CategoryResponse.From).ToList());
+            .Select(c => CategoryResponse.From(c, used.GetValueOrDefault(c.Id))).ToList());
     }
 
     /// <summary>Safe to retry: sending the same id again returns the category already created</summary>

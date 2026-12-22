@@ -19,8 +19,11 @@ const CHROME = ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Pro
 const args = process.argv.slice(2);
 // Pages are given without a leading slash, which Git Bash would turn into a file path
 // Each --click presses the first visible tab, menu item, button or link (in that order) whose text or label starts with it, in order, before the screenshot
-const clicks = args.flatMap((a, i) => a === '--click' ? [args[i + 1]] : []);
-const routes = args.filter((a, i) => !a.startsWith('--') && args[i - 1] !== '--click').map(a => a === 'home' ? '/' : '/' + a.replace(/^\/+/, ''));
+// Each --key presses one key, such as n or ?, in order with the clicks
+// Each --swipe drags the row found the same way as for --click to the left, in order with them
+const STEP_FLAGS = ['--click', '--key', '--swipe'];
+const steps = args.flatMap((a, i) => STEP_FLAGS.includes(a) ? [{ kind: a, value: args[i + 1] }] : []);
+const routes = args.filter((a, i) => !a.startsWith('--') && !STEP_FLAGS.includes(args[i - 1])).map(a => a === 'home' ? '/' : '/' + a.replace(/^\/+/, ''));
 const layouts = args.includes('--phone') ? ['phone'] : args.includes('--desktop') ? ['desktop'] : ['phone', 'desktop'];
 if (!routes.length) fail('Give at least one page, e.g. node scripts/ui-check.mjs inbox');
 
@@ -217,15 +220,28 @@ async function openBrowser() {
   return { send, on: l => listeners.push(l) };
 }
 
+// A key press on whatever has the focus, as a person types it
+async function press(browser, key) {
+  // The browser's own handling, such as Esc closing a dialog, goes by the key code
+  const windowsVirtualKeyCode = { Escape: 27, Enter: 13, Tab: 9 }[key];
+  for (const type of ['keyDown', 'keyUp']) await browser.send('Input.dispatchKeyEvent', { type, key, windowsVirtualKeyCode, text: type === 'keyDown' && key.length === 1 ? key : undefined });
+  await sleep(500);
+}
+
 // A real pointer press and release, as a person clicks, so menus and focus behave as in use
-async function click(browser, text, errors) {
-  const find = `(() => { const t = ${JSON.stringify(text)}; const el = ['[role=tab]', '[role=menuitem]', '[role=option]', 'button', 'a'].flatMap(q => [...document.querySelectorAll(q)])
+async function click(browser, text, errors, dragX = 0) {
+  // While a dialog is open only what's in the topmost one can be pressed, as for a person
+  const find = `(() => { const t = ${JSON.stringify(text)}; const scope = [...document.querySelectorAll('dialog[open]')].pop() ?? document;
+    const el = ['[role=tab]', '[role=menuitem]', '[role=option]', 'button', 'a'].flatMap(q => [...scope.querySelectorAll(q)])
     .find(e => e.offsetParent !== null && (e.textContent.trim().startsWith(t) || (e.getAttribute('aria-label') ?? '').startsWith(t)));
     if (!el) return null; el.scrollIntoView({ block: 'center' }); const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`;
   const { result } = await browser.send('Runtime.evaluate', { expression: find, returnByValue: true });
   if (!result.value) return errors.push(`nothing to click reads "${text}"`);
-  for (const type of ['mousePressed', 'mouseReleased']) await browser.send('Input.dispatchMouseEvent', { type, ...result.value, button: 'left', clickCount: 1 });
-  await sleep(500);
+  const { x, y } = result.value;
+  await browser.send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: 1 });
+  if (dragX) for (const part of [0.5, 1]) await browser.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: x + dragX * part, y, button: 'left', buttons: 1 });
+  await browser.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: x + dragX, y, button: 'left', clickCount: 1 });
+  await sleep(dragX ? 1500 : 500);
 }
 
 async function screenshot(browser, base, route, layout, errors) {
@@ -242,7 +258,7 @@ async function screenshot(browser, base, route, layout, errors) {
   const started = Date.now();
   while (Date.now() - started < 15000 && (inFlight > 0 || Date.now() - lastActivity < 800)) await sleep(100);
   await sleep(300); // lets transitions finish
-  for (const text of clicks) await click(browser, text, errors);
+  for (const step of steps) await (step.kind === '--key' ? press(browser, step.value) : click(browser, step.value, errors, step.kind === '--swipe' ? -200 : 0));
   const { data } = await browser.send('Page.captureScreenshot', { format: 'png' });
   const file = path.join(work, `${route.replace(/\W+/g, '-').replace(/^-|-$/g, '') || 'home'}-${layout}.png`);
   fs.writeFileSync(file, Buffer.from(data, 'base64'));

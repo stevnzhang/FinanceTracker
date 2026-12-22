@@ -121,6 +121,82 @@
         }
       }
     },
+    "/api/backups/newest": {
+      "get": {
+        "tags": [
+          "Backups"
+        ],
+        "operationId": "NewestBackup",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupStatusResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backups": {
+      "post": {
+        "tags": [
+          "Backups"
+        ],
+        "operationId": "BackUpNow",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupStatusResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/export/csv": {
+      "get": {
+        "tags": [
+          "Export"
+        ],
+        "operationId": "ExportCsv",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/export/json": {
+      "get": {
+        "tags": [
+          "Export"
+        ],
+        "operationId": "ExportJson",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/accounts": {
       "get": {
         "tags": [
@@ -3053,6 +3129,33 @@
           }
         }
       },
+      "BackupStatusResponse": {
+        "required": [
+          "on",
+          "createdAt",
+          "sizeBytes"
+        ],
+        "type": "object",
+        "properties": {
+          "on": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "sizeBytes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          }
+        }
+      },
       "BankNameChangeDto": {
         "required": [
           "name",
@@ -3146,7 +3249,8 @@
           "isFixed",
           "role",
           "archived",
-          "mergedIntoId"
+          "mergedIntoId",
+          "usedThisYear"
         ],
         "type": "object",
         "properties": {
@@ -3185,6 +3289,10 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "usedThisYear": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -4368,7 +4476,8 @@
           "defaultCategoryId",
           "archived",
           "mergedIntoId",
-          "transferAccountId"
+          "transferAccountId",
+          "bankNames"
         ],
         "type": "object",
         "properties": {
@@ -4402,6 +4511,12 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "bankNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -5238,6 +5353,12 @@
     },
     {
       "name": "Auth"
+    },
+    {
+      "name": "Backups"
+    },
+    {
+      "name": "Export"
     },
     {
       "name": "Accounts"

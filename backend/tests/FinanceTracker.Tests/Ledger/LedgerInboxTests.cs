@@ -101,16 +101,32 @@ public class LedgerInboxTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task R33_Confirming_with_an_archived_payees_name_is_refused_and_changes_nothing()
+    public async Task R17_Confirming_with_an_archived_payees_name_brings_that_payee_back()
     {
         using var api = await fixture.CreateSignedInBrowserAsync();
         var account = await api.CreateAccountAsync();
         var food = await api.CreateCategoryAsync();
         var archived = await api.CreatePayeeAsync();
         await api.SendOkAsync<PayeeResponse>(HttpMethod.Post, $"/api/payees/{archived.Id}/archive");
+        var id = await WaitingAsync(account.Id, new DateOnly(2051, 4, 3), -5.00m);
+
+        await ConfirmAsync(new ConfirmLine(id, archived.Name.ToUpperInvariant(), food.Id, BankName()));
+
+        Assert.Equal(archived.Id, (await TransactionAsync(id)).PayeeId);
+        Assert.Equal(food.Id, (await api.PayeesAsync()).Single(p => p.Id == archived.Id).DefaultCategoryId);
+    }
+
+    [Fact]
+    public async Task R33_Confirming_with_a_merged_payees_name_is_refused_and_changes_nothing()
+    {
+        using var api = await fixture.CreateSignedInBrowserAsync();
+        var account = await api.CreateAccountAsync();
+        var food = await api.CreateCategoryAsync();
+        var (merged, survivor) = (await api.CreatePayeeAsync(), await api.CreatePayeeAsync());
+        await api.SendOkAsync<PayeeResponse>(HttpMethod.Post, $"/api/payees/{merged.Id}/merge", new MergePayeeRequest(survivor.Id));
         var id = await WaitingAsync(account.Id, new DateOnly(2051, 4, 2), -5.00m);
 
-        var error = await Assert.ThrowsAsync<LedgerRuleException>(() => ConfirmAsync(new ConfirmLine(id, archived.Name.ToUpperInvariant(), food.Id, BankName())));
+        var error = await Assert.ThrowsAsync<LedgerRuleException>(() => ConfirmAsync(new ConfirmLine(id, merged.Name.ToUpperInvariant(), food.Id, BankName())));
 
         Assert.Equal("payeeName", error.Field);
         Assert.True((await TransactionAsync(id)).IsWaiting);

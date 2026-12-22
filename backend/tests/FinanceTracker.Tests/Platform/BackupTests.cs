@@ -1,3 +1,5 @@
+using System.Net;
+using System.Net.Http.Json;
 using FinanceTracker.Api.Platform.Auth;
 using FinanceTracker.Api.Platform.Backups;
 using Microsoft.AspNetCore.Identity;
@@ -6,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Logging.Abstractions;
+using FinanceTracker.Tests.Ledger;
 
 namespace FinanceTracker.Tests.Platform;
 
@@ -160,6 +163,35 @@ public class BackupTests(ApiFixture fixture) : IDisposable
         await StartAppAsync(database);
 
         Assert.DoesNotContain(Backups(database).List(), file => file.Reason == BackupReason.BeforeMigration);
+    }
+
+    [Fact]
+    public async Task D214_Backing_up_now_saves_a_backup_that_shows_as_the_newest()
+    {
+        var (app, browser) = await fixture.CreateIsolatedAppAsync(
+            ("Backups:Folder", _folder), ("Backups:Passphrase", Passphrase), ("Backups:ToolsFolder", PostgresTools.Folder ?? ""));
+        await using var _ = app;
+        using var __ = browser;
+
+        var made = await browser.SendOkAsync<BackupStatusResponse>(HttpMethod.Post, "/api/backups");
+        var newest = await browser.GetFromJsonAsync<BackupStatusResponse>("/api/backups/newest");
+
+        Assert.True(newest!.On);
+        Assert.Equal(made, newest);
+        Assert.InRange(newest.CreatedAt!.Value, DateTimeOffset.UtcNow.AddMinutes(-1), DateTimeOffset.UtcNow);
+        Assert.True(newest.SizeBytes > 0);
+        Assert.Contains(Backups("unused").List(), file => file.Reason == BackupReason.Manual);
+    }
+
+    [Fact]
+    public async Task D214_With_backups_off_there_is_no_newest_backup_and_none_can_be_made()
+    {
+        using var browser = await fixture.CreateSignedInBrowserAsync();
+
+        var newest = await browser.GetFromJsonAsync<BackupStatusResponse>("/api/backups/newest");
+
+        Assert.Equal(new BackupStatusResponse(false, null, null), newest);
+        Assert.Equal(HttpStatusCode.BadRequest, (await browser.SendAsync(HttpMethod.Post, "/api/backups")).StatusCode);
     }
 
     private DatabaseBackups Backups(string database, TimeProvider? clock = null, string passphrase = Passphrase) =>

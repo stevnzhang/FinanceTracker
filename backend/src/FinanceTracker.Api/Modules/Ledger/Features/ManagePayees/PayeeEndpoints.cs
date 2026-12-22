@@ -5,9 +5,14 @@ using Microsoft.EntityFrameworkCore;
 
 namespace FinanceTracker.Api.Modules.Ledger.Features.ManagePayees;
 
-public sealed record PayeeResponse(Guid Id, string Name, Guid? DefaultCategoryId, bool Archived, Guid? MergedIntoId, Guid? TransferAccountId)
+/// <summary>BankNames are the statement names it matches, filled in only by the list</summary>
+public sealed record PayeeResponse(
+    Guid Id, string Name, Guid? DefaultCategoryId, bool Archived, Guid? MergedIntoId, Guid? TransferAccountId, IReadOnlyList<string> BankNames)
 {
-    public static PayeeResponse From(Payee p) => new(p.Id, p.Name, p.DefaultCategoryId, p.IsArchived, p.MergedIntoId, p.TransferAccountId);
+    public static PayeeResponse From(Payee p) => From(p, []);
+
+    public static PayeeResponse From(Payee p, IReadOnlyList<string> bankNames) =>
+        new(p.Id, p.Name, p.DefaultCategoryId, p.IsArchived, p.MergedIntoId, p.TransferAccountId, bankNames);
 }
 
 public sealed record CreatePayeeRequest(Guid Id, string Name, Guid? DefaultCategoryId);
@@ -33,7 +38,10 @@ public static class PayeeEndpoints
     private static async Task<Ok<List<PayeeResponse>>> ListPayees(AppDbContext db, bool includeArchived = false)
     {
         var payees = await db.Set<Payee>().Where(p => includeArchived || p.ArchivedAt == null).ToListAsync();
-        return TypedResults.Ok(payees.OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase).Select(PayeeResponse.From).ToList());
+        var bankNames = (await db.Set<PayeeBankName>().Select(b => new { b.PayeeId, b.Name }).ToListAsync())
+            .ToLookup(b => b.PayeeId, b => b.Name);
+        return TypedResults.Ok(payees.OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase)
+            .Select(p => PayeeResponse.From(p, bankNames[p.Id].Order(StringComparer.Ordinal).ToList())).ToList());
     }
 
     private const int FrequentWindowDays = 60;
@@ -62,13 +70,23 @@ public static class PayeeEndpoints
         return TypedResults.Ok(payees.Select(PayeeResponse.From).ToList());
     }
 
-    /// <summary>Safe to retry: sending the same id again returns the payee already created</summary>
+    /// <summary>Safe to retry: sending the same id again returns the payee already created. An archived payee's name brings that payee back</summary>
     private static async Task<Results<Created<PayeeResponse>, Ok<PayeeResponse>>> CreatePayee(CreatePayeeRequest request, AppDbContext db)
     {
         if (await ClientIds.FindExistingAsync(db.Set<Payee>(), request.Id) is { } existing)
             return TypedResults.Ok(PayeeResponse.From(existing));
 
-        var payee = Payee.Create(request.Id, request.Name, await FindCategoryAsync(db, request.DefaultCategoryId));
+        var category = await FindCategoryAsync(db, request.DefaultCategoryId);
+        var name = Names.Clean(request.Name).ToLowerInvariant();
+        if (await db.Set<Payee>().SingleOrDefaultAsync(p => p.ArchivedAt != null && p.MergedIntoId == null && p.Name.ToLower() == name) is { } archived)
+        {
+            archived.Restore();
+            archived.Update(request.Name, category);
+            await db.SaveChangesAsync();
+            return TypedResults.Ok(PayeeResponse.From(archived));
+        }
+
+        var payee = Payee.Create(request.Id, request.Name, category);
         db.Add(payee);
         await db.SaveChangesAsync();
         return TypedResults.Created($"/api/payees/{payee.Id}", PayeeResponse.From(payee));

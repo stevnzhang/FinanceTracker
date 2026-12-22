@@ -75,6 +75,13 @@ export function Dialog({ open, onClose, title, fullHeight = false, action, wide 
       tabIndex={-1}
       // React passes a nested dialog's close up the tree, so only this dialog's own close counts
       onClose={(e) => e.target === e.currentTarget && onClose()}
+      // Not every browser closes a dialog on Esc by itself; an open list inside keeps the key to itself
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape' || e.nativeEvent.isComposing) return
+        e.preventDefault()
+        e.stopPropagation()
+        onClose()
+      }}
       // A click on the backdrop closes only if the press started there too, so dragging a text selection past the edge doesn't
       onPointerDown={(e) => (pressedOutside.current = e.target === e.currentTarget)}
       onClick={(e) => e.target === e.currentTarget && pressedOutside.current && onClose()}

@@ -32,7 +32,7 @@ Run these from the repo folder:
 ## Sign-in
 
 - One password, no username. 5 wrong tries pause sign-in for 15 minutes.
-- Forgot it, or paused? `docker compose exec app reset-password` sets a new one (8+ characters, typed twice), clears the pause and signs out every device.
+- **Change it, forgot it, or paused?** On the PC, in the repo folder, `docker compose exec app reset-password` sets a new one (8+ characters, typed twice), clears the pause and signs out every device.
 
 ---
 
@@ -43,7 +43,9 @@ Run these from the repo folder:
 - **Kept:** 30 days. Older ones are deleted only after a new backup succeeds.
 - **Encrypted** with `BACKUP_PASSPHRASE` from `.env`. **Without that passphrase no backup can be opened.** Keep a copy in my password manager. If I ever change it, old backups still need the old one.
 - **Not yet copied off this PC:** if the disk dies, the data and the backups go together. This must be fixed before the app becomes the only record of real money (open question in `docs/decisions.md`).
-- **Is it working?** `docker compose exec app restore-backup` lists the backups; today's should be there after 1:00 PM. Failures show in `docker compose logs app` as "Backup failed".
+- **Is it working?** Settings › Data & backups shows the newest backup's time and size, in orange when it's over 2 days old; **Back up now** there makes one at once (a `manual` file). `docker compose exec app restore-backup` also lists the backups. Failures show in `docker compose logs app` as "Backup failed".
+
+**Export:** Settings › Data & backups › Export everything downloads every table as **CSV** (a zip, one file per table, with a header row) or **JSON** (one file, each table's rows under its name). Deleted rows are included with their `DeletedAt` time; the sign-in table (password hash) is left out. Exports aren't encrypted, so keep them somewhere private.
 
 **To restore a backup**
 1. `docker compose exec app restore-backup` and pick a file name from the list.
@@ -101,7 +103,7 @@ Migrations are forward-only and applied when the app starts.
 | Replace its data with a fresh copy of the app's database | `.\scripts\copy-to-test-db.ps1` |
 | Stop it (data is kept) | `docker compose --profile test stop testdb` |
 | Run the backend against it | `dotnet run --project backend/src/FinanceTracker.Api` |
-| Screenshot pages at iPhone and desktop size (a throwaway copy filled with the test ledger; password `secret123`) | `node scripts/ui-check.mjs inbox transactions` (add `--phone` or `--desktop` for one size; `--click "Settings"`, repeatable, clicks before each screenshot) |
+| Screenshot pages at iPhone and desktop size (a throwaway copy filled with the test ledger; password `secret123`) | `node scripts/ui-check.mjs inbox transactions` (add `--phone` or `--desktop` for one size; `--click "Settings"`, repeatable, clicks before each screenshot, only inside an open dialog while one is open; `--key n` presses a key and `--swipe "Edit Groceries"` swipes a phone row left, in order with the clicks) |
 
 - Copying wipes the test database first, so anything you tried there is gone. It's safe to run anytime.
 - New migrations are applied to the test database when `dotnet run` starts, before they ever reach the app's database.

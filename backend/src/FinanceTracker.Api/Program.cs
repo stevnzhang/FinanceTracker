@@ -5,6 +5,7 @@ using FinanceTracker.Api.Modules.Reporting;
 using FinanceTracker.Api.Platform.Auth;
 using FinanceTracker.Api.Platform.Backups;
 using FinanceTracker.Api.Platform.Database;
+using FinanceTracker.Api.Platform.Export;
 using FinanceTracker.Api.Platform.Frontend;
 using FinanceTracker.Api.Platform.Health;
 using Microsoft.EntityFrameworkCore;
@@ -58,6 +59,8 @@ if (app.Environment.IsDevelopment())
 
 app.MapHealthEndpoint();
 app.MapAuthEndpoints();
+app.MapBackupEndpoints();
+app.MapExportEndpoints();
 app.MapLedgerEndpoints();
 app.MapIngestionEndpoints();
 app.MapReportingEndpoints();

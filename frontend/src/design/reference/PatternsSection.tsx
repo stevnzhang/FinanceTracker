@@ -14,7 +14,8 @@ import { Icon } from '../Icon'
 import { Field, Input } from '../Input'
 import { DROPDOWN_BUTTON, DROPDOWN_BUTTON_QUIET } from '../Menu'
 import { Money } from '../Money'
-import { DAY_HEADER, DROP_ZONE, FORM_ROW, FORM_ROW_LABEL, FORM_ROWS, LIST_CARD, NAV_BADGE, SETTINGS_ROW, TAG_DASHED, TAG_WARNING } from '../patterns'
+import { BANK_NAME_CHIP, DAY_HEADER, DROP_ZONE, FORM_ROW, FORM_ROW_LABEL, FORM_ROWS, KEY_CHIP, LIST_CARD, NAV_BADGE, SETTINGS_ROW, TAG_DASHED, TAG_WARNING } from '../patterns'
+import { SwipeRow } from '../SwipeRow'
 import { Section, Labelled } from './parts'
 import { useState } from 'react'
 
@@ -93,6 +94,12 @@ export function PatternsSection() {
           </div>
         </Labelled>
         <TransactionListDemo />
+        <Labelled label="Chips · a bank's name for a payee, and a key in the list of shortcuts">
+          <span className="flex items-center gap-3">
+            <span className={BANK_NAME_CHIP}>UBER *TRIP</span>
+            <kbd className={KEY_CHIP}>N</kbd>
+          </span>
+        </Labelled>
         <Labelled label="Inbox badge · the number waiting, on the Inbox place in the sidebar and tab bar">
           <span className={NAV_BADGE}>12</span>
         </Labelled>
@@ -155,6 +162,22 @@ export function PatternsSection() {
             <div className="flex justify-end border-t border-divider pt-4">
               <Button>Save</Button>
             </div>
+          </div>
+        </Labelled>
+        <Labelled label="Swipe row (phone) · swipe left to confirm (green), archive (orange) or delete (red); a tap opens it" stretch>
+          <div className={LIST_CARD}>
+            {(['Confirm', 'Archive', 'Delete'] as const).map((action) => (
+              <SwipeRow
+                key={action}
+                label={action}
+                action={action}
+                tone={action === 'Confirm' ? 'accent' : action === 'Archive' ? 'warning' : 'danger'}
+                onOpen={() => {}}
+                onSwipe={() => Promise.resolve(false)}
+              >
+                {action}
+              </SwipeRow>
+            ))}
           </div>
         </Labelled>
         <Labelled label="Links to other screens · small text with ›" stretch>

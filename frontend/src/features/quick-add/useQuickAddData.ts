@@ -90,8 +90,7 @@ export function useQuickAddActions() {
       let payeeId = e.payeeId
       if (!payeeId) {
         // A new payee keeps the category picked now as its usual one
-        payeeId = crypto.randomUUID()
-        checked(await api.POST('/api/payees', { body: { id: payeeId, name: e.payeeName, defaultCategoryId: e.categoryId } }))
+        payeeId = checked(await api.POST('/api/payees', { body: { id: crypto.randomUUID(), name: e.payeeName, defaultCategoryId: e.categoryId } })).id
       }
       const id = crypto.randomUUID()
       const lines = [{ categoryId: e.categoryId, amount: e.amount }]

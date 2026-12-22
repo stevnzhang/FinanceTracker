@@ -38,6 +38,24 @@ public class CategoryTests(ApiFixture fixture)
     }
 
     [Fact]
+    public async Task A_category_counts_its_transactions_this_year()
+    {
+        using var api = await fixture.CreateSignedInBrowserAsync();
+        var account = await api.CreateAccountAsync();
+        var category = await api.CreateCategoryAsync();
+        var today = DateOnly.FromDateTime(TimeProvider.System.GetLocalNow().DateTime);
+        await api.CreateTransactionAsync(LedgerApi.NewTransaction(account.Id, -5.00m, category.Id, today));
+        await api.CreateTransactionAsync(LedgerApi.NewTransaction(account.Id, -5.00m, category.Id, new DateOnly(today.Year, 1, 1)));
+        await api.CreateTransactionAsync(LedgerApi.NewTransaction(account.Id, -5.00m, category.Id, new DateOnly(today.Year - 1, 12, 31)));
+        var deleted = await api.CreateTransactionAsync(LedgerApi.NewTransaction(account.Id, -5.00m, category.Id, today));
+        await api.SendAsync(HttpMethod.Delete, $"/api/transactions/{deleted.Id}");
+
+        var counted = (await api.CategoriesAsync()).Single(c => c.Id == category.Id);
+
+        Assert.Equal(2, counted.UsedThisYear);
+    }
+
+    [Fact]
     public async Task R05_Transfer_and_equity_categories_are_built_in()
     {
         using var api = await fixture.CreateSignedInBrowserAsync();

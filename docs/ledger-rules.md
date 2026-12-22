@@ -58,7 +58,7 @@ Rules have stable numbers. Don't renumber them. Mark a retired rule **Retired** 
 ### Data integrity
 - **R15 — Source data is immutable.** The original description, amount, date and raw record are kept exactly as received. Your edits are stored in separate fields.
 - **R16 — Category priority.** Manual choice > rule > payee default > source suggestion. Rules are evaluated in a fixed order, the first match wins, and a rule never overwrites a manual choice.
-- **R17 — Archive, don't delete.** Categories and payees are archived or merged, never deleted. Merging moves all their lines to the surviving record.
+- **R17 — Archive, don't delete.** Categories and payees are archived or merged, never deleted. Merging moves all their lines to the surviving record. Using an archived payee's name again brings that payee back. *(D226)*
 - **R18 — Currency.** Every account has a currency (USD for now). A transaction's amount is always in its account's currency. Two optional fields, `OriginalAmount` and `OriginalCurrency`, record a foreign purchase. An exchange-rate table is added only when a non-USD account or manual foreign entry needs it.
 - **R19 — Record conventions.** Every record has a client-generated UUID, `CreatedAt`, `UpdatedAt` and a soft delete (`DeletedAt`). Imported records also carry their import batch ID. Every change is written to the change log in the same database transaction (see architecture).
 - **R20 — Opening balance.** Each transaction-tracked account starts with one *Opening balance* transaction (Equity kind). Equity is excluded from income, expenses and savings rate.

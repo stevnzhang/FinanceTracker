@@ -47,7 +47,7 @@ Code is grouped by **what the user does**, not by layer: one feature = one folde
 | Area | Backend | Frontend | Tests |
 |---|---|---|---|
 | Accounts | `Modules/Ledger/Features/ManageAccounts`; balances in `Modules/Reporting/Features/AccountBalances` | `features/accounts` (`AccountsPage`, `AccountDetail`, `AddAccountDialog`) | `Ledger/AccountTests`, `Reporting/ReportTests` |
-| Categories, payees, bank names | `Modules/Ledger/Features/ManageCategories`, `ManagePayees`; `Domain/Category.cs`, `Payee.cs`, `PayeeBankName.cs` | `features/settings` (placeholder until M6) | `Ledger/CategoryTests`, `PayeeTests` |
+| Categories, payees, bank names | `Modules/Ledger/Features/ManageCategories`, `ManagePayees`; `Domain/Category.cs`, `Payee.cs`, `PayeeBankName.cs` | `features/settings` (`SettingsPage` frame, one file per section) | `Ledger/CategoryTests`, `PayeeTests` |
 | Transactions: add, edit, delete, restore, move | `Modules/Ledger/Features/ManageTransactions`; `Domain/Transaction.cs` and its `Transaction.*.cs` parts, `Money.cs` | `features/transactions` (`EditCells`, `EditTransaction` phone screen, `DetailsPanel`, `useTransactionEdits`, `useRowDrag`) | `Ledger/TransactionTests`, `RestoreTests`, `LedgerDatabaseTests` |
 | Transfers | `Modules/Ledger/Features/ManageTransfers`; `Domain/Transfer.cs` | `features/quick-add/TransferFields`, `features/transactions` | `Ledger/TransferTests` |
 | Transactions list: search, filters, sort, totals | `Modules/Ledger/Features/SearchTransactions`; `Domain/TransactionType.cs` | `features/transactions` (`TransactionsPage`, `TransactionSearch`, `FilterBar`, `TransactionListParts`, `TransactionRow`, `PhoneFilters`, `useTransactions`, `useFilterChoices`) | `Ledger/SearchTransactionsTests` |
@@ -57,7 +57,8 @@ Code is grouped by **what the user does**, not by layer: one feature = one folde
 | Inbox: suggestions, confirm, duplicates, merges, transfers | `Modules/Ingestion/Features/Inbox` (`MergeFinder`, `WaitingAgain`, `InboxEndpoints.*.cs` parts); `Domain/Matching.cs`, `MergeMatching.cs`; Ledger side `Public/LedgerInbox.cs` and its `LedgerInbox.*.cs` parts, `LedgerMerges.cs` | `features/inbox` (`InboxDesktop`, `InboxPhone`, `ReviewSheet`, `SwipeRow`, `inboxRows`) | `Ingestion/InboxTests`, `MatchingTests`, `MergeTests`, `TransferImportTests`; `Ledger/LedgerInboxTests`, `TransactionMergeTests`, `TransferConfirmDomainTests` |
 | Reports: summary, balances, net worth | `Modules/Reporting/Features/PeriodSummary`, `AccountBalances`; the view in `Modules/Ledger/Public/LedgerReportLines.cs` | `features/home` (empty until M7) | `Reporting/ReportTests`, `TestLedgerTests` (the test ledger) |
 | Sign-in | `Platform/Auth` | `features/auth` | `Platform/SignInTests` |
-| Backups, restore | `Platform/Backups` | — | `Platform/BackupTests` |
+| Backups, restore | `Platform/Backups` | `features/settings/DataSection` | `Platform/BackupTests` |
+| Export | `Platform/Export` | `features/settings/DataSection` | `Platform/ExportTests` |
 | Database, migrations | `Platform/Database` (`AppDbContext`, `Migrations/`), `Modules/*/Persistence` | — | — |
 | Module boundaries | — | — | `Architecture/ModuleBoundaryTests` |
 | App shell, routes, API client | `Program.cs`, `Platform/Frontend` | `main.tsx` (routes), `app/` (`AppShell`, `apiClient`) | — |

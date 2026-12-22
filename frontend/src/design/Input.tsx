@@ -40,12 +40,12 @@ export function Field({ label, hint, error, children }: FieldProps) {
   )
 }
 
-/** The list search box: a search icon inside an Input */
+/** The list search box: a search icon inside an Input; Esc clears it, as browsers do, and leaves it */
 export function SearchField({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
   return (
     <span className={`relative flex ${className ?? ''}`}>
       <Icon name="search" size={16} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-text-muted" />
-      <Input type="search" className="pl-10 md:pl-9.5" {...props} />
+      <Input type="search" className="pl-10 md:pl-9.5" onKeyDown={(e) => e.key === 'Escape' && e.currentTarget.blur()} {...props} />
     </span>
   )
 }

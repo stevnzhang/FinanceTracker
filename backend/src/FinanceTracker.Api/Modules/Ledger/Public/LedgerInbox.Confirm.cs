@@ -20,7 +20,7 @@ public sealed partial class LedgerInbox
         var categories = await LedgerQueries.CategoriesAsync(db);
         var transferCategory = categories.Values.Single(c => c.Role == CategoryRole.Transfer);
         var accounts = await db.Set<Account>().ToDictionaryAsync(a => a.Id, ct);
-        // Names are unique ignoring case, archived payees included, so an archived name is refused rather than reused
+        // Names are unique ignoring case, archived payees included, so using an archived name brings that payee back
         var payees = (await db.Set<Payee>().ToListAsync(ct)).ToDictionary(p => p.Name, StringComparer.OrdinalIgnoreCase);
         var bankNames = lines.Select(l => CleanBankName(l.BankName)).Where(n => n.Length > 0).Distinct().ToList();
         var saved = (await db.Set<PayeeBankName>().Where(b => bankNames.Contains(b.Name)).ToListAsync(ct)).ToDictionary(b => b.Name);
@@ -57,7 +57,9 @@ public sealed partial class LedgerInbox
                 payees[payee.Name] = payee;
                 created.Add(payee.Id);
             }
-            if (payee!.IsArchived)
+            if (payee!.MergedIntoId is null)
+                payee.Restore();
+            if (payee.IsArchived)
                 throw new LedgerRuleException("payeeName", "Pick an active payee");
             if (other is null)
                 transaction.Confirm(payee, category!);

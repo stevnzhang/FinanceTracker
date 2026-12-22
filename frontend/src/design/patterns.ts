@@ -37,6 +37,13 @@ export const TAG_WARNING = TAG + ' border-transparent bg-warning-tint text-warni
 /** Left out, such as "Already imported": no fill, a dashed edge */
 export const TAG_DASHED = TAG + ' border-dashed border-border-control text-text-muted'
 
+/** A bank's name for a payee, as it appears on statements, such as "UBER *TRIP" */
+export const BANK_NAME_CHIP = 'rounded-sm bg-surface-subtle px-1.5 py-0.5 font-mono text-caption text-text-secondary'
+
+/** A key as printed on the keyboard, in the list of shortcuts */
+export const KEY_CHIP =
+  'inline-flex h-6 min-w-6 items-center justify-center rounded-sm border border-border-control bg-surface-subtle px-1.5 font-mono text-caption'
+
 /** Where CSV files are dropped; add DROP_ZONE_OVER while a file is held over it */
 export const DROP_ZONE =
   'flex h-50 flex-col items-center justify-center gap-3 rounded-lg border-2 border-dashed border-border-control bg-surface-hover'
