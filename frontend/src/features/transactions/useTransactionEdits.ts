@@ -42,11 +42,11 @@ function entryBody(t: Transaction): EntryBody {
   }
 }
 
-/** A transfer as the update takes it, from whichever of its sides is shown */
+/** A transfer as the update takes it, from whichever of its sides is shown; with no date, each side keeps its own */
 export function transferBody(t: Transaction): TransferBody {
   const other = t.transferAccountId ?? ''
   const [fromAccountId, toAccountId] = t.amount < 0 ? [t.accountId, other] : [other, t.accountId]
-  return { fromAccountId, toAccountId, date: t.date, amount: Math.abs(t.amount), notes: t.notes }
+  return { fromAccountId, toAccountId, date: null, amount: Math.abs(t.amount), notes: t.notes }
 }
 
 /** The row as it will be once saved, shown before the server answers */
@@ -58,7 +58,8 @@ function asEntry(t: Transaction, b: EntryBody): Transaction {
 /** A transfer side as it will be once saved; a side whose account moved stays on the same end */
 function asSide(t: Transaction, b: TransferBody): Transaction {
   const incoming = t.accountId === b.toAccountId || (t.accountId !== b.fromAccountId && t.amount > 0)
-  const common = { ...t, date: b.date, notes: b.notes ?? null }
+  const date = (incoming ? (b.toDate ?? b.date) : b.date) ?? t.date
+  const common = { ...t, date, notes: b.notes ?? null }
   return incoming
     ? { ...common, accountId: b.toAccountId, transferAccountId: b.fromAccountId, amount: b.amount }
     : { ...common, accountId: b.fromAccountId, transferAccountId: b.toAccountId, amount: -b.amount }
@@ -145,7 +146,7 @@ export function useTransactionEdits() {
     const id = t.transferGroupId ?? ''
     await show((x) => x.transferGroupId === id, (x) => asSide(x, body))
     try {
-      checked(await api.PUT('/api/transfers/{id}', { params: { path: { id } }, body }))
+      return checked(await api.PUT('/api/transfers/{id}', { params: { path: { id } }, body }))
     } finally {
       refresh()
     }
@@ -191,13 +192,11 @@ export function useTransactionEdits() {
     })
   }
 
-  const changeTransfer = (t: Transaction, change: TransferChange, message: string) => {
-    const before = transferBody(t)
-    return attempt(async () => {
-      await putTransfer(t, { ...before, ...change })
-      toast(message, () => void attempt(() => putTransfer(t, before)))
+  const changeTransfer = (t: Transaction, change: TransferChange, message: string) =>
+    attempt(async () => {
+      const { undo } = await putTransfer(t, { ...transferBody(t), ...change })
+      toast(message, () => void attempt(async () => void (await putTransfer(t, undo))))
     })
-  }
 
   /** A drag and drop; Undo puts it back where it was, on its old day */
   const move = (t: Transaction, body: MoveBody, message: string) =>

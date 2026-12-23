@@ -21,7 +21,12 @@ public sealed record TransferResponse(
 
 public sealed record CreateTransferRequest(Guid Id, Guid FromAccountId, Guid ToAccountId, DateOnly Date, decimal Amount, string? Notes);
 
-public sealed record UpdateTransferRequest(Guid FromAccountId, Guid ToAccountId, DateOnly Date, decimal Amount, string? Notes);
+/// <summary>A date moves both sides to it, unless ToDate gives the side money goes to its own; without a date each side keeps the one it has</summary>
+public sealed record UpdateTransferRequest(
+    Guid FromAccountId, Guid ToAccountId, DateOnly? Date, decimal Amount, string? Notes, DateOnly? ToDate = null);
+
+/// <summary>The transfer as saved, and the update that puts back what it was, each side on its own date</summary>
+public sealed record UpdateTransferResponse(TransferResponse Transfer, UpdateTransferRequest Undo);
 
 public static class TransferEndpoints
 {
@@ -52,29 +57,36 @@ public static class TransferEndpoints
         if (earlier.Count > 0)
             throw new LedgerRuleException("id", "That id belonged to a deleted record; send a new one");
 
-        var details = await DetailsAsync(db, request.FromAccountId, request.ToAccountId, request.Date, request.Amount, request.Notes);
+        var details = await DetailsAsync(db, request.FromAccountId, request.ToAccountId, request.Date, request.Date, request.Amount, request.Notes);
         var legs = Transfer.Apply(request.Id, [], new Dictionary<Guid, Account>(), details,
             await LedgerQueries.BuiltInCategoryAsync(db, CategoryRole.Transfer),
-            await LedgerQueries.NextDayOrderAsync(db, details.Date), clock.GetUtcNow());
+            await LedgerQueries.NextDayOrderAsync(db, request.Date), clock.GetUtcNow());
         db.AddRange(legs);
         await db.SaveChangesAsync();
         return TypedResults.Created($"/api/transfers/{request.Id}", TransferResponse.From(request.Id, legs));
     }
 
     /// <summary>Changing an account can add or remove a leg, since only accounts tracked by transactions have one</summary>
-    private static async Task<Results<Ok<TransferResponse>, NotFound>> UpdateTransfer(
+    private static async Task<Results<Ok<UpdateTransferResponse>, NotFound>> UpdateTransfer(
         Guid id, UpdateTransferRequest request, AppDbContext db, TimeProvider clock)
     {
         if (await LegsAsync(db, id) is not { Count: > 0 } legs)
             return TypedResults.NotFound();
 
-        var details = await DetailsAsync(db, request.FromAccountId, request.ToAccountId, request.Date, request.Amount, request.Notes);
+        var before = TransferResponse.From(id, legs);
+        var undo = new UpdateTransferRequest(before.FromAccountId, before.ToAccountId, before.Date, before.Amount, before.Notes, before.Legs[^1].Date);
+        var details = await DetailsAsync(db, request.FromAccountId, request.ToAccountId, request.Date, request.ToDate ?? request.Date, request.Amount, request.Notes);
+        // After everything on any day a side can land on, so a side that changes day goes to the end of it
+        var nextDayOrder = 0;
+        foreach (var day in legs.Select(l => (DateOnly?)l.Date).Append(details.FromDate).Append(details.ToDate).OfType<DateOnly>().Distinct())
+            nextDayOrder = Math.Max(nextDayOrder, await LedgerQueries.NextDayOrderAsync(db, day));
         var added = Transfer.Apply(id, legs, await LegAccountsAsync(db, legs), details,
             await LedgerQueries.BuiltInCategoryAsync(db, CategoryRole.Transfer),
-            await LedgerQueries.NextDayOrderAsync(db, details.Date), clock.GetUtcNow());
+            nextDayOrder, clock.GetUtcNow());
         db.AddRange(added);
         await db.SaveChangesAsync();
-        return TypedResults.Ok(TransferResponse.From(id, legs.Concat(added).Where(l => l.DeletedAt is null).ToList()));
+        return TypedResults.Ok(new UpdateTransferResponse(
+            TransferResponse.From(id, legs.Concat(added).Where(l => l.DeletedAt is null).ToList()), undo));
     }
 
     /// <summary>Deletes every leg, so a transfer never ends up half recorded</summary>
@@ -107,7 +119,8 @@ public static class TransferEndpoints
         var accounts = await LegAccountsAsync(db, legs);
         foreach (var leg in legs)
             leg.RestoreLeg(accounts.GetValueOrDefault(leg.AccountId) ?? throw new LedgerRuleException("id", "Its account was deleted"));
-        await LedgerQueries.PutBackAsync(db, legs);
+        foreach (var day in legs.GroupBy(l => l.Date))
+            await LedgerQueries.PutBackAsync(db, day.ToList());
         await db.SaveChangesAsync();
         return TypedResults.Ok(TransferResponse.From(id, legs));
     }
@@ -122,13 +135,13 @@ public static class TransferEndpoints
     }
 
     private static async Task<TransferDetails> DetailsAsync(
-        AppDbContext db, Guid fromAccountId, Guid toAccountId, DateOnly date, decimal amount, string? notes)
+        AppDbContext db, Guid fromAccountId, Guid toAccountId, DateOnly? fromDate, DateOnly? toDate, decimal amount, string? notes)
     {
         var from = await db.Set<Account>().FindAsync(fromAccountId)
             ?? throw new LedgerRuleException("fromAccountId", "That account doesn't exist");
         var to = await db.Set<Account>().FindAsync(toAccountId)
             ?? throw new LedgerRuleException("toAccountId", "That account doesn't exist");
-        return new TransferDetails(from, to, date, amount, notes);
+        return new TransferDetails(from, to, fromDate, toDate, amount, notes);
     }
 
 }

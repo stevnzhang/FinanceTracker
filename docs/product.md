@@ -34,7 +34,7 @@ MoSCoW applies to the **budgeting release**. Every feature has a stable ID; test
 | F-ACC-01 | Accounts: name, type (checking/savings/credit card/cash/Venmo…), Asset/Liability class, institution, currency, "counts as saving" flag (R10), "manual only" flag (R31), archive at zero balance, delete while it has no transactions besides its opening balance; name, last 4, bank, starting balance and date editable (D215) |
 | F-CAT-01 | Categories, managed in Settings: add, rename, pick an icon, kind (Income/Expense/Transfer/Equity), fixed/flexible flag on Expense categories (R05), archive the ones you don't use (hidden from pickers, history kept), merge (R17) |
 | F-PAY-01 | Payees: create, rename, merge, default category |
-| F-RUL-01 | Categorization rules: ordered, deterministic, match on description → payee and/or category; never override manual choices |
+| F-RUL-01 | Categorization rules: a payee's bank names plus its usual category (D92), the longest matching name wins (R40); never override manual choices |
 | F-TXN-01 | Transactions: create, edit, delete (soft); drag to reorder, even onto another day (R30) |
 | F-TXN-03 | Transfers between accounts (linked pairs) |
 | F-TXN-04 | Search by payee/description; filter by date, account, category, kind, status; sort by date and amount; efficient loading of long histories. *Desktop is always newest first, and its only sort is by amount from the column header; the phone's Sort sheet also offers Oldest first (D146). No status filter: Transactions only holds confirmed transactions (D184).* |
@@ -102,9 +102,11 @@ MoSCoW applies to the **budgeting release**. Every feature has a stable ID; test
 | X-CC | Credit card tracking | Statement balance, due date, utilization. |
 | X-INV | Investment and retirement accounts | Holdings, lots, prices, performance. A separate module. |
 | X-VOICE | Voice entry: transcription + language parsing | "Spent 12 at Chipotle" → a draft transaction. Must run locally (on-device dictation or a local speech model + a deterministic parser). |
+| X-BAK | Copy backups off the PC | OneDrive folder or an external drive. Until then a disk failure loses data and backups together (D179). |
 | X-OFF | Offline quick-add | Outbox of entries made while the PC is unreachable. |
 | X-FX | Multi-currency with exchange rates | Original-currency fields already exist (R18). |
 | X-PI | Raspberry Pi hosting | Same Docker setup on a low-power server. |
+| X-SANKEY | Sankey chart | Money flowing from income into spending categories and savings, for a chosen period. A maybe, not promised. |
 
 ---
 
@@ -122,7 +124,7 @@ Each milestone ends with something usable or verifiable.
 | M5 | Import | CSV mapping profiles, dedupe review, Review inbox, provisional merge, transfer matching, batch undo |
 | M6 | Settings | Every Settings section from the approved mockups, desktop and phone: Categories, Payees & auto-categorize, Data & backups (newest backup's time, warning when over 2 days old, D214), Sign-in & security, General, Keyboard shortcuts (D92–D94, D97, D119) |
 | M7 | Dashboard | All F-DSH features; one month's totals match my real statements (checked by eye) |
-| M8 | Review | Audit the entire application against our docs to ensure that it matches, list anything that doesn't match for review |
+| M8 | Review (**audit done 2026-12-22**; fixes under way) | Audit the entire application against our docs to ensure that it matches, list anything that doesn't match for review |
 | M9 | v1 in daily use | Installed on the iPhone, export works, used daily for 2 weeks, sheet retired |
 
 ---
@@ -133,7 +135,7 @@ Each screen has one job, a key figure and one primary action. Mockups are approv
 
 | Screen | Job | Key figure | Primary action | Empty state |
 |---|---|---|---|---|
-| **Review inbox** | Confirm or fix newly imported transactions | Count waiting for review | Confirm (with keyboard shortcuts for bulk) | "All caught up" + date of last import |
+| **Review inbox** | Confirm or fix newly imported transactions | Count waiting for review | Confirm (Confirm all for a group) | "All caught up" + date of last import |
 | **Quick add** | Log a transaction in seconds | — | Save (Enter) | Today's date, last account, cursor in the amount |
 | **Transactions** | Find, inspect and edit any transaction | Total of the filtered list | Add transaction | "No transactions yet": import a CSV or add one |
 | **Dashboard** | See how this period is going | **Flexible spending** for the period (total shown just below, D70) | Change period | Guidance to add accounts and import |

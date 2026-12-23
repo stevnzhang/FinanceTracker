@@ -24,8 +24,11 @@ public sealed record UpdateTransactionRequest(
     Guid AccountId, DateOnly Date, decimal Amount, Guid? PayeeId, string? Notes, decimal? OriginalAmount, string? OriginalCurrency,
     List<LineInput> Lines);
 
-/// <summary>The transaction to go just before, or the one to go just after, on any day; with neither, the end of the given day</summary>
-public sealed record MoveTransactionRequest(Guid? BeforeId, Guid? AfterId, DateOnly? Date = null);
+/// <summary>
+/// The transaction to go just before, or the one to go just after, on any day; with neither, the end of the given day.
+/// OtherSide is set only by an undo, for a transfer whose other side was on another day
+/// </summary>
+public sealed record MoveTransactionRequest(Guid? BeforeId, Guid? AfterId, DateOnly? Date = null, MovePlace? OtherSide = null);
 
 /// <summary>The day it landed on, in its new order, and the move that puts it back where it was</summary>
 public sealed record MoveTransactionResponse(List<TransactionResponse> Day, MoveTransactionRequest Undo);
@@ -124,38 +127,60 @@ public static class TransactionEndpoints
         return TypedResults.Ok(TransactionResponse.From(transaction));
     }
 
-    /// <summary>A drag and drop, even to another day, which changes the date; a transfer's two sides move as one</summary>
+    /// <summary>
+    /// A drag and drop, even to another day, which changes the date of both sides of a transfer;
+    /// a side on another day stays there while the dragged one moves within its own day or joins it
+    /// </summary>
     private static async Task<Results<Ok<MoveTransactionResponse>, NotFound>> MoveTransaction(
         Guid id, MoveTransactionRequest request, AppDbContext db)
     {
         if (await LedgerQueries.FindTransactionAsync(db, id) is not { } dragged)
             return TypedResults.NotFound();
 
-        // The side dragged goes first and the other side of a transfer right after it
-        var moving = dragged.TransferGroupId is { } group
-            ? (await db.Set<Transaction>().Include(t => t.AllLines).Where(t => t.TransferGroupId == group).ToListAsync()).OrderBy(t => t.Id != dragged.Id).ToList()
-            : [dragged];
+        var other = dragged.TransferGroupId is { } group
+            ? await db.Set<Transaction>().Include(t => t.AllLines).SingleOrDefaultAsync(t => t.TransferGroupId == group && t.Id != dragged.Id)
+            : null;
         var targetId = request.BeforeId ?? request.AfterId;
         var date = targetId is { } target
             ? (await db.Set<Transaction>().SingleOrDefaultAsync(t => t.Id == target && !t.IsWaiting))?.Date
                 ?? throw new LedgerRuleException(request.BeforeId is null ? "afterId" : "beforeId", "That transaction doesn't exist")
             : request.Date ?? throw new LedgerRuleException("beforeId", "Send the transaction to go before or after, or a day");
 
-        var undo = Transaction.PlaceOf(await db.Set<Transaction>().Where(t => t.Date == dragged.Date).ToListAsync(), moving);
-        if (date != dragged.Date)
+        var apart = other is not null && other.Date != dragged.Date;
+        var otherMoves = other is not null && (!apart || (date != dragged.Date && targetId != other.Id));
+        // The side dragged goes first and the other side of a transfer right after it
+        List<Transaction> moving = otherMoves ? [dragged, other!] : [dragged];
+        var undo = Transaction.PlaceOf(await DayAsync(db, dragged.Date), moving);
+        var otherUndo = apart && date != dragged.Date ? Transaction.PlaceOf(await DayAsync(db, other!.Date), [other]) : null;
+
+        var ownPlace = otherMoves ? request.OtherSide : null;
+        await MoveToDateAsync(db, dragged, date);
+        if (otherMoves)
+            await MoveToDateAsync(db, other!, ownPlace?.Date ?? date);
+        var day = (await DayAsync(db, date)).Union([dragged]).ToList();
+        if (ownPlace is null)
+            Transaction.Move(day.Union(moving).ToList(), moving, date, request.BeforeId, request.AfterId);
+        else
         {
-            var accountIds = moving.Select(t => t.AccountId).ToList();
-            var accounts = await db.Set<Account>().Where(a => accountIds.Contains(a.Id)).ToDictionaryAsync(a => a.Id);
-            var categories = await LedgerQueries.CategoriesAsync(db);
-            foreach (var t in moving)
-                t.MoveToDate(accounts[t.AccountId], categories, date);
+            Transaction.Move(day, [dragged], date, request.BeforeId, request.AfterId);
+            Transaction.Move((await DayAsync(db, ownPlace.Date)).Union([other!]).ToList(), [other!], ownPlace.Date, ownPlace.BeforeId, ownPlace.AfterId);
         }
-        var day = (await db.Set<Transaction>().Include(t => t.AllLines).Where(t => t.Date == date).ToListAsync()).Union(moving).ToList();
-        Transaction.Move(day, moving, date, request.BeforeId, request.AfterId);
         await db.SaveChangesAsync();
         return TypedResults.Ok(new MoveTransactionResponse(
-            day.Where(t => !t.IsWaiting).OrderBy(t => t.DayOrder).Select(TransactionResponse.From).ToList(),
-            new MoveTransactionRequest(undo.BeforeId, undo.AfterId, undo.Date)));
+            day.Union(moving).Where(t => t.Date == date && !t.IsWaiting).OrderBy(t => t.DayOrder).Select(TransactionResponse.From).ToList(),
+            new MoveTransactionRequest(undo.BeforeId, undo.AfterId, undo.Date, otherUndo)));
+    }
+
+    // As saved: a transaction whose date changed since is still listed on its old day
+    private static Task<List<Transaction>> DayAsync(AppDbContext db, DateOnly date) =>
+        db.Set<Transaction>().Include(t => t.AllLines).Where(t => t.Date == date).ToListAsync();
+
+    private static async Task MoveToDateAsync(AppDbContext db, Transaction transaction, DateOnly date)
+    {
+        if (date == transaction.Date)
+            return;
+        var account = await db.Set<Account>().SingleAsync(a => a.Id == transaction.AccountId);
+        transaction.MoveToDate(account, await LedgerQueries.CategoriesAsync(db), date);
     }
 
     private static async Task<TransactionDetails> DetailsAsync(

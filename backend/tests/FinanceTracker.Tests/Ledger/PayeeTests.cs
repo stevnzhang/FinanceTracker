@@ -70,6 +70,20 @@ public class PayeeTests(ApiFixture fixture)
     }
 
     [Fact]
+    public async Task R17_Renaming_a_payee_keeps_its_archived_usual_category()
+    {
+        using var api = await fixture.CreateSignedInBrowserAsync();
+        var category = await api.CreateCategoryAsync();
+        var payee = await api.CreatePayeeAsync(category.Id);
+        await api.SendOkAsync<CategoryResponse>(HttpMethod.Post, $"/api/categories/{category.Id}/archive");
+        var newName = LedgerApi.Unique("Bistro");
+
+        var renamed = await api.SendOkAsync<PayeeResponse>(HttpMethod.Put, $"/api/payees/{payee.Id}", new UpdatePayeeRequest(newName, category.Id));
+
+        Assert.Equal((newName, category.Id), (renamed.Name, renamed.DefaultCategoryId));
+    }
+
+    [Fact]
     public async Task R17_Merging_keeps_the_survivors_usual_category_or_takes_the_other_one()
     {
         using var api = await fixture.CreateSignedInBrowserAsync();

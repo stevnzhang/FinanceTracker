@@ -5,6 +5,7 @@ using FinanceTracker.Api.Modules.Ingestion.Features.Inbox;
 using FinanceTracker.Api.Modules.Ledger.Domain;
 using FinanceTracker.Api.Modules.Ledger.Features.ManageAccounts;
 using FinanceTracker.Api.Modules.Ledger.Features.ManageTransactions;
+using FinanceTracker.Api.Modules.Ledger.Features.ManageTransfers;
 using FinanceTracker.Tests.Ledger;
 using FinanceTracker.Tests.Platform;
 using FinanceTracker.Tests.Reporting;
@@ -414,5 +415,105 @@ public class TransferImportTests(ApiFixture fixture)
 
         Assert.Single(await WaitingAsync(a.Api, a.Checking.Id));
         Assert.Empty(await ChangedAsync(a.Api, a.Visa.Id));
+    }
+
+    // A transfer whose two sides came from their banks on different days, each between two other entries on its day
+    private static async Task<(TransactionResponse Out, TransactionResponse In, string[] Before)> PairedOnTwoDaysAsync(Arranged a)
+    {
+        var (checkingDay, visaDay) = (new DateOnly(2055, 3, 10), new DateOnly(2055, 3, 12));
+        await a.Api.CreateTransactionAsync(LedgerApi.NewTransaction(a.Checking.Id, -1.00m, date: checkingDay));
+        await a.Api.CreateTransactionAsync(LedgerApi.NewTransaction(a.Checking.Id, -5.00m, date: checkingDay));
+        await a.Api.CreateTransactionAsync(LedgerApi.NewTransaction(a.Visa.Id, -2.00m, date: visaDay));
+        var text = Token();
+        await ImportAsync(a.Api, a.Checking.Id, a.CheckingHeader, $"3/10/2055,{text} PMT,-300.00,a");
+        await ImportAsync(a.Api, a.Visa.Id, a.VisaHeader, $"3/12/2055,{text} THANKS,300.00,b");
+        await ConfirmAsync(a.Api, new ConfirmItem((await OneWaitingAsync(a.Api, a.Checking.Id, $"{text} PMT")).TransactionId, NewPayee(), null, a.Visa.Id));
+        await a.Api.CreateTransactionAsync(LedgerApi.NewTransaction(a.Checking.Id, -3.00m, date: checkingDay));
+        await a.Api.CreateTransactionAsync(LedgerApi.NewTransaction(a.Visa.Id, -4.00m, date: visaDay));
+        return ((await ChangedAsync(a.Api, a.Checking.Id)).Single(t => t.Amount == -300.00m),
+            (await ChangedAsync(a.Api, a.Visa.Id)).Single(t => t.Amount == 300.00m), await PlacesAsync(a));
+    }
+
+    // Both accounts' entries in saved order, each with its date
+    private static async Task<string[]> PlacesAsync(Arranged a) =>
+        [.. (await ChangedAsync(a.Api, a.Checking.Id)).Concat(await ChangedAsync(a.Api, a.Visa.Id)).Select(t => $"{t.Date:M/d} {t.Amount:0}")];
+
+    private static Task<MoveTransactionResponse> MoveAsync(HttpClient api, Guid id, MoveTransactionRequest to) =>
+        api.SendOkAsync<MoveTransactionResponse>(HttpMethod.Post, $"/api/transactions/{id}/move", to);
+
+    [Fact]
+    public async Task R30_Dragging_a_transfer_side_within_its_day_leaves_a_side_on_another_day_alone()
+    {
+        var a = await ArrangeAsync();
+        var (outgoing, _, before) = await PairedOnTwoDaysAsync(a);
+        Assert.Equal(["3/10 -1", "3/10 -5", "3/10 -300", "3/10 -3", "3/12 -2", "3/12 300", "3/12 -4"], before);
+        var first = (await ChangedAsync(a.Api, a.Checking.Id))[0];
+
+        var moved = await MoveAsync(a.Api, outgoing.Id, new MoveTransactionRequest(first.Id, null));
+        Assert.Equal(["3/10 -300", "3/10 -1", "3/10 -5", "3/10 -3", "3/12 -2", "3/12 300", "3/12 -4"], await PlacesAsync(a));
+
+        await MoveAsync(a.Api, outgoing.Id, moved.Undo);
+        Assert.Equal(before, await PlacesAsync(a));
+    }
+
+    [Fact]
+    public async Task R30_Undoing_a_drag_to_another_day_puts_both_sides_back_on_their_own_days()
+    {
+        var a = await ArrangeAsync();
+        var (outgoing, incoming, before) = await PairedOnTwoDaysAsync(a);
+
+        foreach (var side in new[] { outgoing, incoming })
+        {
+            var moved = await MoveAsync(a.Api, side.Id, new MoveTransactionRequest(null, null, new DateOnly(2055, 3, 20)));
+            Assert.Equal(["3/10 -1", "3/10 -5", "3/10 -3", "3/20 -300", "3/12 -2", "3/12 -4", "3/20 300"], await PlacesAsync(a));
+
+            await MoveAsync(a.Api, side.Id, moved.Undo);
+            Assert.Equal(before, await PlacesAsync(a));
+        }
+    }
+
+    [Fact]
+    public async Task R30_A_transfer_side_dropped_next_to_its_other_side_joins_it_on_that_day()
+    {
+        var a = await ArrangeAsync();
+        var (outgoing, incoming, before) = await PairedOnTwoDaysAsync(a);
+
+        var moved = await MoveAsync(a.Api, outgoing.Id, new MoveTransactionRequest(incoming.Id, null));
+        Assert.Equal(["3/10 -1", "3/10 -5", "3/10 -3", "3/12 -300", "3/12 -2", "3/12 300", "3/12 -4"], await PlacesAsync(a));
+
+        await MoveAsync(a.Api, outgoing.Id, moved.Undo);
+        Assert.Equal(before, await PlacesAsync(a));
+    }
+
+    [Fact]
+    public async Task R30_Editing_a_transfer_keeps_each_sides_date_unless_the_date_changes()
+    {
+        var a = await ArrangeAsync();
+        var (outgoing, _, before) = await PairedOnTwoDaysAsync(a);
+        var url = $"/api/transfers/{outgoing.TransferGroupId}";
+        var edit = new UpdateTransferRequest(a.Checking.Id, a.Visa.Id, null, 300.00m, "December card");
+
+        await a.Api.SendOkAsync<UpdateTransferResponse>(HttpMethod.Put, url, edit);
+        Assert.Equal(before, await PlacesAsync(a));
+
+        var moved = await a.Api.SendOkAsync<UpdateTransferResponse>(HttpMethod.Put, url, edit with { Date = new DateOnly(2055, 3, 20) });
+        Assert.All(moved.Transfer.Legs, l => Assert.Equal(new DateOnly(2055, 3, 20), l.Date));
+
+        var undone = await a.Api.SendOkAsync<UpdateTransferResponse>(HttpMethod.Put, url, moved.Undo);
+        Assert.Equal([new DateOnly(2055, 3, 10), new DateOnly(2055, 3, 12)], undone.Transfer.Legs.Select(l => l.Date));
+        Assert.All(undone.Transfer.Legs, l => Assert.Equal("December card", l.Notes));
+    }
+
+    [Fact]
+    public async Task R30_Restoring_a_deleted_transfer_puts_each_side_back_in_its_own_day()
+    {
+        var a = await ArrangeAsync();
+        var (outgoing, _, before) = await PairedOnTwoDaysAsync(a);
+        var url = $"/api/transfers/{outgoing.TransferGroupId}";
+
+        await a.Api.SendAsync(HttpMethod.Delete, url);
+        await a.Api.SendOkAsync<TransferResponse>(HttpMethod.Post, $"{url}/restore");
+
+        Assert.Equal(before, await PlacesAsync(a));
     }
 }

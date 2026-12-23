@@ -42,7 +42,7 @@ Run these from the repo folder:
 - **Where:** the `backups` folder in the repo (ignored by Git). Files look like `financetracker-20261214-180000Z-daily.backup`; the time is UTC.
 - **Kept:** 30 days, and always the newest 10. Older ones are deleted only after a new backup succeeds.
 - **Encrypted** with `BACKUP_PASSPHRASE` from `.env`. **Without that passphrase no backup can be opened.** Keep a copy in my password manager. If I ever change it, old backups still need the old one.
-- **Not yet copied off this PC:** if the disk dies, the data and the backups go together. This must be fixed before the app becomes the only record of real money (open question in `docs/decisions.md`).
+- **On this PC only:** if the disk dies, the data and the backups go together. Copying them elsewhere is a future feature (X-BAK).
 - **Is it working?** Settings › Data & backups shows the newest backup's time and size, in orange when it's over 2 days old; **Back up now** there makes one at once (a `manual` file). `docker compose exec app restore-backup` also lists the backups. Failures show in `docker compose logs app` as "Backup failed".
 
 **Export:** Settings › Data & backups › Export everything downloads every table as **CSV** (a zip, one file per table, with a header row) or **JSON** (one file, each table's rows under its name). Deleted rows are included with their `DeletedAt` time; the sign-in table (password hash) is left out. Exports aren't encrypted, so keep them somewhere private.
@@ -79,7 +79,7 @@ Run these from the repo folder:
    dotnet user-secrets set "ConnectionStrings:Default" "Host=localhost;Port=5433;Database=financetracker;Username=financetracker;Password=<POSTGRES_PASSWORD>" --project backend/src/FinanceTracker.Api
    ```
 6. **HTTPS for my devices:** `tailscale serve --bg http://127.0.0.1:8080` (once; it survives restarts). Check with `tailscale serve status`; stop with `tailscale serve --https=443 off`.
-7. **iPhone:** install Tailscale, turn on VPN On Demand, open the app's Tailscale address in Safari, sign in, then Share › Add to Home Screen.
+7. **iPhone:** install Tailscale, turn on VPN On Demand, open the app's Tailscale address in Safari, sign in, then Share › Add to Home Screen. Open it from the new icon and sign in once more, since it keeps its own sign-in.
 
 ---
 

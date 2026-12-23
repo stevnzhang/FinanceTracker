@@ -62,7 +62,7 @@ public class TransactionHistoryTests(ApiFixture fixture)
         var (checking, savings, card) = (await api.CreateAccountAsync(), await api.CreateAccountAsync(), await api.CreateAccountAsync());
         var transfer = await api.CreateTransferAsync(savings.Id, card.Id, 250.00m);
 
-        await api.SendOkAsync<TransferResponse>(HttpMethod.Put, $"/api/transfers/{transfer.Id}",
+        await api.SendOkAsync<UpdateTransferResponse>(HttpMethod.Put, $"/api/transfers/{transfer.Id}",
             new UpdateTransferRequest(checking.Id, card.Id, transfer.Date, 200.00m, null));
 
         foreach (var leg in transfer.Legs)

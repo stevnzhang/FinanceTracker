@@ -1,5 +1,6 @@
 import { useState, type ComponentProps, type ReactNode } from 'react'
 import { Button } from '../../design/Button'
+import { shortDay } from '../../design/dates'
 import { CellButton, CellText } from '../../design/EditableCell'
 import { GroupedList } from '../../design/GroupedList'
 import { Icon } from '../../design/Icon'
@@ -7,7 +8,7 @@ import { Money } from '../../design/Money'
 import { LIST_CARD } from '../../design/patterns'
 import { ImportDialog } from '../import/ImportDialog'
 import { PayeeInput } from '../transactions/EditCells'
-import { AllCaughtUp, GroupHeading, ImportButton, ItemIcon, NoteCard } from './InboxParts'
+import { AllCaughtUp, GroupHeading, ImportButton, ItemIcon, LinkLine, NoteCard } from './InboxParts'
 import type { InboxView } from './InboxPage'
 import { categoryGroups, choiceFor, entryLabel, existingLabel, listValue, metaText, reasonText, transferGroup, transferLabel } from './inboxRows'
 import type { InboxDuplicate, InboxItem, InboxMerge } from './useInbox'
@@ -117,7 +118,9 @@ function Identity({ item, view, payee }: { item: InboxItem; view: InboxView; pay
   const category = view.categories.find((c) => c.id === item.categoryId)
   return (
     <div className="flex min-w-0 items-center gap-2.5">
-      <ItemIcon category={category} transfer={!!item.transferAccountId} size="row" />
+      <span className="relative flex">
+        <ItemIcon category={category} transfer={!!item.transferAccountId} size="row" selected={view.linkOf(item.transactionId)?.lead} />
+      </span>
       <span className="flex max-w-75 min-w-0 flex-1 flex-col gap-0.5">
         {payee}
         <span className="truncate pl-2.5 text-caption text-text-muted">{item.description}</span>
@@ -179,7 +182,8 @@ function CategoryMenu({ item, view, align = 'start', children }: MenuProps) {
           onClose={() => setOpen(false)}
           onPick={(id) => {
             setOpen(false)
-            if (id) view.choose(item.transactionId, choiceFor(id))
+            // A row following another chooses for itself alone
+            if (id) view.choose(item, choiceFor(id), view.linkOf(item.transactionId)?.follows ? [] : view.matesOf(item))
           }}
         />
       )}
@@ -187,18 +191,26 @@ function CategoryMenu({ item, view, align = 'start', children }: MenuProps) {
   )
 }
 
+/** A row waiting for a category; once picked, rows of the same payee follow it until you leave them out */
 function NeedsRow({ item, view }: { item: InboxItem; view: InboxView }) {
   const category = view.categories.find((c) => c.id === item.categoryId)
   const transfer = item.transferAccountId ? transferLabel(item.amount, view.accountName(item.transferAccountId)) : null
+  const link = view.linkOf(item.transactionId)
+  const mates = link?.lead ? view.matesOf(item) : []
   return (
-    <div className={`grid min-h-16 grid-cols-inbox-needs py-2 ${ROW}`}>
+    <div className={`relative grid min-h-16 grid-cols-inbox-needs py-2 ${ROW}`}>
+      {link && <LinkLine up={link.up} down={link.down} />}
       <Identity item={item} view={view} payee={<PayeeNameCell item={item} view={view} />} />
       <span className="truncate text-label text-text-muted">{metaText(item.date, item.accountName, view.today)}</span>
       <Amount amount={item.amount} transfer={!!transfer} />
       <div className="flex items-center justify-end gap-2">
         <CategoryMenu item={item} view={view} align="end">
           {(menu) =>
-            transfer ? (
+            link?.follows ? (
+              <CellButton open={menu.open} align="end" aria-haspopup="listbox" aria-expanded={menu.open} aria-label={`Category: ${transfer ?? category?.name}`} onClick={menu.toggle}>
+                {transfer ?? category?.name}
+              </CellButton>
+            ) : transfer ? (
               <Button variant="secondary" aria-haspopup="listbox" aria-expanded={menu.open} aria-label={`Transfer: ${transfer}`} onClick={menu.toggle}>
                 <Icon name="transfer" size={16} className="text-text-muted" />
                 <span className="max-w-40 truncate">{transfer}</span>
@@ -216,7 +228,22 @@ function NeedsRow({ item, view }: { item: InboxItem; view: InboxView }) {
             )
           }
         </CategoryMenu>
-        {(category || transfer) && <Button onClick={() => view.confirm(item, null)}>Confirm</Button>}
+        {link?.follows ? (
+          <Button
+            variant="quiet"
+            className="min-w-26"
+            aria-label={`Leave out ${item.payeeName}, ${shortDay(item.date, view.today)}`}
+            onClick={() => view.leaveOut(item.transactionId)}
+          >
+            Leave out
+          </Button>
+        ) : (
+          (category || transfer) && (
+            <Button className="min-w-26" onClick={() => view.confirm(item, null, mates)}>
+              {mates.length ? `Confirm ${mates.length + 1}` : 'Confirm'}
+            </Button>
+          )
+        )}
       </div>
     </div>
   )

@@ -16,6 +16,42 @@ export const sameChoice = (a: Choice | null, b: Choice | null) => a?.categoryId 
 /** The item with a category or account picked over its suggestion, so there is no reason left to show */
 export const withChoice = (item: InboxItem, choice: Choice): InboxItem => ({ ...item, ...choice, reason: 'None' })
 
+/** A choice you made, and the row it was made on when rows of the same payee follow it */
+export type Pick = Choice & { leadId?: string }
+
+/** How a row is drawn on the line joining rows that share a choice; rows between two of them are only passed by it */
+export type RowLink = { lead: boolean; follows: boolean; count: number; up: boolean; down: boolean }
+
+/** The line for each row of one group, given the row each one follows */
+export function rowLinks(rows: InboxItem[], leadOf: (id: string) => string | undefined): Map<string, RowLink> {
+  const links = new Map<string, RowLink>()
+  for (const { transactionId: leadId } of rows) {
+    const members = rows.flatMap((r, i) => (leadOf(r.transactionId) === leadId ? [i] : []))
+    if (members.length < 2) continue
+    const [first, last] = [members[0], members[members.length - 1]]
+    for (let i = first; i <= last; i++) {
+      const id = rows[i].transactionId
+      const member = leadOf(id) === leadId
+      const passing = links.get(id)
+      links.set(id, {
+        lead: passing?.lead || id === leadId,
+        follows: passing?.follows || (member && id !== leadId),
+        count: member ? members.length : (passing?.count ?? 0),
+        up: passing?.up || i > first,
+        down: passing?.down || i < last,
+      })
+    }
+  }
+  return links
+}
+
+/** Whether a choice made on one row suits another: the same payee, and money going the same way */
+export const similar = (a: InboxItem, b: InboxItem) =>
+  a.transactionId !== b.transactionId && a.payeeName.toLowerCase() === b.payeeName.toLowerCase() && a.amount > 0 === b.amount > 0
+
+/** A transfer can't go to the row's own account */
+export const canTake = (item: InboxItem, choice: Choice) => item.accountId !== choice.transferAccountId
+
 /** "To Robinhood" for money out, "From Checking" for money in */
 export const transferLabel = (amount: number, accountName: string | undefined) => `${amount < 0 ? 'To' : 'From'} ${accountName ?? ''}`.trimEnd()
 

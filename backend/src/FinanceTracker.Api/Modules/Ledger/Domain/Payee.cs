@@ -24,10 +24,12 @@ public sealed class Payee : Record
         return payee;
     }
 
+    /// <summary>The usual category it already has may stay even if archived since, but a new one must be active</summary>
     public void Update(string name, Category? defaultCategory)
     {
         Name = Names.Clean(name);
-        SetDefaultCategory(defaultCategory);
+        if (defaultCategory?.Id != DefaultCategoryId)
+            SetDefaultCategory(defaultCategory);
     }
 
     public void SetDefaultCategory(Category? category)

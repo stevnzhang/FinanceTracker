@@ -193,6 +193,8 @@ async function seed(base) {
   const csv = [
     'Date,Description,Amount',
     `${daysAgo(3)},SQ *BLUE BOTTLE COFFEE 0423,-6.50`,
+    `${daysAgo(9)},SQ *BLUE BOTTLE COFFEE 0423,-7.25`,
+    `${daysAgo(15)},SQ *BLUE BOTTLE COFFEE 0118,-5.75`,
     `${daysAgo(3)},TRADER JOE'S #552,-54.20`,
     `${daysAgo(2)},NETFLIX.COM,-15.49`,
     `${daysAgo(2)},EMPLOYER PAYROLL,3000.00`,

@@ -1378,6 +1378,14 @@ export interface components {
             /** Format: date */
             latestMonth: null | string;
         };
+        MovePlace: {
+            /** Format: uuid */
+            beforeId: null | string;
+            /** Format: uuid */
+            afterId: null | string;
+            /** Format: date */
+            date: string;
+        };
         MoveTransactionRequest: {
             /** Format: uuid */
             beforeId: null | string;
@@ -1385,6 +1393,7 @@ export interface components {
             afterId: null | string;
             /** Format: date */
             date?: null | string;
+            otherSide?: null | components["schemas"]["MovePlace"];
         };
         MoveTransactionResponse: {
             day: components["schemas"]["TransactionResponse"][];
@@ -1617,10 +1626,16 @@ export interface components {
             /** Format: uuid */
             toAccountId: string;
             /** Format: date */
-            date: string;
+            date: null | string;
             /** Format: double */
             amount: number;
             notes: null | string;
+            /** Format: date */
+            toDate?: null | string;
+        };
+        UpdateTransferResponse: {
+            transfer: components["schemas"]["TransferResponse"];
+            undo: components["schemas"]["UpdateTransferRequest"];
         };
         UsualChangeDto: {
             /** Format: uuid */
@@ -3142,7 +3157,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TransferResponse"];
+                    "application/json": components["schemas"]["UpdateTransferResponse"];
                 };
             };
             /** @description Bad Request */

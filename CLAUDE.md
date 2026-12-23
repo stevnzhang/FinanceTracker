@@ -17,7 +17,7 @@ Open only the sections a task needs: Grep the heading or sentence; doc lines are
 3. **Prove it:** never say done, fixed or passing without running the check in the same turn; run the affected tests and builds; for UI, run `node scripts/ui-check.mjs <pages>` (add `--click "<text>"` steps to reach a state) and look at the screenshots. State plainly what went unverified. Then `docker compose up -d --build` and confirm a clean start with `docker compose ps` and `docker compose logs app --tail 40` (D129).
 4. **Simplest change that works:** minimal, targeted, maintainable (D36).
 5. **Explain concisely, in plain language:** what changed, why, what I should check. For unfamiliar concepts give an example and the trade-offs, then one recommendation (D37).
-6. **Record answers:** each new product, design, business or technical answer goes into `docs/decisions.md` in the same change; each correction that could recur becomes a rule here tagged `(L##)`, next L10.
+6. **Record answers:** each new product, design, business or technical answer goes into `docs/decisions.md` in the same change; each correction that could recur becomes a rule here tagged `(L##)`, next L11.
 
 ## My preferences
 - Few, consolidated docs (D38).
@@ -48,7 +48,7 @@ Open only the sections a task needs: Grep the heading or sentence; doc lines are
 6. **Money is `decimal` / `numeric(19,4)`**, never floating point.
 7. **New dependency** (NuGet or npm): add a `docs/decisions.md` entry saying why.
 8. **The API client is generated:** regenerate `frontend/src/api/` with `npm run api`; never hand-edit it.
-9. **UI is built from `frontend/src/design/` tokens and components only;** amounts always via `Money`. Follow `docs/design.md` exactly: each token for its listed use (e.g. `warning` for archive, sign out, form errors), its patterns and sizes everywhere. What it doesn't cover gets added to `design.md` and `/design` in the same change (D130).
+9. **UI is built from `frontend/src/design/` tokens and components only;** amounts always via `Money`. Follow `docs/design.md` exactly: each token for its listed use (e.g. `warning` for archive, sign out, form errors), its patterns and sizes everywhere. What it doesn't cover gets added to `design.md` and `/design` in the same change (D130). Mockups go on the matching page of the existing design file, "FinanceTracker visual directions", never in a new artifact (L10).
 10. **Docs change with the code** when behavior, features or decisions change; any new or changed command or setup step goes into `README.md` (D107).
 11. **Comments:** at most one sentence (a bit more for a complex function), no ending period or question mark, no doc references (D##, R##, M#, `§`, file names). Test names may carry a rule number (D108).
 12. **React effects use a block body** (`useEffect(() => { … })`): an arrow's return value becomes the cleanup, and `scrollIntoView` returns a promise, which once blanked a page. Test menus with real pointer clicks (`ui-check.mjs --click`) and watch for page errors (L05).

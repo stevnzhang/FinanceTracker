@@ -1,14 +1,20 @@
 import { useState } from 'react'
 import { Button } from '../../design/Button'
+import { Checkbox } from '../../design/Checkbox'
+import { shortDay } from '../../design/dates'
 import { Dialog } from '../../design/Dialog'
 import { Money } from '../../design/Money'
+import { moneyText } from '../../design/moneyText'
 import { SegmentedControl } from '../../design/SegmentedControl'
 import { CategoryGrid } from '../quick-add/CategoryGrid'
 import { PayeeField } from '../quick-add/PayeeField'
 import { TransferFields } from '../quick-add/TransferFields'
 import type { InboxView } from './InboxPage'
-import { accountChoice, accountOption, categoryChoice, gridGroups, metaText, renamed, transferTargets } from './inboxRows'
+import { accountChoice, accountOption, canTake, categoryChoice, gridGroups, joinNames, metaText, renamed, transferTargets } from './inboxRows'
 import type { InboxItem } from './useInbox'
+
+// More rows than this are counted instead of listed
+const LISTED = 2
 
 type ReviewSheetProps = { item: InboxItem; view: InboxView; onClose: () => void }
 
@@ -18,6 +24,7 @@ export function ReviewSheet({ item, view, onClose }: ReviewSheetProps) {
   const [picked, setPicked] = useState<string | null>(null)
   const [pickedAccount, setPickedAccount] = useState<string | null>(null)
   const [transfer, setTransfer] = useState(item.transferAccountId !== null)
+  const [forAll, setForAll] = useState(!view.pickedAlone(item.transactionId))
   const moneyIn = item.amount > 0
   // Until a category is tapped it follows the name: a payee you have brings its usual one when the item has none
   const shown = renamed(item, payee.name, view.payees, view.categories, view.accounts)
@@ -25,17 +32,19 @@ export function ReviewSheet({ item, view, onClose }: ReviewSheetProps) {
   const accountId = pickedAccount ?? shown.transferAccountId
   const filledFrom = picked ? null : shown.reason === 'UsualForPayee' ? shown.payeeName : shown.reason === 'FromBank' ? 'your bank' : null
 
+  const choice = transfer ? accountId && accountChoice(accountId) : categoryId && categoryChoice(categoryId)
+  const mates = view.matesOf(item).filter((m) => !choice || canTake(m, choice))
+  const following = forAll ? mates : []
+
   // Closing keeps what was typed and picked on the row until it is confirmed
   const close = () => {
     view.rename(item.transactionId, payee.name)
-    if (transfer && pickedAccount) view.choose(item.transactionId, accountChoice(pickedAccount))
-    else if (picked) view.choose(item.transactionId, categoryChoice(picked))
+    if (choice && (transfer ? pickedAccount : picked)) view.choose(shown, choice, following)
     onClose()
   }
   const confirm = () => {
-    const choice = transfer ? accountId && accountChoice(accountId) : categoryId && categoryChoice(categoryId)
     if (!choice) return
-    view.confirm(shown, choice)
+    view.confirm(shown, choice, following)
     onClose()
   }
 
@@ -94,11 +103,26 @@ export function ReviewSheet({ item, view, onClose }: ReviewSheetProps) {
         )}
         {/* Pinned to the sheet's bottom edge, as Quick add's Save is, so Confirm is always in view */}
         <div className="sticky -bottom-6 -mx-5 mt-auto -mb-6 border-t border-divider bg-surface px-5 pt-3 pb-6">
-          <Button size="large" disabled={transfer ? !accountId : !categoryId} onClick={confirm}>
-            Confirm
+          {mates.length > 0 && (
+            <label className="-mt-1.5 mb-1.5 flex min-h-14 cursor-pointer items-center gap-3">
+              <Checkbox checked={forAll} onChange={setForAll} />
+              <span className="flex min-w-0 flex-col gap-0.5">
+                <span className="text-body font-medium">Use for all {mates.length + 1} from this payee</span>
+                <span className="text-caption text-text-muted">Also {alsoText(mates, view.today)}</span>
+              </span>
+            </label>
+          )}
+          <Button size="large" disabled={!choice} onClick={confirm}>
+            {following.length ? `Confirm ${following.length + 1}` : 'Confirm'}
           </Button>
         </div>
       </div>
     </Dialog>
   )
+}
+
+/** "Jan 20 −$7.25 and Jan 12 −$5.75", or the first two "and 4 more" */
+function alsoText(items: InboxItem[], today: string): string {
+  const listed = items.slice(0, LISTED).map((i) => `${shortDay(i.date, today)} ${moneyText(i.amount, { signed: true })}`)
+  return joinNames(items.length > LISTED ? [...listed, `${items.length - LISTED} more`] : listed)
 }

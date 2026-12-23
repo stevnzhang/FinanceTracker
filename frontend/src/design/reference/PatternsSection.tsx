@@ -1,5 +1,5 @@
 import type { Account } from '../../features/accounts/accountTypes'
-import { GroupHeading } from '../../features/inbox/InboxParts'
+import { GroupHeading, LinkLine } from '../../features/inbox/InboxParts'
 import { useToday } from '../../features/ledger/useLedger'
 import type { Category, Payee } from '../../features/quick-add/useQuickAddData'
 import { TransactionListRow, TransactionTableHeader, TransactionTableRow, type RowNames } from '../../features/transactions/TransactionRow'
@@ -102,6 +102,19 @@ export function PatternsSection() {
         </Labelled>
         <Labelled label="Inbox badge · the number waiting, on the Inbox place in the sidebar and tab bar">
           <span className={NAV_BADGE}>12</span>
+        </Labelled>
+        <Labelled label="Inbox line · joins the rows of one payee that share a choice; solid green on the row you chose on">
+          <div className={LIST_CARD}>
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="relative flex min-h-16 items-center gap-2.5 border-b border-divider px-5 last:border-0">
+                <LinkLine up={i > 0} down={i < 2} />
+                <span className="relative flex">
+                  <CategoryIcon icon="restaurants" size="row" selected={i === 0} />
+                </span>
+                <span className="font-medium">Blue Bottle Coffee</span>
+              </div>
+            ))}
+          </div>
         </Labelled>
         <Labelled label="Inbox group heading · the day header's look over a group of rows; taller when it holds that group's Confirm all" stretch>
           <div>

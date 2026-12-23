@@ -68,7 +68,7 @@ function CategoryRow({ category: c, run, onMerge }: { category: Category; run: R
         <button
           type="button"
           aria-label={`Change icon for ${c.name}`}
-          title="Change icon"
+          data-tooltip="Change icon"
           onClick={() => setOpen(open === 'icon' ? null : 'icon')}
           className="flex cursor-pointer rounded-full"
         >
@@ -84,7 +84,7 @@ function CategoryRow({ category: c, run, onMerge }: { category: Category; run: R
         {renaming ? (
           <CellInput aria-label="Category name" initial={c.name} onCommit={rename} onCancel={() => setRenaming(false)} />
         ) : (
-          <CellButton title="Rename" onClick={() => setRenaming(true)} className="font-medium">
+          <CellButton data-tooltip="Rename" onClick={() => setRenaming(true)} className="font-medium">
             {c.name}
           </CellButton>
         )}

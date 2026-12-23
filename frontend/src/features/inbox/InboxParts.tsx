@@ -9,11 +9,18 @@ import type { InboxView } from './InboxPage'
 import { iconOf } from '../../design/icons'
 import { joinNames } from './inboxRows'
 
-/** The item's category icon in its round circle, grey transfer arrows for a transfer; a warning-tinted question mark while it has neither */
-export function ItemIcon({ category, transfer = false, size }: { category: Category | undefined; transfer?: boolean; size: 'row' | 'list' }) {
-  if (transfer) return <CategoryIcon icon="transfer" kind="transfer" size={size} />
+type ItemIconProps = { category: Category | undefined; transfer?: boolean; size: 'row' | 'list'; selected?: boolean }
+
+/** The item's category icon in its round circle, grey transfer arrows for a transfer; a warning-tinted question mark while it has neither; solid green on the row others follow */
+export function ItemIcon({ category, transfer = false, size, selected = false }: ItemIconProps) {
+  if (transfer) return <CategoryIcon icon="transfer" kind="transfer" size={size} selected={selected} />
   if (!category) return <CategoryIcon icon="unknown" kind="unknown" size={size} />
-  return <CategoryIcon icon={iconOf(category)} kind={category.kind === 'Income' ? 'income' : 'expense'} size={size} />
+  return <CategoryIcon icon={iconOf(category)} kind={category.kind === 'Income' ? 'income' : 'expense'} size={size} selected={selected} />
+}
+
+/** Joins the icons of rows that share a choice; it runs behind them, over the row dividers */
+export function LinkLine({ up, down }: { up: boolean; down: boolean }) {
+  return <span aria-hidden="true" className={`absolute left-8.75 w-0.5 bg-accent ${up ? '-top-px' : 'top-1/2'} ${down ? 'bottom-0' : 'bottom-1/2'}`} />
 }
 
 /** Says once what waiting means for the numbers */

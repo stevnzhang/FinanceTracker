@@ -1887,7 +1887,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TransferResponse"
+                  "$ref": "#/components/schemas/UpdateTransferResponse"
                 }
               }
             }
@@ -4525,6 +4525,34 @@
           }
         }
       },
+      "MovePlace": {
+        "required": [
+          "beforeId",
+          "afterId",
+          "date"
+        ],
+        "type": "object",
+        "properties": {
+          "beforeId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "afterId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
       "MoveTransactionRequest": {
         "required": [
           "beforeId",
@@ -4552,6 +4580,16 @@
               "string"
             ],
             "format": "date"
+          },
+          "otherSide": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MovePlace"
+              }
+            ]
           }
         }
       },
@@ -5449,7 +5487,10 @@
             "format": "uuid"
           },
           "date": {
-            "type": "string",
+            "type": [
+              "null",
+              "string"
+            ],
             "format": "date"
           },
           "amount": {
@@ -5461,6 +5502,28 @@
               "null",
               "string"
             ]
+          },
+          "toDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          }
+        }
+      },
+      "UpdateTransferResponse": {
+        "required": [
+          "transfer",
+          "undo"
+        ],
+        "type": "object",
+        "properties": {
+          "transfer": {
+            "$ref": "#/components/schemas/TransferResponse"
+          },
+          "undo": {
+            "$ref": "#/components/schemas/UpdateTransferRequest"
           }
         }
       },

@@ -69,7 +69,7 @@ public class TransferTests(ApiFixture fixture)
         var (checking, other) = (await api.CreateAccountAsync(), await api.CreateAccountAsync());
         var transfer = await api.CreateTransferAsync(checking.Id, other.Id, 100.00m);
 
-        var updated = await api.SendOkAsync<TransferResponse>(HttpMethod.Put, $"/api/transfers/{transfer.Id}",
+        var (updated, _) = await api.SendOkAsync<UpdateTransferResponse>(HttpMethod.Put, $"/api/transfers/{transfer.Id}",
             new UpdateTransferRequest(other.Id, checking.Id, new DateOnly(2027, 1, 17), 75.00m, "Moved back"));
 
         Assert.Equal((other.Id, checking.Id, 75.00m, "Moved back"), (updated.FromAccountId, updated.ToAccountId, updated.Amount, updated.Notes));
@@ -86,12 +86,12 @@ public class TransferTests(ApiFixture fixture)
         var savings = await api.CreateAccountAsync(LedgerApi.NewAccount(LedgerApi.Unique("Savings"), countsAsSaving: true, TrackedBy.Balance));
         var transfer = await api.CreateTransferAsync(checking.Id, other.Id, 100.00m);
 
-        var toSavings = await api.SendOkAsync<TransferResponse>(HttpMethod.Put, $"/api/transfers/{transfer.Id}",
+        var (toSavings, _) = await api.SendOkAsync<UpdateTransferResponse>(HttpMethod.Put, $"/api/transfers/{transfer.Id}",
             new UpdateTransferRequest(checking.Id, savings.Id, transfer.Date, 100.00m, null));
         Assert.Single(toSavings.Legs);
         Assert.DoesNotContain(await api.TransactionsAsync(other.Id), t => t.TransferGroupId == transfer.Id);
 
-        var backToOther = await api.SendOkAsync<TransferResponse>(HttpMethod.Put, $"/api/transfers/{transfer.Id}",
+        var (backToOther, _) = await api.SendOkAsync<UpdateTransferResponse>(HttpMethod.Put, $"/api/transfers/{transfer.Id}",
             new UpdateTransferRequest(checking.Id, other.Id, transfer.Date, 100.00m, null));
         Assert.Equal(2, backToOther.Legs.Count);
     }
