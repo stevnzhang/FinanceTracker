@@ -1,16 +1,19 @@
-import { useState, type ComponentProps, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react'
 import { Button } from '../../design/Button'
+import { Checkbox } from '../../design/Checkbox'
 import { shortDay } from '../../design/dates'
 import { CellButton, CellText } from '../../design/EditableCell'
 import { GroupedList } from '../../design/GroupedList'
 import { Icon } from '../../design/Icon'
+import { Input } from '../../design/Input'
 import { Money } from '../../design/Money'
 import { LIST_CARD } from '../../design/patterns'
+import { Popover } from '../../design/Popover'
 import { ImportDialog } from '../import/ImportDialog'
 import { PayeeInput } from '../transactions/EditCells'
-import { AllCaughtUp, GroupHeading, ImportButton, ItemIcon, LinkLine, NoteCard } from './InboxParts'
+import { AllCaughtUp, GroupHeading, ImportButton, ItemIcon, LinkLine, NoteCard, SelectionBar, TickAll } from './InboxParts'
 import type { InboxView } from './InboxPage'
-import { categoryGroups, choiceFor, entryLabel, existingLabel, listValue, metaText, reasonText, transferGroup, transferLabel } from './inboxRows'
+import { categoryGroups, choiceFor, entryLabel, existingLabel, listValue, metaText, reasonText, sharedTargets, transferGroup, transferIcon, transferLabel } from './inboxRows'
 import type { InboxDuplicate, InboxItem, InboxMerge } from './useInbox'
 
 const ROW = 'items-center gap-x-4 border-b border-divider px-5 last:border-0'
@@ -33,20 +36,19 @@ export function InboxDesktop({ view, problem }: { view: InboxView; problem: Reac
       {problem}
       {view.needsYou.length > 0 && (
         <Section title="Needs you" count={view.needsYou.length} warn>
-          {view.noCategory.length > 0 && (
-            <Group title="Choose category" count={view.noCategory.length}>
-              {view.noCategory.map((item) => (
+          {view.needsGroups.map((g) => (
+            <Group
+              key={g.title}
+              title={g.title}
+              count={g.items.length}
+              tickAll={<TickAll label={g.title} items={g.items} view={view} />}
+              onConfirmAll={g.canConfirm ? () => view.confirmAll(g.items) : undefined}
+            >
+              {g.items.map((item) => (
                 <NeedsRow key={item.transactionId} item={item} view={view} />
               ))}
             </Group>
-          )}
-          {view.prefilled.length > 0 && (
-            <Group title="Check category" count={view.prefilled.length} onConfirmAll={() => view.confirmAll(view.prefilled)}>
-              {view.prefilled.map((item) => (
-                <NeedsRow key={item.transactionId} item={item} view={view} />
-              ))}
-            </Group>
-          )}
+          ))}
         </Section>
       )}
       {view.merges.length + view.duplicates.length > 0 && (
@@ -77,11 +79,16 @@ export function InboxDesktop({ view, problem }: { view: InboxView; problem: Reac
             </Button>
           }
         >
-          {view.looksRight.map((item) => (
-            <LooksRightRow key={item.transactionId} item={item} view={view} />
+          {view.rightGroups.map((g) => (
+            <Group key={g.title} title={g.title} count={g.items.length} tickAll={<TickAll label={`Looks right · ${g.title}`} items={g.items} view={view} />}>
+              {g.items.map((item) => (
+                <LooksRightRow key={item.transactionId} item={item} view={view} />
+              ))}
+            </Group>
           ))}
         </Section>
       )}
+      {view.ticked.length > 0 && <TickedBar view={view} />}
       {empty && <AllCaughtUp view={view} action={<ImportButton className="mt-1.5" onClick={() => setImporting(true)} />} />}
       {importing && <ImportDialog onClose={() => setImporting(false)} />}
     </div>
@@ -113,27 +120,141 @@ function Group({ children, ...heading }: ComponentProps<typeof GroupHeading> & {
   )
 }
 
+/** The category for every ticked row; accounts are offered when all of them move money the same way */
+function TickedBar({ view }: { view: InboxView }) {
+  const [open, setOpen] = useState(false)
+  const [first] = view.ticked
+  const moneyIn = view.ticked.every((i) => i.amount > 0)
+  const others = sharedTargets(view.accounts, view.ticked)
+  return (
+    <SelectionBar view={view} onClear={() => view.tickAll(view.ticked, false)}>
+      <span className="relative flex">
+        <Button variant="secondary" aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(!open)}>
+          Choose category
+          <Icon name="chevronDown" size={16} className="text-text-muted" />
+        </Button>
+        {open && (
+          <GroupedList
+            label="Category"
+            groups={[...(others.length ? [transferGroup(others, first)] : []), ...categoryGroups(view.categories, moneyIn)]}
+            value={null}
+            align="end"
+            onClose={() => setOpen(false)}
+            onPick={(id) => {
+              setOpen(false)
+              if (id) view.chooseTicked(choiceFor(id))
+            }}
+          />
+        )}
+      </span>
+    </SelectionBar>
+  )
+}
+
+/** The bank's description; hovering over one that is cut off shows all of it */
+function Description({ text, className = '' }: { text: string; className?: string }) {
+  return (
+    <span data-tooltip={text} data-tooltip-if-cut className={`truncate text-caption text-text-muted ${className}`}>
+      {text}
+    </span>
+  )
+}
+
 /** The payee line over the bank's description, which lines up with the text in the cell above it */
 function Identity({ item, view, payee }: { item: InboxItem; view: InboxView; payee: ReactNode }) {
   const category = view.categories.find((c) => c.id === item.categoryId)
+  const shift = useRef(false)
   return (
     <div className="flex min-w-0 items-center gap-2.5">
+      <label className="relative mr-0.5 flex cursor-pointer before:absolute before:-inset-2.5">
+        <Checkbox
+          checked={view.isTicked(item.transactionId)}
+          onClick={(e) => {
+            shift.current = e.shiftKey
+          }}
+          onChange={(on) => view.tick(item, on, shift.current)}
+          aria-label={`Select ${item.payeeName}, ${shortDay(item.date, view.today)}`}
+        />
+      </label>
       <span className="relative flex">
-        <ItemIcon category={category} transfer={!!item.transferAccountId} size="row" selected={view.linkOf(item.transactionId)?.lead} />
+        <ItemIcon category={category} transfer={item.transferAccountId ? transferIcon(item.amount) : undefined} size="row" selected={view.linkOf(item.transactionId)?.lead} />
       </span>
       <span className="flex max-w-75 min-w-0 flex-1 flex-col gap-0.5">
         {payee}
-        <span className="truncate pl-2.5 text-caption text-text-muted">{item.description}</span>
+        <Description text={item.description} className="pl-2.5" />
       </span>
+      <NoteButton item={item} view={view} />
     </div>
   )
 }
 
-/** A transfer is grey and unsigned, as in the Transactions list */
+/** The Transactions list's note icon, faint while there is no note; a click opens a box to type one */
+function NoteButton({ item, view }: { item: InboxItem; view: InboxView }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <span className="relative flex">
+      <button
+        type="button"
+        aria-label={item.notes ? `Note: ${item.notes}` : `Add note to ${item.payeeName}`}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        data-tooltip={open ? undefined : item.notes || 'Add note'}
+        onClick={() => setOpen(true)}
+        className={
+          'flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-sm hover:bg-surface-hover hover:text-text ' +
+          (item.notes ? 'text-text-muted' : 'text-text-faint')
+        }
+      >
+        <Icon name="note" size={16} />
+      </button>
+      {open && (
+        <NoteBox
+          initial={item.notes ?? ''}
+          onDone={(notes) => {
+            setOpen(false)
+            if (notes !== null) view.annotate(item, notes)
+          }}
+        />
+      )}
+    </span>
+  )
+}
+
+/** Enter or a click outside keeps what was typed, Esc drops it */
+function NoteBox({ initial, onDone }: { initial: string; onDone: (notes: string | null) => void }) {
+  const [text, setText] = useState(initial)
+  const box = useRef<HTMLSpanElement>(null)
+  useEffect(() => {
+    box.current?.querySelector('input')?.focus()
+  }, [])
+  return (
+    <Popover
+      role="dialog"
+      label="Note"
+      align="start"
+      width="w-80"
+      takeFocus={false}
+      onClose={() => onDone(text.trim())}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === 'Tab') onDone(text.trim())
+        else if (e.key === 'Escape') onDone(null)
+        else return
+        e.preventDefault()
+        e.stopPropagation()
+      }}
+    >
+      <span ref={box} className="flex">
+        <Input aria-label="Note" value={text} onChange={(e) => setText(e.target.value)} maxLength={500} placeholder="Add a note" />
+      </span>
+    </Popover>
+  )
+}
+
+/** A transfer is grey but keeps its sign, since the row belongs to one account */
 function Amount({ amount, transfer = false }: { amount: number; transfer?: boolean }) {
   return (
     <span className="text-right font-semibold">
-      {transfer ? <Money amount={Math.abs(amount)} transfer /> : <Money amount={amount} signed />}
+      <Money amount={amount} signed transfer={transfer} />
     </span>
   )
 }
@@ -141,6 +262,7 @@ function Amount({ amount, transfer = false }: { amount: number; transfer?: boole
 /** The payee's name as a cell: a click turns it into the Transactions list's payee box, with your payees as suggestions */
 function PayeeNameCell({ item, view }: { item: InboxItem; view: InboxView }) {
   const [editing, setEditing] = useState(false)
+  const link = view.linkOf(item.transactionId)
   if (!editing)
     return (
       <CellButton aria-label={`Payee: ${item.payeeName}`} onClick={() => setEditing(true)} className="font-medium">
@@ -153,7 +275,7 @@ function PayeeNameCell({ item, view }: { item: InboxItem; view: InboxView }) {
       payees={view.payees}
       onDone={(payee) => {
         setEditing(false)
-        if (payee) view.rename(item.transactionId, payee.name)
+        if (payee) view.rename(item, payee.name, link?.lead || link?.follows ? view.matesOf(item) : [])
       }}
     />
   )
@@ -183,7 +305,7 @@ function CategoryMenu({ item, view, align = 'start', children }: MenuProps) {
           onPick={(id) => {
             setOpen(false)
             // A row following another chooses for itself alone
-            if (id) view.choose(item, choiceFor(id), view.linkOf(item.transactionId)?.follows ? [] : view.matesOf(item))
+            if (id) view.choose(item, choiceFor(id), view.linkOf(item.transactionId)?.lead ? view.matesOf(item) : [])
           }}
         />
       )}
@@ -191,10 +313,11 @@ function CategoryMenu({ item, view, align = 'start', children }: MenuProps) {
   )
 }
 
-/** A row waiting for a category; once picked, rows of the same payee follow it until you leave them out */
+/** A row waiting for a category; the first of a payee chooses for the rows linked to it, until you leave them out */
 function NeedsRow({ item, view }: { item: InboxItem; view: InboxView }) {
   const category = view.categories.find((c) => c.id === item.categoryId)
   const transfer = item.transferAccountId ? transferLabel(item.amount, view.accountName(item.transferAccountId)) : null
+  const shown = transfer ?? category?.name
   const link = view.linkOf(item.transactionId)
   const mates = link?.lead ? view.matesOf(item) : []
   return (
@@ -204,34 +327,36 @@ function NeedsRow({ item, view }: { item: InboxItem; view: InboxView }) {
       <span className="truncate text-label text-text-muted">{metaText(item.date, item.accountName, view.today)}</span>
       <Amount amount={item.amount} transfer={!!transfer} />
       <div className="flex items-center justify-end gap-2">
-        <CategoryMenu item={item} view={view} align="end">
-          {(menu) =>
-            link?.follows ? (
-              <CellButton open={menu.open} align="end" aria-haspopup="listbox" aria-expanded={menu.open} aria-label={`Category: ${transfer ?? category?.name}`} onClick={menu.toggle}>
-                {transfer ?? category?.name}
-              </CellButton>
-            ) : transfer ? (
-              <Button variant="secondary" aria-haspopup="listbox" aria-expanded={menu.open} aria-label={`Transfer: ${transfer}`} onClick={menu.toggle}>
-                <Icon name="transfer" size={16} className="text-text-muted" />
-                <span className="max-w-40 truncate">{transfer}</span>
-                <Icon name="chevronDown" size={16} className="text-text-muted" />
-              </Button>
-            ) : category ? (
-              <Button variant="secondary" aria-haspopup="listbox" aria-expanded={menu.open} aria-label={`Category: ${category.name}`} onClick={menu.toggle}>
-                <span className="max-w-40 truncate">{category.name}</span>
-                <Icon name="chevronDown" size={16} className="text-text-muted" />
-              </Button>
-            ) : (
-              <Button variant="attention" aria-haspopup="listbox" aria-expanded={menu.open} onClick={menu.toggle}>
-                Choose category
-              </Button>
-            )
-          }
-        </CategoryMenu>
+        {!(link?.follows && !shown) && (
+          <CategoryMenu item={item} view={view} align="end">
+            {(menu) =>
+              link?.follows ? (
+                <CellButton open={menu.open} align="end" aria-haspopup="listbox" aria-expanded={menu.open} aria-label={`Category: ${shown}`} onClick={menu.toggle}>
+                  {shown}
+                </CellButton>
+              ) : transfer ? (
+                <Button variant="secondary" className="min-w-0" aria-haspopup="listbox" aria-expanded={menu.open} aria-label={`Transfer: ${transfer}`} onClick={menu.toggle}>
+                  <Icon name={transferIcon(item.amount)} size={16} className="text-text-muted" />
+                  <span className="max-w-40 truncate">{transfer}</span>
+                  <Icon name="chevronDown" size={16} className="text-text-muted" />
+                </Button>
+              ) : category ? (
+                <Button variant="secondary" className="min-w-0" aria-haspopup="listbox" aria-expanded={menu.open} aria-label={`Category: ${category.name}`} onClick={menu.toggle}>
+                  <span className="max-w-40 truncate">{category.name}</span>
+                  <Icon name="chevronDown" size={16} className="text-text-muted" />
+                </Button>
+              ) : (
+                <Button variant="attention" aria-haspopup="listbox" aria-expanded={menu.open} onClick={menu.toggle}>
+                  Choose category
+                </Button>
+              )
+            }
+          </CategoryMenu>
+        )}
         {link?.follows ? (
           <Button
             variant="quiet"
-            className="min-w-26"
+            className="min-w-26 shrink-0"
             aria-label={`Leave out ${item.payeeName}, ${shortDay(item.date, view.today)}`}
             onClick={() => view.leaveOut(item.transactionId)}
           >
@@ -239,7 +364,7 @@ function NeedsRow({ item, view }: { item: InboxItem; view: InboxView }) {
           </Button>
         ) : (
           (category || transfer) && (
-            <Button className="min-w-26" onClick={() => view.confirm(item, null, mates)}>
+            <Button className="min-w-26 shrink-0" onClick={() => view.confirm(item, null, mates)}>
               {mates.length ? `Confirm ${mates.length + 1}` : 'Confirm'}
             </Button>
           )
@@ -287,7 +412,7 @@ function DuplicateRow({ item, view }: { item: InboxDuplicate; view: InboxView })
         <span className="w-16 shrink-0 text-micro font-semibold text-warning">New</span>
         <span className="flex min-w-0 flex-1 flex-col gap-px border-l-2 border-warning pl-2.5">
           <span className="truncate font-medium">{item.payeeName}</span>
-          <span className="truncate text-caption text-text-muted">{item.description}</span>
+          <Description text={item.description} />
         </span>
       </div>
       <span className="truncate text-label text-text-muted">{metaText(item.date, item.accountName, view.today)}</span>
@@ -304,7 +429,7 @@ function DuplicateRow({ item, view }: { item: InboxDuplicate; view: InboxView })
         <span className="w-16 shrink-0 text-micro font-semibold text-text-muted">Imported</span>
         <span className="flex min-w-0 flex-1 flex-col gap-px border-l-2 border-border-control pl-2.5">
           <span className="truncate text-text-secondary">{label}</span>
-          <span className="truncate text-caption text-text-muted">{have.description}</span>
+          <Description text={have.description} />
         </span>
       </div>
       <span className="truncate text-label text-text-muted">{metaText(have.date, have.accountName, view.today)}</span>
@@ -323,7 +448,7 @@ function MergeRow({ item, view }: { item: InboxMerge; view: InboxView }) {
         <span className="w-16 shrink-0 text-micro font-semibold text-warning">New</span>
         <span className="flex min-w-0 flex-1 flex-col gap-px border-l-2 border-warning pl-2.5">
           <span className="truncate font-medium">{item.payeeName}</span>
-          <span className="truncate text-caption text-text-muted">{item.description}</span>
+          <Description text={item.description} />
         </span>
       </div>
       <span className="truncate text-label text-text-muted">{metaText(item.date, item.accountName, view.today)}</span>

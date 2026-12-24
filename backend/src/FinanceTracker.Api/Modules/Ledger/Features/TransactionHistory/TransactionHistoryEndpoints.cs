@@ -91,8 +91,8 @@ public static class TransactionHistoryEndpoints
     private static async Task<Dictionary<Guid, string>> NamesAsync(AppDbContext db, HashSet<Guid> ids)
     {
         var names = new Dictionary<Guid, string>();
-        foreach (var a in await db.Set<Account>().IgnoreQueryFilters().Where(a => ids.Contains(a.Id)).Select(a => new { a.Id, a.Name }).ToListAsync())
-            names[a.Id] = a.Name;
+        foreach (var (id, label) in await LedgerQueries.AccountLabelsAsync(db))
+            names[id] = label;
         foreach (var c in await db.Set<Category>().IgnoreQueryFilters().Where(c => ids.Contains(c.Id)).Select(c => new { c.Id, c.Name }).ToListAsync())
             names[c.Id] = c.Name;
         foreach (var p in await db.Set<Payee>().IgnoreQueryFilters().Where(p => ids.Contains(p.Id)).Select(p => new { p.Id, p.Name }).ToListAsync())

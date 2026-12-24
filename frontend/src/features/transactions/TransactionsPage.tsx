@@ -2,11 +2,13 @@ import { useMemo, useState } from 'react'
 import { Button } from '../../design/Button'
 import { addDays, dayHeader, entryDate, shortDay } from '../../design/dates'
 import { DropSlot } from '../../design/DropSlot'
+import { EmptyCard } from '../../design/EmptyCard'
 import type { OptionGroup } from '../../design/GroupedList'
 import { Icon } from '../../design/Icon'
 import { LoadError } from '../../design/LoadError'
 import { DAY_HEADER, LIST_CARD } from '../../design/patterns'
 import { useIsDesktop } from '../../design/useIsDesktop'
+import { NoAccounts } from '../accounts/NoAccounts'
 import { useAccounts, useCategories, usePayees, useToday } from '../ledger/useLedger'
 import { useQuickAdd } from '../quick-add/useQuickAdd'
 import { useAccountChoices, type Category } from '../quick-add/useQuickAddData'
@@ -84,7 +86,7 @@ export function TransactionsPage() {
           categories: categoryGroups(categories.data),
           entryAccounts: choices.accounts.filter((a) => a.trackedBy === 'Transactions').map(choices.choice),
           transferAccounts: choices.accounts.map(choices.choice),
-          accountName: (id) => names.accounts.get(id)?.name ?? 'Another account',
+          accountName: (id) => names.accounts.get(id)?.label ?? 'Another account',
           today,
         }
       : undefined
@@ -103,23 +105,13 @@ export function TransactionsPage() {
   const clear = () => set({ month: null, type: null, account: null, category: null })
   const onSearch = (q: string) => set({ q }, true)
   const ready = list.data && names
-  const empty =
-    narrowed || filters.q.trim() ? (
-      <p className="px-3.5 py-10 text-center text-text-muted">No transactions match these filters.</p>
-    ) : (
-      <div className="flex flex-col items-center gap-2 px-3.5 py-10 text-center text-text-muted">
-        No transactions yet: import a CSV or add one
-        <Button variant="quiet" size="small" onClick={quickAdd}>
-          <Icon name="plus" size={16} />
-          Add transaction
-        </Button>
-      </div>
-    )
+  const blank = ready && !list.isPlaceholderData && items.length === 0 && !narrowed && !filters.q.trim()
+  const empty = <p className="px-3.5 py-10 text-center text-text-muted">No transactions match these filters.</p>
   const more = list.hasNextPage && (
     <MoreRows loading={list.isFetchingNextPage} failed={list.isFetchNextPageError} onMore={() => void list.fetchNextPage()} />
   )
   const dimmed = list.isPlaceholderData ? 'opacity-60' : ''
-  const days: DragDay[] = amountSort ? [] : byDay(items)
+  const days: DragDay<Transaction>[] = amountSort ? [] : byDay(items)
   const drag = useRowDrag({
     days,
     bottomInset: desktop ? 0 : parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--spacing-tabbar')) || 0,
@@ -133,6 +125,28 @@ export function TransactionsPage() {
   const narrow = !!detailed
   const details = (t: Transaction) => ({ open: rowKey(t) === detailsKey, onOpen: (x: Transaction) => setDetailsKey(rowKey(x)) })
   const status = names && drag.dragging && drag.target && !drag.ghost ? keyboardStatus(rowLabel(drag.dragging, names), drag.target, days, names, today) : ''
+
+  if (blank)
+    return (
+      <div className="flex flex-col gap-3 pb-4 md:gap-4">
+        {desktop ? (
+          <h1 className="flex min-h-9 items-center text-title font-semibold">Transactions</h1>
+        ) : (
+          <PhoneHeader filters={filters} onSearch={onSearch} blank />
+        )}
+        {edits.problem && <ProblemLine problem={edits.problem} onDismiss={edits.dismiss} />}
+        {accounts.data?.length === 0 ? (
+          <NoAccounts text="No transactions yet" />
+        ) : (
+          <EmptyCard text="No transactions yet">
+            <Button onClick={quickAdd}>
+              <Icon name="plus" size={18} />
+              Add transaction
+            </Button>
+          </EmptyCard>
+        )}
+      </div>
+    )
 
   if (!desktop) {
     let rows
@@ -295,7 +309,7 @@ export function TransactionsPage() {
 }
 
 /** Read out while a row is moved from the keyboard: where it would land */
-function keyboardStatus(label: string, target: DropTarget, days: DragDay[], names: RowNames, today: string) {
+function keyboardStatus(label: string, target: DropTarget, days: DragDay<Transaction>[], names: RowNames, today: string) {
   const day = entryDate(target.date, today)
   const below = days.find((d) => d.date === target.date)?.items.find((t) => rowKey(t) === target.before)
   return below ? `Moving ${label}: before ${rowLabel(below, names)}, ${day}` : `Moving ${label}: end of ${day}`

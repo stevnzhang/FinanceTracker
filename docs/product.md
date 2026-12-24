@@ -31,7 +31,7 @@ MoSCoW applies to the **budgeting release**. Every feature has a stable ID; test
 ### Must (budgeting v1)
 | ID | Feature |
 |---|---|
-| F-ACC-01 | Accounts: name, type (checking/savings/credit card/cash/Venmo…), Asset/Liability class, institution, currency, "counts as saving" flag (R10), "manual only" flag (R31), archive at zero balance, delete while it has no transactions besides its opening balance; name, last 4, bank, starting balance and date editable (D215) |
+| F-ACC-01 | Accounts: name, type (checking/savings/credit card/cash/Venmo…), Asset/Liability class, institution, currency, "counts as saving" flag (R10), "manual only" flag (R31), archive at zero balance, delete while it has no transactions besides its opening balance; name, last 4, bank, starting balance and date editable (D215); two may share a name when their last 4 digits differ (D248); dragged into any order (D249) |
 | F-CAT-01 | Categories, managed in Settings: add, rename, pick an icon, kind (Income/Expense/Transfer/Equity), fixed/flexible flag on Expense categories (R05), archive the ones you don't use (hidden from pickers, history kept), merge (R17) |
 | F-PAY-01 | Payees: create, rename, merge, default category |
 | F-RUL-01 | Categorization rules: a payee's bank names plus its usual category (D92), the longest matching name wins (R40); never override manual choices |
@@ -57,6 +57,7 @@ MoSCoW applies to the **budgeting release**. Every feature has a stable ID; test
 | F-PLT-04 | Export all data to CSV and JSON |
 | F-PLT-05 | Change log of every edit (what, when, source) |
 | F-PLT-06 | Responsive layouts: desktop and phone |
+| F-PLT-07 | An edit on one device shows on the other's open page (D258) |
 
 ### Should (budgeting v1.x, right after v1)
 **Build order:** F-ACC-02 savings account first (D91), then F-BUD-01 budgets → F-RCR-01/02 recurring → F-CMP-01 comparisons → the rest (D48).
@@ -135,11 +136,11 @@ Each screen has one job, a key figure and one primary action. Mockups are approv
 
 | Screen | Job | Key figure | Primary action | Empty state |
 |---|---|---|---|---|
-| **Review inbox** | Confirm or fix newly imported transactions | Count waiting for review | Confirm (Confirm all for a group) | "All caught up" + date of last import |
+| **Review inbox** | Confirm or fix newly imported transactions | Count waiting for review | Confirm (Confirm all for a group) | "All caught up" + date of last import; before the first one, "Nothing to review yet" |
 | **Quick add** | Log a transaction in seconds | — | Save (Enter) | Today's date, last account, cursor in the amount |
-| **Transactions** | Find, inspect and edit any transaction | Total of the filtered list | Add transaction | "No transactions yet": import a CSV or add one |
-| **Dashboard** | See how this period is going | **Flexible spending** for the period (total shown just below, D70) | Change period | Guidance to add accounts and import |
-| **Accounts** | See each account's balance and open its transactions | Balance per account | Import a statement (CSV) | "Add your first account" |
+| **Transactions** | Find, inspect and edit any transaction | Total of the filtered list | Add transaction | "No transactions yet" + Add account, then Add transaction |
+| **Dashboard** | See how this period is going | **Flexible spending** for the period (total shown just below, D70) | Change period | "Nothing to show yet" + Add account, then Import CSV |
+| **Accounts** | See each account's balance and open its transactions | Balance per account | Import a statement (CSV) | "No accounts yet" + Add account |
 | **Import** | Bring in a CSV safely | Rows to import / duplicates found | Import confirmed rows | Drop zone + supported formats |
 | **Settings** | Manage categories, payees, rules, export, backups | — | Context-dependent | Sensible default categories pre-loaded |
 | **Login** | Get in quickly on trusted devices | — | Sign in | — |

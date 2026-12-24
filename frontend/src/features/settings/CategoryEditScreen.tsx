@@ -87,10 +87,10 @@ export function CategoryEditScreen({ category, run, onMerge, onClose }: Props) {
                   ›
                 </span>
               </button>
-              <button type="button" onClick={() => void archive()} className={SETTINGS_ROW + ' w-full cursor-pointer text-left text-warning'}>
-                Archive {existing.name}
-              </button>
             </div>
+            <Button variant="warning" className="mt-2 w-full" onClick={() => void archive()}>
+              Archive category
+            </Button>
             <span className="px-1 text-label text-text-muted">Archiving hides it from pickers. Past transactions keep it.</span>
           </div>
         )}

@@ -108,6 +108,7 @@ export function PatternsSection() {
             {[0, 1, 2].map((i) => (
               <div key={i} className="relative flex min-h-16 items-center gap-2.5 border-b border-divider px-5 last:border-0">
                 <LinkLine up={i > 0} down={i < 2} />
+                <Checkbox checked={false} onChange={() => {}} aria-label="Select" className="mr-0.5" />
                 <span className="relative flex">
                   <CategoryIcon icon="restaurants" size="row" selected={i === 0} />
                 </span>
@@ -119,7 +120,7 @@ export function PatternsSection() {
         <Labelled label="Inbox group heading · the day header's look over a group of rows; taller when it holds that group's Confirm all" stretch>
           <div>
             <GroupHeading title="Choose category" count={3} />
-            <GroupHeading title="Check category" count={3} onConfirmAll={() => {}} />
+            <GroupHeading title="Check category · Money out" count={3} onConfirmAll={() => {}} tickAll={<Checkbox checked onChange={() => {}} aria-label="Select all" />} />
           </div>
         </Labelled>
         <Labelled label="Import tags · for the unusual only; an already imported row has its amount struck through and muted" stretch>

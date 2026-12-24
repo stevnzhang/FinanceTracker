@@ -6,14 +6,14 @@ using Microsoft.EntityFrameworkCore;
 
 namespace FinanceTracker.Api.Modules.Ledger.Features.ManageAccounts;
 
-/// <summary>An account; the opening balance and its date are set only when it is tracked by transactions; one with history can only be archived, not deleted</summary>
+/// <summary>An account; Label is its name, with the last 4 digits when another account has the same name; the opening balance and its date are set only when it is tracked by transactions; one with history can only be archived, not deleted</summary>
 public sealed record AccountResponse(
-    Guid Id, string Name, AccountType Type, AccountClass Class, string? Institution, string Currency,
+    Guid Id, string Name, string Label, AccountType Type, AccountClass Class, string? Institution, string Currency,
     bool CountsAsSaving, bool ManualOnly, TrackedBy TrackedBy, bool Archived, decimal? OpeningBalance, DateOnly? OpeningDate,
     string? LastFour, bool HasHistory, DateOnly? OldestTransactionDate)
 {
-    public static AccountResponse From(Account a, Transaction? opening, bool hasHistory, DateOnly? oldest) =>
-        new(a.Id, a.Name, a.Type, a.Class, a.Institution, a.Currency, a.CountsAsSaving, a.ManualOnly, a.TrackedBy, a.ArchivedAt is not null,
+    public static AccountResponse From(Account a, string label, Transaction? opening, bool hasHistory, DateOnly? oldest) =>
+        new(a.Id, a.Name, label, a.Type, a.Class, a.Institution, a.Currency, a.CountsAsSaving, a.ManualOnly, a.TrackedBy, a.ArchivedAt is not null,
             opening?.Amount, opening?.Date, a.LastFour, hasHistory, oldest);
 }
 
@@ -21,6 +21,9 @@ public sealed record AccountResponse(
 public sealed record AdjustBalanceRequest(Guid Id, decimal Balance);
 
 public sealed record AdjustmentResponse(Guid Id, decimal Amount);
+
+/// <summary>Every open account, first to last</summary>
+public sealed record ReorderAccountsRequest(List<Guid> Ids);
 
 public sealed record CreateAccountRequest(
     Guid Id, string Name, AccountType Type, AccountClass Class, string? Institution, string Currency,
@@ -39,6 +42,7 @@ public static class AccountEndpoints
         accounts.MapGet("/{id:guid}", GetAccount).WithName("GetAccount");
         accounts.MapPost("", CreateAccount).WithName("CreateAccount");
         accounts.MapPut("/{id:guid}", UpdateAccount).WithName("UpdateAccount");
+        accounts.MapPut("/order", ReorderAccounts).WithName("ReorderAccounts");
         accounts.MapPost("/{id:guid}/archive", ArchiveAccount).WithName("ArchiveAccount");
         accounts.MapPost("/{id:guid}/restore", RestoreAccount).WithName("RestoreAccount");
         accounts.MapDelete("/{id:guid}", DeleteAccount).WithName("DeleteAccount");
@@ -50,13 +54,14 @@ public static class AccountEndpoints
     {
         var accounts = await db.Set<Account>()
             .Where(a => includeArchived || a.ArchivedAt == null)
-            .OrderBy(a => a.Name)
+            .OrderBy(a => a.SortOrder).ThenBy(a => a.Name)
             .ToListAsync();
         var ids = accounts.Select(a => a.Id).ToList();
         var openings = await LedgerQueries.OpeningBalancesAsync(db, ids);
         var withHistory = await LedgerQueries.AccountsWithHistoryAsync(db, ids);
         var oldest = await LedgerQueries.OldestTransactionDatesAsync(db, ids);
-        return TypedResults.Ok(accounts.Select(a => AccountResponse.From(a, openings.GetValueOrDefault(a.Id), withHistory.Contains(a.Id),
+        var labels = await LedgerQueries.AccountLabelsAsync(db);
+        return TypedResults.Ok(accounts.Select(a => AccountResponse.From(a, labels[a.Id], openings.GetValueOrDefault(a.Id), withHistory.Contains(a.Id),
             oldest.TryGetValue(a.Id, out var date) ? date : null)).ToList());
     }
 
@@ -74,16 +79,15 @@ public static class AccountEndpoints
         var account = Account.Create(request.Id, new AccountDetails(request.Name, request.Type, request.Class, request.Institution,
             request.CountsAsSaving, request.ManualOnly, request.TrackedBy, request.LastFour), request.Currency);
         var opening = Account.CheckOpeningBalance(account.TrackedBy, request.OpeningBalance, request.OpeningDate);
+        account.MoveTo((await db.Set<Account>().MaxAsync(a => (int?)a.SortOrder) ?? -1) + 1);
         db.Add(account);
-        Transaction? openingTransaction = null;
         if (opening is not null)
         {
-            openingTransaction = Transaction.CreateOpeningBalance(Guid.CreateVersion7(), account, opening,
-                await LedgerQueries.BuiltInCategoryAsync(db, CategoryRole.OpeningBalance), await LedgerQueries.NextDayOrderAsync(db, opening.Date));
-            db.Add(openingTransaction);
+            db.Add(Transaction.CreateOpeningBalance(Guid.CreateVersion7(), account, opening,
+                await LedgerQueries.BuiltInCategoryAsync(db, CategoryRole.OpeningBalance), await LedgerQueries.NextDayOrderAsync(db, opening.Date)));
         }
         await db.SaveChangesAsync();
-        return TypedResults.Created($"/api/accounts/{account.Id}", AccountResponse.From(account, openingTransaction, hasHistory: false, oldest: null));
+        return TypedResults.Created($"/api/accounts/{account.Id}", await ResponseAsync(db, account));
     }
 
     /// <summary>Switching to balance tracking removes the opening balance; switching to transaction tracking adds one</summary>
@@ -118,6 +122,19 @@ public static class AccountEndpoints
         }
         await db.SaveChangesAsync();
         return TypedResults.Ok(await ResponseAsync(db, account));
+    }
+
+    /// <summary>Saves the order you put the open accounts in; a list that isn't exactly those accounts is refused, as it is out of date</summary>
+    private static async Task<NoContent> ReorderAccounts(ReorderAccountsRequest request, AppDbContext db)
+    {
+        var open = await db.Set<Account>().Where(a => a.ArchivedAt == null).ToDictionaryAsync(a => a.Id);
+        if (request.Ids is not { } ids || ids.Count != open.Count || !open.Keys.ToHashSet().SetEquals(ids))
+            throw new LedgerRuleException("ids", "Your accounts changed since this page loaded; reload and try again");
+
+        for (var i = 0; i < ids.Count; i++)
+            open[ids[i]].MoveTo(i);
+        await db.SaveChangesAsync();
+        return TypedResults.NoContent();
     }
 
     /// <summary>Only an account whose balance is zero can be archived; its history stays in reports</summary>
@@ -204,7 +221,8 @@ public static class AccountEndpoints
     }
 
     private static async Task<AccountResponse> ResponseAsync(AppDbContext db, Account account) =>
-        AccountResponse.From(account, (await LedgerQueries.OpeningBalancesAsync(db, [account.Id])).GetValueOrDefault(account.Id),
+        AccountResponse.From(account, (await LedgerQueries.AccountLabelsAsync(db))[account.Id],
+            (await LedgerQueries.OpeningBalancesAsync(db, [account.Id])).GetValueOrDefault(account.Id),
             (await LedgerQueries.AccountsWithHistoryAsync(db, [account.Id])).Contains(account.Id),
             (await LedgerQueries.OldestTransactionDatesAsync(db, [account.Id])).TryGetValue(account.Id, out var oldest) ? oldest : null);
 }

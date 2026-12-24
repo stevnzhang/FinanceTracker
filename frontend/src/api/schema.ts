@@ -180,6 +180,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/accounts/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["ReorderAccounts"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/accounts/{id}/archive": {
         parameters: {
             query?: never;
@@ -991,6 +1007,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             name: string;
+            label: string;
             type: components["schemas"]["AccountType"];
             class: components["schemas"]["AccountClass"];
             institution: null | string;
@@ -1090,6 +1107,9 @@ export interface components {
             categoryId: null | string;
             /** Format: uuid */
             transferAccountId?: null | string;
+            /** @default true */
+            teaches: boolean;
+            notes?: null | string;
         };
         ConfirmRequest: {
             items: components["schemas"]["ConfirmItem"][];
@@ -1299,6 +1319,7 @@ export interface components {
             /** Format: uuid */
             transferAccountId: null | string;
             reason: components["schemas"]["SuggestionReason"];
+            notes?: null | string;
         };
         InboxMerge: {
             /** Format: uuid */
@@ -1468,6 +1489,9 @@ export interface components {
         RemoveResponse: {
             /** Format: date-time */
             removedAt: string;
+        };
+        ReorderAccountsRequest: {
+            ids: string[];
         };
         RestoreRequest: {
             /** Format: date-time */
@@ -2056,6 +2080,37 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    ReorderAccounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReorderAccountsRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
             };
         };
     };

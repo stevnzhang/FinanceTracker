@@ -1,6 +1,6 @@
 import { shortDay } from '../../design/dates'
 import type { OptionGroup } from '../../design/GroupedList'
-import { iconOf } from '../../design/icons'
+import { iconOf, type IconName } from '../../design/icons'
 import type { PickerOption } from '../../design/Picker'
 import { accountKind, mask, typeIcon, type Account } from '../accounts/accountTypes'
 import { payeeNamed, type Category, type Payee } from '../quick-add/useQuickAddData'
@@ -16,8 +16,18 @@ export const sameChoice = (a: Choice | null, b: Choice | null) => a?.categoryId 
 /** The item with a category or account picked over its suggestion, so there is no reason left to show */
 export const withChoice = (item: InboxItem, choice: Choice): InboxItem => ({ ...item, ...choice, reason: 'None' })
 
-/** A choice you made, and the row it was made on when rows of the same payee follow it */
-export type Pick = Choice & { leadId?: string }
+/** The row each row follows, itself when it is the first with its key; a row without a key is linked to nothing */
+export function linkLeads(rows: InboxItem[], keyOf: (row: InboxItem) => string | null): Map<string, string> {
+  const firsts = new Map<string, string>()
+  const leads = new Map<string, string>()
+  for (const row of rows) {
+    const key = keyOf(row)
+    if (key === null) continue
+    if (!firsts.has(key)) firsts.set(key, row.transactionId)
+    leads.set(row.transactionId, firsts.get(key)!)
+  }
+  return leads
+}
 
 /** How a row is drawn on the line joining rows that share a choice; rows between two of them are only passed by it */
 export type RowLink = { lead: boolean; follows: boolean; count: number; up: boolean; down: boolean }
@@ -45,9 +55,14 @@ export function rowLinks(rows: InboxItem[], leadOf: (id: string) => string | und
   return links
 }
 
-/** Whether a choice made on one row suits another: the same payee, and money going the same way */
-export const similar = (a: InboxItem, b: InboxItem) =>
-  a.transactionId !== b.transactionId && a.payeeName.toLowerCase() === b.payeeName.toLowerCase() && a.amount > 0 === b.amount > 0
+export type RowGroup = { title: string; items: InboxItem[]; canConfirm: boolean }
+
+/** Rows as a money out and a money in group, leaving out an empty one, so a whole group can be given one transfer account */
+export const byDirection = (items: InboxItem[], prefix = '', canConfirm = false): RowGroup[] =>
+  [
+    { title: `${prefix}Money out`, items: items.filter((i) => i.amount <= 0), canConfirm },
+    { title: `${prefix}Money in`, items: items.filter((i) => i.amount > 0), canConfirm },
+  ].filter((g) => g.items.length > 0)
 
 /** A transfer can't go to the row's own account */
 export const canTake = (item: InboxItem, choice: Choice) => item.accountId !== choice.transferAccountId
@@ -55,8 +70,17 @@ export const canTake = (item: InboxItem, choice: Choice) => item.accountId !== c
 /** "To Robinhood" for money out, "From Checking" for money in */
 export const transferLabel = (amount: number, accountName: string | undefined) => `${amount < 0 ? 'To' : 'From'} ${accountName ?? ''}`.trimEnd()
 
+/** Points at the other account's name for money going to it, away from it for money coming from it */
+export const transferIcon = (amount: number): IconName => (amount < 0 ? 'transferOut' : 'transferIn')
+
 /** Accounts an item can be moved to or from: open ones other than its own */
 export const transferTargets = (accounts: Account[], item: InboxItem) => accounts.filter((a) => !a.archived && a.id !== item.accountId)
+
+/** Accounts that can be the other side of every one of the rows, none when some bring money in and others take it out */
+export const sharedTargets = (accounts: Account[], items: InboxItem[]) =>
+  items.every((i) => i.amount > 0) || items.every((i) => i.amount < 0)
+    ? accounts.filter((a) => !a.archived && items.every((i) => i.accountId !== a.id))
+    : []
 
 /** An account as a Picker choice */
 export const accountOption = (a: Account): PickerOption<string> => ({
@@ -70,7 +94,7 @@ const ACCOUNT = 'account:'
 
 /** The desktop list's first group: the accounts, whose values read account:<id> to tell them from categories */
 export function transferGroup(accounts: Account[], item: InboxItem): OptionGroup<string> {
-  const options = transferTargets(accounts, item).map((a) => ({ value: ACCOUNT + a.id, label: a.name, icon: typeIcon(a.type), transfer: true }))
+  const options = transferTargets(accounts, item).map((a) => ({ value: ACCOUNT + a.id, label: a.label, icon: typeIcon(a.type), transfer: true }))
   return { label: item.amount > 0 ? 'Transfer from' : 'Transfer to', options }
 }
 
@@ -87,7 +111,9 @@ export const usableCategories = (categories: Category[]) => categories.filter((c
  */
 export function renamed(item: InboxItem, name: string | undefined, payees: Payee[], usable: Category[], accounts: Account[]): InboxItem {
   const typed = name?.trim()
-  if (!typed || typed.toLowerCase() === item.payeeName.toLowerCase()) return item
+  if (!typed) return item
+  // Only the capitals changed: a new payee takes them, one you have is renamed in Settings
+  if (typed.toLowerCase() === item.payeeName.toLowerCase()) return item.newPayee ? { ...item, payeeName: typed } : item
   const known = payeeNamed(payees, typed)
   if (!known) {
     const reason = item.categoryId || item.transferAccountId ? (item.reason === 'FromBank' ? 'FromBank' : 'None') : 'NewPayee'

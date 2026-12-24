@@ -33,6 +33,9 @@ public sealed class Account : Record
     public TrackedBy TrackedBy { get; private set; }
     public DateTimeOffset? ArchivedAt { get; private set; }
 
+    /// <summary>Its place among the accounts, lowest first, the same on every screen</summary>
+    public int SortOrder { get; private set; }
+
     private Account() { }
 
     /// <summary>The currency is set once, since every amount in the account is in it</summary>
@@ -77,6 +80,8 @@ public sealed class Account : Record
             throw new LedgerRuleException("openingDate", "Enter the date the balance is from");
         return new OpeningBalance(Money.Cents(openingAmount, "openingBalance"), openingDate);
     }
+
+    public void MoveTo(int sortOrder) => SortOrder = sortOrder;
 
     /// <summary>Hidden from pickers; only an account with nothing left in it can be closed</summary>
     public void Archive(decimal balance, DateTimeOffset now)

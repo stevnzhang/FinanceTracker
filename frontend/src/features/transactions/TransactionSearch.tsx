@@ -7,8 +7,15 @@ import { SearchField } from '../../design/Input'
 import { useSlashKey } from '../../design/useSlashKey'
 import { type Filters } from './useTransactions'
 
+type PhoneHeaderProps = {
+  filters: Filters
+  onSearch: (q: string) => void
+  /** No transactions at all, so there is nothing to search */
+  blank?: boolean
+}
+
 /** Phone: the title with Search and Settings; Search opens a box under it, kept open while it holds a search */
-export function PhoneHeader({ filters, onSearch }: { filters: Filters; onSearch: (q: string) => void }) {
+export function PhoneHeader({ filters, onSearch, blank = false }: PhoneHeaderProps) {
   // Search on Home opens this screen with the box ready to type in
   const asked = (useLocation().state as { search?: boolean } | null)?.search === true
   const [searching, setSearching] = useState(asked || filters.q !== '')
@@ -22,22 +29,24 @@ export function PhoneHeader({ filters, onSearch }: { filters: Filters; onSearch:
       <header className="flex h-header items-center justify-between">
         <h1 className="text-title font-semibold">Transactions</h1>
         <div className="flex gap-2">
-          <button
-            type="button"
-            aria-label="Search"
-            aria-expanded={searching}
-            onClick={() => (searching ? close() : setSearching(true))}
-            className={
-              'flex size-touch cursor-pointer items-center justify-center rounded-full border ' +
-              (searching ? 'border-accent bg-accent-tint text-accent-strong' : 'border-border-control bg-surface text-text-secondary')
-            }
-          >
-            <Icon name="search" size={18} />
-          </button>
+          {!blank && (
+            <button
+              type="button"
+              aria-label="Search"
+              aria-expanded={searching}
+              onClick={() => (searching ? close() : setSearching(true))}
+              className={
+                'flex size-touch cursor-pointer items-center justify-center rounded-full border ' +
+                (searching ? 'border-accent bg-accent-tint text-accent-strong' : 'border-border-control bg-surface text-text-secondary')
+              }
+            >
+              <Icon name="search" size={18} />
+            </button>
+          )}
           <SettingsLink />
         </div>
       </header>
-      {searching && (
+      {searching && !blank && (
         <div className="flex items-center gap-1">
           <SearchBox filters={filters} onSearch={onSearch} className="flex-1" autoFocus />
           <Button variant="quiet" onClick={close}>

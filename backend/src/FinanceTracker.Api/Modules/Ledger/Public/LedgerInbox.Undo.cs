@@ -37,6 +37,9 @@ public sealed partial class LedgerInbox
             else
             {
                 other.UnconfirmTransfer();
+                // A note the review copied from the first side goes with it
+                if (other.Notes == own.Notes)
+                    other.SetReviewNotes(null);
                 if (transfer.Created)
                     takenBack.Add(other.Id);
             }

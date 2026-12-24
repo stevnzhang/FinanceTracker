@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Button } from '../../design/Button'
 import { CategoryIcon } from '../../design/CategoryIcon'
+import { Icon } from '../../design/Icon'
 import { LoadError } from '../../design/LoadError'
 import { SETTINGS_ROW } from '../../design/patterns'
 import { SegmentedControl } from '../../design/SegmentedControl'
@@ -144,9 +145,10 @@ function PhoneCategories({ live, run, onMerge }: PhoneProps) {
       <button
         type="button"
         onClick={() => setEditing({ kind })}
-        className="flex h-13 w-full cursor-pointer items-center px-4 text-body font-medium text-accent"
+        className="flex h-13 w-full cursor-pointer items-center gap-2 px-4 text-body font-medium text-accent"
       >
-        + Add {kind === 'Expense' ? 'spending' : 'income'} category
+        <Icon name="plus" size={18} />
+        Add {kind === 'Expense' ? 'spending' : 'income'} category
       </button>
       {editing && (
         <CategoryEditScreen

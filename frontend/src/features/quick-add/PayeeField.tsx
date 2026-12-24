@@ -73,7 +73,10 @@ export function PayeeField({ value, onType, onPick, payees, frequent, categoryNa
             setDismissed(false)
             setActive(e.target.value.trim() ? 0 : -1)
           }}
-          onFocus={() => setFocused(true)}
+          onFocus={(e) => {
+            setFocused(true)
+            if (!desktop) cursorToEnd(e.currentTarget)
+          }}
           onBlur={() => setFocused(false)}
           onKeyDown={keys}
         />
@@ -112,6 +115,15 @@ export function PayeeField({ value, onType, onPick, payees, frequent, categoryNa
       )}
     </div>
   )
+}
+
+// iPhone places the cursor by the tap just after the focus, often at the start of the word, so this waits for that; a second tap still places it anywhere
+const TAP_PLACED_MS = 50
+
+function cursorToEnd(input: HTMLInputElement) {
+  setTimeout(() => {
+    if (document.activeElement === input) input.setSelectionRange(input.value.length, input.value.length)
+  }, TAP_PLACED_MS)
 }
 
 // Labelled above the box as a form field, or on its left as a row

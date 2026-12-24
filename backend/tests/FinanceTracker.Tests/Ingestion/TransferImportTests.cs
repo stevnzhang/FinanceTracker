@@ -123,6 +123,44 @@ public class TransferImportTests(ApiFixture fixture)
     }
 
     [Fact]
+    public async Task R23_A_note_goes_on_both_sides_of_a_transfer_and_an_undo_leaves_it_on_the_reviewed_row()
+    {
+        var a = await ArrangeAsync();
+        var (alone, outgoing, near) = (Token(), Token(), Token());
+        await ImportAsync(a.Api, a.Checking.Id, a.CheckingHeader, $"5/6/2055,{alone} VISA PMT,-200.00,a", $"6/10/2055,{outgoing} VISA PMT,-300.00,b");
+        await ImportAsync(a.Api, a.Visa.Id, a.VisaHeader, $"6/12/2055,{near} PAYMENT,300.00,c");
+        var first = await OneWaitingAsync(a.Api, a.Checking.Id, $"{alone} VISA PMT");
+        var second = await OneWaitingAsync(a.Api, a.Checking.Id, $"{outgoing} VISA PMT");
+
+        var receipt = await ConfirmAsync(a.Api,
+            new ConfirmItem(first.TransactionId, NewPayee(), null, a.Visa.Id, Notes: "May bill"), new ConfirmItem(second.TransactionId, NewPayee(), null, a.Visa.Id, Notes: "June bill"));
+
+        Assert.Equal(["May bill", "June bill"], (await ChangedAsync(a.Api, a.Visa.Id)).OrderBy(t => t.Date).Select(t => t.Notes));
+        Assert.Equal(["May bill", "June bill"], (await ChangedAsync(a.Api, a.Checking.Id)).OrderBy(t => t.Date).Select(t => t.Notes));
+
+        await a.Api.SendAsync(HttpMethod.Post, "/api/inbox/confirm/undo",
+            new UndoConfirmRequest(receipt.TransactionIds, receipt.CreatedPayeeIds, receipt.UsualChanges, receipt.BankNameChanges, receipt.Transfers));
+        Assert.Equal("June bill", (await OneWaitingAsync(a.Api, a.Checking.Id, $"{outgoing} VISA PMT")).Notes);
+        Assert.Null((await OneWaitingAsync(a.Api, a.Visa.Id, $"{near} PAYMENT")).Notes);
+    }
+
+    [Fact]
+    public async Task R23_A_note_on_the_second_side_reviewed_together_goes_on_the_first_too()
+    {
+        var a = await ArrangeAsync();
+        var (outgoing, incoming) = (Token(), Token());
+        await ImportAsync(a.Api, a.Checking.Id, a.CheckingHeader, $"5/10/2055,{outgoing} VISA PMT,-300.00,a");
+        await ImportAsync(a.Api, a.Visa.Id, a.VisaHeader, $"5/12/2055,{incoming} PAYMENT,300.00,b");
+        var from = await OneWaitingAsync(a.Api, a.Checking.Id, $"{outgoing} VISA PMT");
+        var to = await OneWaitingAsync(a.Api, a.Visa.Id, $"{incoming} PAYMENT");
+
+        await ConfirmAsync(a.Api, new ConfirmItem(from.TransactionId, NewPayee(), null, a.Visa.Id), new ConfirmItem(to.TransactionId, NewPayee(), null, a.Checking.Id, Notes: "May bill"));
+
+        Assert.Equal("May bill", Assert.Single(await ChangedAsync(a.Api, a.Checking.Id)).Notes);
+        Assert.Equal("May bill", Assert.Single(await ChangedAsync(a.Api, a.Visa.Id)).Notes);
+    }
+
+    [Fact]
     public async Task R23_A_waiting_import_outside_five_days_or_with_another_amount_is_not_paired()
     {
         var a = await ArrangeAsync();

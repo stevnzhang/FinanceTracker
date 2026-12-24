@@ -93,7 +93,7 @@ function Rows({ drill, from, to, today, categories }: { drill: Drill; from: stri
         const details = [
           drill.kind === 'category' ? null : (categories.get(line.categoryId ?? '')?.name ?? 'Uncategorized'),
           shortDay(t.date, today),
-          accounts.data.find((a) => a.id === t.accountId)?.name,
+          accounts.data.find((a) => a.id === t.accountId)?.label,
           t.lines.length > 1 ? 'Split' : null,
         ]
         return (

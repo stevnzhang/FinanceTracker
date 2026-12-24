@@ -5,7 +5,7 @@ namespace FinanceTracker.Api.Modules.Ingestion.Features.Inbox;
 /// <summary>One waiting import with what the app made of it; Description is the bank's own text</summary>
 public sealed record InboxItem(
     Guid TransactionId, Guid AccountId, string AccountName, DateOnly Date, decimal Amount, string Description,
-    Guid? PayeeId, string PayeeName, bool NewPayee, Guid? CategoryId, Guid? TransferAccountId, SuggestionReason Reason);
+    Guid? PayeeId, string PayeeName, bool NewPayee, Guid? CategoryId, Guid? TransferAccountId, SuggestionReason Reason, string? Notes = null);
 
 /// <summary>The earlier transaction a possible duplicate may repeat; one still waiting has its suggested payee and no category</summary>
 public sealed record ExistingTransaction(string? PayeeName, string? CategoryName, string Description, DateOnly Date, string AccountName, bool Waiting);
@@ -31,8 +31,8 @@ public sealed record InboxResponse(
 
 public sealed record InboxCountResponse(int Count);
 
-/// <summary>One import to confirm with a category, or as a transfer to or from an account; exactly one of the two</summary>
-public sealed record ConfirmItem(Guid TransactionId, string PayeeName, Guid? CategoryId, Guid? TransferAccountId = null);
+/// <summary>One import to confirm with a category, or as a transfer to or from an account; exactly one of the two. An exception to its payee, such as a row left out of a link, teaches nothing</summary>
+public sealed record ConfirmItem(Guid TransactionId, string PayeeName, Guid? CategoryId, Guid? TransferAccountId = null, bool Teaches = true, string? Notes = null);
 
 public sealed record ConfirmRequest(List<ConfirmItem> Items);
 

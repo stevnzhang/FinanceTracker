@@ -8,6 +8,7 @@ using FinanceTracker.Api.Platform.Database;
 using FinanceTracker.Api.Platform.Export;
 using FinanceTracker.Api.Platform.Frontend;
 using FinanceTracker.Api.Platform.Health;
+using FinanceTracker.Api.Platform.Live;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -15,6 +16,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<LiveUpdates>();
 builder.Services.AddScoped<LedgerImports>();
 builder.Services.AddScoped<LedgerInbox>();
 builder.Services.AddScoped<LedgerMerges>();
@@ -52,6 +54,7 @@ if (args is [PasswordReset.CommandName, ..])
 app.UseFrontendFiles();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseLiveUpdates();
 
 if (app.Environment.IsDevelopment())
 {
@@ -62,6 +65,7 @@ app.MapHealthEndpoint();
 app.MapAuthEndpoints();
 app.MapBackupEndpoints();
 app.MapExportEndpoints();
+app.MapLiveUpdates();
 app.MapLedgerEndpoints();
 app.MapIngestionEndpoints();
 app.MapReportingEndpoints();

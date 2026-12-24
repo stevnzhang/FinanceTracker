@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { ToastHost } from './Toast'
 import { useIsDesktop } from './useIsDesktop'
+import { CloseButton } from './CloseButton'
 
 type DialogProps = {
   open: boolean
@@ -109,14 +110,7 @@ export function Dialog({ open, onClose, title, fullHeight = false, action, wide 
           </h2>
           <span className="flex items-center gap-2">
             {action}
-            <button
-              type="button"
-              aria-label="Close"
-              onClick={onClose}
-              className="flex size-touch cursor-pointer items-center justify-center rounded-full bg-surface-subtle text-title text-text-secondary md:size-9 md:rounded-md"
-            >
-              ×
-            </button>
+            <CloseButton onClick={onClose} />
           </span>
         </div>
       </div>

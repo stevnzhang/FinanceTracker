@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace FinanceTracker.Api.Modules.Ledger.Persistence;
 
-// Names are unique per table, ignoring case; those indexes are added in the migration since EF can't express lower(Name)
+// Names are unique per table, ignoring case, except that accounts may share one when their last 4 digits differ; those indexes are added in the migration since EF can't express lower(Name)
 
 internal sealed class AccountTable : IEntityTypeConfiguration<Account>
 {

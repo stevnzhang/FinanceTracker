@@ -13,13 +13,13 @@ public sealed record InboxPayee(
 public sealed record InboxCategory(Guid Id, string Name, bool IsIncome);
 
 /// <summary>An import waiting for review</summary>
-public sealed record WaitingTransaction(Guid Id, Guid AccountId, string AccountName, DateOnly Date, decimal Amount, int DayOrder);
+public sealed record WaitingTransaction(Guid Id, Guid AccountId, string AccountName, DateOnly Date, decimal Amount, int DayOrder, string? Notes);
 
 /// <summary>A few words about a transaction, to show next to one waiting</summary>
 public sealed record TransactionSummary(Guid Id, DateOnly Date, string AccountName, string? PayeeName, string? CategoryName, bool IsWaiting);
 
-/// <summary>One import being reviewed, with a category or with an account it is a transfer to or from; the bank name is what the payee learns</summary>
-public sealed record ConfirmLine(Guid TransactionId, string PayeeName, Guid? CategoryId, string BankName, Guid? TransferAccountId = null);
+/// <summary>One import being reviewed, with a category or with an account it is a transfer to or from; the bank name is what the payee learns, unless the line teaches nothing</summary>
+public sealed record ConfirmLine(Guid TransactionId, string PayeeName, Guid? CategoryId, string BankName, Guid? TransferAccountId = null, bool Teaches = true, string? Notes = null);
 
 public sealed record UsualChange(Guid PayeeId, Guid? PreviousCategoryId, Guid? PreviousTransferAccountId = null);
 
@@ -65,8 +65,8 @@ public sealed partial class LedgerInbox(AppDbContext db)
         var waiting = await db.Set<Transaction>().Where(t => t.IsWaiting)
             .OrderByDescending(t => t.Date).ThenBy(t => t.DayOrder).ThenBy(t => t.CreatedAt)
             .ToListAsync(ct);
-        var accounts = await db.Set<Account>().ToDictionaryAsync(a => a.Id, a => a.Name, ct);
-        return waiting.Select(t => new WaitingTransaction(t.Id, t.AccountId, accounts.GetValueOrDefault(t.AccountId, ""), t.Date, t.Amount, t.DayOrder)).ToList();
+        var accounts = await LedgerQueries.AccountLabelsAsync(db, ct);
+        return waiting.Select(t => new WaitingTransaction(t.Id, t.AccountId, accounts.GetValueOrDefault(t.AccountId, ""), t.Date, t.Amount, t.DayOrder, t.Notes)).ToList();
     }
 
     public Task<int> WaitingCountAsync(DateOnly? from, DateOnly? to, CancellationToken ct) =>
@@ -75,7 +75,7 @@ public sealed partial class LedgerInbox(AppDbContext db)
     public async Task<IReadOnlyList<TransactionSummary>> DescribeAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct)
     {
         var transactions = await db.Set<Transaction>().Include(t => t.AllLines).Where(t => ids.Contains(t.Id)).ToListAsync(ct);
-        var accounts = await db.Set<Account>().ToDictionaryAsync(a => a.Id, a => a.Name, ct);
+        var accounts = await LedgerQueries.AccountLabelsAsync(db, ct);
         var payees = await db.Set<Payee>().ToDictionaryAsync(p => p.Id, p => p.Name, ct);
         var categories = await db.Set<Category>().ToDictionaryAsync(c => c.Id, c => c.Name, ct);
         return transactions.Select(t => new TransactionSummary(

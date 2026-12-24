@@ -23,7 +23,7 @@ public static partial class Descriptions
         return Spaces().Replace(s, " ").Trim();
     }
 
-    /// <summary>The part of a cleaned description a payee learns: before the first star (else after it), without words holding a digit</summary>
+    /// <summary>The part of a cleaned description a payee learns: before the first star (else after it), without words holding a digit other than an account's last 4 or the phone number a payment went to</summary>
     public static string BankName(string cleaned)
     {
         var text = cleaned ?? "";
@@ -31,9 +31,16 @@ public static partial class Descriptions
         if (star >= 0)
             text = text[..star].Trim().Length > 0 ? text[..star] : text[(star + 1)..];
 
-        var words = text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(w => !w.Any(char.IsDigit));
+        var words = text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(w => !w.Any(char.IsDigit) || KeptNumber().IsMatch(w));
         var name = Limit(string.Join(' ', words));
         return name.Length > 0 ? name : Limit(Spaces().Replace(text, " ").Trim());
+    }
+
+    /// <summary>The bank name a payee may learn: none for a payment that names nobody, since it would match every such payment</summary>
+    public static string LearnedName(string cleaned)
+    {
+        var name = BankName(cleaned);
+        return PaymentToNobody().IsMatch(name) ? "" : name;
     }
 
     private static string Limit(string name) => name.Length <= MaxBankNameLength ? name : name[..MaxBankNameLength].TrimEnd();
@@ -55,8 +62,16 @@ public static partial class Descriptions
     [GeneratedRegex(@"#\s*\d+")]
     private static partial Regex StoreNumber();
 
-    [GeneratedRegex(@"(?<![\p{L}\d])\d{3,}(?![\p{L}\d])")]
+    // Leaves the last 4 digits of an account, as in ...1234 or ENDING IN 1234, and a phone number standing for a person, as in PAYMENT TO 5550100123
+    [GeneratedRegex(@"(?<![\p{L}\d])(?!(?<=\.\.|ENDING IN )\d{4}(?![\p{L}\d]))(?!(?<=PAYMENT (TO|FROM)\s+)\d{10,11}(?![\p{L}\d]))\d{3,}(?![\p{L}\d])")]
     private static partial Regex BareNumber();
+
+    // Cleaning leaves a bare number this long only when it is an account's or a person's phone
+    [GeneratedRegex(@"^((\.{2,})?\d{4}|\d{10,11})$")]
+    private static partial Regex KeptNumber();
+
+    [GeneratedRegex(@"\bPAYMENT (TO|FROM)$")]
+    private static partial Regex PaymentToNobody();
 
     [GeneratedRegex(@"\s+")]
     private static partial Regex Spaces();

@@ -15,6 +15,7 @@ import { describe, type RowNames } from './rowText'
 import { TransactionHistory } from './TransactionHistory'
 import { transferBody, type EntryChange, type TransactionEdits, type TransferChange } from './useTransactionEdits'
 import type { Transaction } from './useTransactions'
+import { CloseButton } from '../../design/CloseButton'
 
 type DetailsPanelProps = {
   transaction: Transaction
@@ -107,14 +108,7 @@ export function DetailsPanel({ transaction: t, names, edits, onClose }: DetailsP
         <h2 id={titleId} className="min-w-0 truncate pt-1.5 text-heading font-semibold">
           {text.payee}
         </h2>
-        <button
-          type="button"
-          aria-label="Close"
-          onClick={cancel}
-          className="flex size-8.5 shrink-0 cursor-pointer items-center justify-center rounded-md bg-surface-subtle text-title leading-none text-text-secondary hover:bg-segment-track"
-        >
-          ×
-        </button>
+        <CloseButton onClick={cancel} />
       </header>
       <form id={formId} onSubmit={save} className="flex min-h-0 flex-auto flex-col gap-3.5 overflow-y-auto px-5 pb-5">
         <span className="text-figure font-bold tracking-tight">

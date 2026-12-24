@@ -287,6 +287,32 @@ public class ImportParsingTests
         Assert.Equal("ZELLE PAYMENT FROM ALEX K", Descriptions.Clean("Zelle payment from Alex K transaction#: 99887766"));
     }
 
+    [Theory]
+    [InlineData("Online Transfer from SAV ...5139 transaction#: 99887766", "ONLINE TRANSFER FROM SAV ...5139")]
+    [InlineData("Online Transfer to  SAV ...6978 transaction#: 99887766 08/18", "ONLINE TRANSFER TO SAV ...6978")]
+    [InlineData("Payment to Chase card ending in 5500", "PAYMENT TO CHASE CARD ENDING IN 5500")]
+    public void R40_An_accounts_last_4_digits_stay_so_two_accounts_are_two_payees(string description, string cleaned)
+    {
+        Assert.Equal(cleaned, Descriptions.Clean(description));
+        Assert.Equal(cleaned, Descriptions.BankName(cleaned));
+    }
+
+    [Fact]
+    public void R40_A_payment_to_a_phone_number_is_a_payee_of_its_own()
+    {
+        var cleaned = Descriptions.Clean("Zelle payment to  5550100123 99887766554");
+
+        Assert.Equal("ZELLE PAYMENT TO 5550100123", cleaned);
+        Assert.Equal(cleaned, Descriptions.LearnedName(cleaned));
+        Assert.Equal("CAFE", Descriptions.Clean("CAFE 5550100123"));
+    }
+
+    [Theory]
+    [InlineData("ZELLE PAYMENT TO")]
+    [InlineData("ZELLE PAYMENT FROM")]
+    public void R40_A_payment_naming_nobody_teaches_no_bank_name(string cleaned) =>
+        Assert.Equal("", Descriptions.LearnedName(cleaned));
+
     [Fact]
     public void R40_Extra_spaces_collapse_and_short_numbers_stay()
     {

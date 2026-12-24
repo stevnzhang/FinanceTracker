@@ -419,6 +419,39 @@
         }
       }
     },
+    "/api/accounts/order": {
+      "put": {
+        "tags": [
+          "Accounts"
+        ],
+        "operationId": "ReorderAccounts",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReorderAccountsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
     "/api/accounts/{id}/archive": {
       "post": {
         "tags": [
@@ -3082,6 +3115,7 @@
         "required": [
           "id",
           "name",
+          "label",
           "type",
           "class",
           "institution",
@@ -3103,6 +3137,9 @@
             "format": "uuid"
           },
           "name": {
+            "type": "string"
+          },
+          "label": {
             "type": "string"
           },
           "type": {
@@ -3471,6 +3508,16 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "teaches": {
+            "type": "boolean",
+            "default": true
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -4236,6 +4283,12 @@
           },
           "reason": {
             "$ref": "#/components/schemas/SuggestionReason"
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -4889,6 +4942,21 @@
           "removedAt": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "ReorderAccountsRequest": {
+        "required": [
+          "ids"
+        ],
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         }
       },

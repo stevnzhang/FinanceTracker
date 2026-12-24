@@ -93,7 +93,7 @@ public static class ImportEndpoints
                     MergeReceipt? receipt = null;
                     if (intoEntries.TryGetValue(row.RecordId, out var entryId))
                     {
-                        receipt = await merges.MergeAsync(entryId, row.Row.Date, row.Row.Amount, Descriptions.BankName(row.Cleaned), ct);
+                        receipt = await merges.MergeAsync(entryId, row.Row.Date, row.Row.Amount, Descriptions.LearnedName(row.Cleaned), ct);
                         merged++;
                     }
                     db.Add(ToRecord(batch.Id, row, receipt));

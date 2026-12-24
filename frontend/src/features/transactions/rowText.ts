@@ -29,7 +29,7 @@ export type RowText = {
 
 /** What a row says: a transfer reads From → To, whichever of its two sides is shown */
 export function describe(t: Transaction, names: RowNames): RowText {
-  const accountName = (id: string | null) => (id && names.accounts.get(id)?.name) || 'Another account'
+  const accountName = (id: string | null) => (id && names.accounts.get(id)?.label) || 'Another account'
   const open = (id: string | null) => !id || !names.accounts.get(id)?.archived
   if (t.transferGroupId) {
     const [from, to] = t.amount < 0 ? [t.accountId, t.transferAccountId] : [t.transferAccountId, t.accountId]

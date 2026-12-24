@@ -1,4 +1,6 @@
 import { Button } from '../Button'
+import { EmptyCard } from '../EmptyCard'
+import { Icon } from '../Icon'
 import { Field, Input } from '../Input'
 import { LoadError } from '../LoadError'
 import { Skeleton, SkeletonRow } from '../Skeleton'
@@ -34,12 +36,13 @@ export function FeedbackSection() {
             <LoadError busy={busy} onRetry={retry} />
           </div>
         </Labelled>
-        <Labelled label="Empty · what this is for, plus one action" stretch>
-          <div className="flex flex-col items-start gap-3 rounded-lg border border-border p-5">
-            <span className="text-heading font-semibold">No transactions yet</span>
-            <span className="text-body text-text-muted">Everything you spend and receive shows up here.</span>
-            <Button>Add transaction</Button>
-          </div>
+        <Labelled label="Empty page · EmptyCard: a few words and the one primary button that fills it" stretch>
+          <EmptyCard text="No transactions yet">
+            <Button>
+              <Icon name="plus" size={18} />
+              Add transaction
+            </Button>
+          </EmptyCard>
         </Labelled>
         <Labelled label="Form error · under the field, in warning" stretch>
           <div className="flex flex-col gap-2 rounded-lg border border-border p-4">

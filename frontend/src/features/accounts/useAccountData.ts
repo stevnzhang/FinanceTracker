@@ -67,6 +67,19 @@ export function useAccountActions() {
       checked(await api.PUT('/api/accounts/{id}', { ...path(id), body }))
       await refresh()
     },
+    /** Every open account, first to last; the list shows the new order before it is saved */
+    reorder: async (ids: string[]) => {
+      await queryClient.cancelQueries({ queryKey: ledgerKeys.accounts })
+      queryClient.setQueryData<Account[]>(ledgerKeys.accounts, (current) => {
+        const place = (a: Account) => (ids.includes(a.id) ? ids.indexOf(a.id) : ids.length)
+        return current && [...current].sort((a, b) => place(a) - place(b))
+      })
+      try {
+        checked(await api.PUT('/api/accounts/order', { body: { ids } }), true)
+      } finally {
+        await queryClient.invalidateQueries({ queryKey: ledgerKeys.accounts })
+      }
+    },
     startBeforeHistory: async (id: string) => {
       const started = checked(await api.POST('/api/accounts/{id}/start-before-history', path(id)))
       await refresh()

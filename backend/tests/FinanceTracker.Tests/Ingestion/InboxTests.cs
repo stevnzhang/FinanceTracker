@@ -173,6 +173,51 @@ public class InboxTests(ApiFixture fixture)
     }
 
     [Fact]
+    public async Task R33_A_row_left_out_teaches_nothing_so_the_others_keep_waiting_for_their_own_category()
+    {
+        var (api, account, _, header) = await ArrangeAsync();
+        var merchant = Token();
+        var food = await api.CreateCategoryAsync();
+        await ImportAsync(api, account, header, $"3/1/2054,{merchant} SF #12,-11.00,a", $"3/2/2054,{merchant} SF #99,-12.00,b");
+        var leftOut = (await MineAsync(api, account)).Single(i => i.Date.Day == 1);
+
+        var receipt = await ConfirmAsync(api, new ConfirmItem(leftOut.TransactionId, leftOut.PayeeName, food.Id, Teaches: false));
+
+        Assert.Empty(receipt.BankNameChanges);
+        var other = Assert.Single((await InboxAsync(api)).NeedsYou, i => i.AccountId == account);
+        Assert.Equal((leftOut.PayeeName, null), (other.PayeeName, other.CategoryId));
+        Assert.Equal(food.Id, Assert.Single(await ChangedAsync(api, account)).Lines.Single().CategoryId);
+
+        await api.SendAsync(HttpMethod.Post, "/api/inbox/confirm/undo", ToUndo(receipt));
+        Assert.Equal(2, (await MineAsync(api, account)).Count);
+    }
+
+    [Fact]
+    public async Task R33_A_note_typed_in_the_inbox_is_saved_on_its_own_row_and_stays_on_it_after_an_undo()
+    {
+        var (api, account, _, header) = await ArrangeAsync();
+        var merchant = Token();
+        var food = await api.CreateCategoryAsync();
+        await ImportAsync(api, account, header, $"3/1/2054,{merchant} SF #12,-11.00,a", $"3/2/2054,{merchant} SF #99,-12.00,b");
+        var items = await MineAsync(api, account);
+        var noted = items.Single(i => i.Date.Day == 1);
+
+        var receipt = await ConfirmAsync(api, [.. items.Select(i => new ConfirmItem(i.TransactionId, i.PayeeName, food.Id, Notes: i == noted ? " With Alex " : null))]);
+
+        var saved = await ChangedAsync(api, account);
+        Assert.Equal("With Alex", saved.Single(t => t.Id == noted.TransactionId).Notes);
+        Assert.Null(saved.Single(t => t.Id != noted.TransactionId).Notes);
+
+        await api.SendAsync(HttpMethod.Post, "/api/inbox/confirm/undo", ToUndo(receipt));
+        var again = await MineAsync(api, account);
+        Assert.Equal("With Alex", again.Single(i => i.TransactionId == noted.TransactionId).Notes);
+        Assert.Null(again.Single(i => i.TransactionId != noted.TransactionId).Notes);
+
+        await ConfirmAsync(api, new ConfirmItem(noted.TransactionId, noted.PayeeName, food.Id, Notes: ""));
+        Assert.Null(Assert.Single(await ChangedAsync(api, account)).Notes);
+    }
+
+    [Fact]
     public async Task R33_Renaming_to_an_existing_payees_name_uses_that_payee_instead_of_making_a_new_one()
     {
         var (api, account, _, header) = await ArrangeAsync();

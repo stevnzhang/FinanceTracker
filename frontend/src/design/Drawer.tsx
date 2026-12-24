@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { CloseButton } from './CloseButton'
 
 type DrawerProps = {
   open: boolean
@@ -53,14 +54,7 @@ export function Drawer({ open, onClose, title, subtitle, footer, children }: Dra
                 {title}
               </h2>
             </div>
-            <button
-              type="button"
-              aria-label="Close"
-              onClick={onClose}
-              className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-md bg-surface-subtle text-title text-text-secondary"
-            >
-              ×
-            </button>
+            <CloseButton onClick={onClose} />
           </div>
           <div className="flex min-h-0 flex-auto flex-col gap-4 overflow-x-hidden overflow-y-auto overscroll-contain px-6 pb-6">{children}</div>
           <div className="flex shrink-0 flex-col border-t border-divider px-6 py-3.5">{footer}</div>

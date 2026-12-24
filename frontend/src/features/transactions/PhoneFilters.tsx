@@ -104,7 +104,7 @@ function FilterSheet({ open, onClose, filters, set, chosen }: FilterSheetProps) 
           </FilterPill>
           {choices.accounts.map((a) => (
             <FilterPill key={a.id} on={filters.account === a.id} aria-pressed={filters.account === a.id} onClick={() => set({ account: a.id })}>
-              {a.name}
+              {a.label}
             </FilterPill>
           ))}
         </Section>

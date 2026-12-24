@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Button } from '../../design/Button'
 import { CategoryIcon } from '../../design/CategoryIcon'
+import { Icon } from '../../design/Icon'
 import { Checkbox } from '../../design/Checkbox'
 import { CellButton, CellInput } from '../../design/EditableCell'
 import { Input } from '../../design/Input'
@@ -34,7 +35,8 @@ export function CategoryTable({ kind, categories, run, onMerge }: ListProps) {
         <AddCategoryForm kind={kind} run={run} onDone={() => setAdding(false)} />
       ) : (
         <Button variant="quiet" className="mb-2 self-start" onClick={() => setAdding(true)}>
-          + Add {spending ? 'spending' : 'income'} category
+          <Icon name="plus" size={18} />
+          Add {spending ? 'spending' : 'income'} category
         </Button>
       )}
     </div>

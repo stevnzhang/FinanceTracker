@@ -65,9 +65,15 @@ public sealed partial class LedgerInbox
             {
                 transaction.CheckCurrentAccount(accounts[transaction.AccountId]);
                 transaction.Confirm(payee, category!);
+                transaction.SetReviewNotes(line.Notes);
             }
-            else if (!isPaired)
+            else if (isPaired)
+                AddPairedNotes(transaction, line.Notes, transactions.Values);
+            else
                 transfers.Add(await ConfirmTransferAsync(transaction, other, accounts, transferCategory, lines, pairedWith, ct));
+
+            if (!line.Teaches)
+                continue;
 
             var changesUsual = other is null ? payee.DefaultCategoryId != category!.Id : payee.TransferAccountId != other.Id;
             if (changesUsual)
@@ -110,6 +116,7 @@ public sealed partial class LedgerInbox
         var own = accounts[transaction.AccountId];
         var groupId = Guid.CreateVersion7();
         transaction.ConfirmAsTransfer(own, other, groupId, transferCategory);
+        transaction.SetReviewNotes(lines.Single(l => l.TransactionId == transaction.Id).Notes);
         if (other.TrackedBy != TrackedBy.Transactions)
             return new ConfirmedTransfer(transaction.Id, null, false);
 
@@ -117,15 +124,28 @@ public sealed partial class LedgerInbox
         if (paired is not null)
         {
             paired.ConfirmAsTransfer(other, own, groupId, transferCategory);
+            if (paired.Notes is null)
+                paired.SetReviewNotes(transaction.Notes);
             pairedWith[paired.Id] = own.Id;
             return new ConfirmedTransfer(transaction.Id, paired.Id, false);
         }
 
         var leg = Transaction.NewTransferLeg(groupId);
-        leg.SetTransferLeg(other, own, transaction.Date, -transaction.Amount, null, transferCategory,
+        leg.SetTransferLeg(other, own, transaction.Date, -transaction.Amount, transaction.Notes, transferCategory,
             await LedgerQueries.NextDayOrderWithPendingAsync(db, transaction.Date));
         db.Add(leg);
         return new ConfirmedTransfer(transaction.Id, leg.Id, true);
+    }
+
+    // Each side keeps the note typed on it, and a side with none takes the other's
+    private static void AddPairedNotes(Transaction paired, string? notes, IEnumerable<Transaction> reviewed)
+    {
+        if (string.IsNullOrWhiteSpace(notes))
+            return;
+        paired.SetReviewNotes(notes);
+        var other = reviewed.FirstOrDefault(t => t.Id != paired.Id && t.TransferGroupId == paired.TransferGroupId);
+        if (other is { Notes: null })
+            other.SetReviewNotes(notes);
     }
 
     /// <summary>The closest waiting import in the account with the opposite amount, earliest first; one another line of the review uses differently is left alone</summary>

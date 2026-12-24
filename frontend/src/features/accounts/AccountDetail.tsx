@@ -277,15 +277,22 @@ function AccountSettings({ account: a, balance, run }: { account: Account; balan
         )}
       </div>
       {!a.hasHistory && (
-        <div className={SETTINGS_ROW}>
-          <span className="flex flex-col gap-0.5">
-            <span className="text-text-muted">Delete account</span>
-            <span className="text-caption text-text-muted">Only while it has no transactions</span>
-          </span>
-          <Button variant="danger" size="small" onClick={() => void remove()}>
-            Delete
-          </Button>
-        </div>
+        <>
+          <div className={SETTINGS_ROW + ' hidden! md:flex!'}>
+            <span className="flex flex-col gap-0.5">
+              <span className="text-text-muted">Delete account</span>
+              <span className="text-caption text-text-muted">Only while it has no transactions</span>
+            </span>
+            <Button variant="danger" size="small" onClick={() => void remove()}>
+              Delete
+            </Button>
+          </div>
+          <div className="p-3.5 md:hidden">
+            <Button variant="danger" className="w-full" onClick={() => void remove()}>
+              Delete account
+            </Button>
+          </div>
+        </>
       )}
     </div>
   )

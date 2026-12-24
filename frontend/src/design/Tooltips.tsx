@@ -8,6 +8,10 @@ const GAP = 6
 
 type Shown = { anchor: Element; text: string }
 
+// With data-tooltip-if-cut, only text that doesn't fit its element has a tooltip
+const textOf = (anchor: Element | null) =>
+  anchor?.hasAttribute('data-tooltip-if-cut') && anchor.scrollWidth <= anchor.clientWidth ? null : anchor?.getAttribute('data-tooltip')
+
 const find = (target: EventTarget | null) => (target instanceof Element ? target.closest('[data-tooltip]') : null)
 
 /** Shows the data-tooltip of whatever is hovered or focused from the keyboard; mounted once for the whole app */
@@ -23,7 +27,7 @@ export function Tooltips() {
       if (anchor === current) return
       clearTimeout(timer)
       current = anchor
-      const text = anchor?.getAttribute('data-tooltip')
+      const text = textOf(anchor)
       if (!anchor || !text) return hide()
       const now = () => {
         visible = true

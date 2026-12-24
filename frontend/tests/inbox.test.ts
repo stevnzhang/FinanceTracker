@@ -9,13 +9,13 @@ import { later, runHook, sent, serve, settle } from './setup'
 
 const item = (transactionId: string) => ({ transactionId, accountId: 'checking', payeeName: transactionId }) as InboxItem
 const inboxOf = (...ids: string[]) => ({ needsYou: ids.map(item), duplicates: [], merges: [], looksRight: [] }) as unknown as InboxResponse
-const line = (transactionId: string) => ({ transactionId, payeeName: 'Shop', categoryId: 'misc', transferAccountId: null })
+const line = (transactionId: string) => ({ transactionId, payeeName: 'Shop', categoryId: 'misc', transferAccountId: null, teaches: true })
 
 /** The Inbox page with its list loaded and kept fresh, as while it is open */
-async function openInbox() {
+async function openInbox(rowButtons = false) {
   const page = runHook(() => {
     useInbox()
-    return useInboxActions()
+    return useInboxActions(rowButtons)
   })
   const { queryFn } = page.queryClient.getQueryCache().find<InboxResponse>({ queryKey: inboxKeys.list })!.options
   const list = new QueryObserver<InboxResponse>(page.queryClient, { queryKey: inboxKeys.list, queryFn })
@@ -99,6 +99,18 @@ for (const action of ['keep', 'separate'] as const)
     close()
   })
 
+test('a double click on Confirm does not confirm the row that moves up into its place', async () => {
+  serve(() => inboxOf('a', 'b'))
+  const { actions, shown, close } = await openInbox(true)
+
+  serve(({ method }) => (method === 'GET' ? inboxOf('b') : undefined))
+  await Promise.all([actions.confirm([line('a')], 'Confirmed a'), actions.confirm([line('b')], 'Confirmed b')])
+
+  assert.equal(sent.filter((s) => s.method === 'POST').length, 1)
+  assert.deepEqual(shown(), ['b'])
+  close()
+})
+
 test('a payee that stands for an archived account does not pick that account', () => {
   const payees = [{ id: 'p', name: 'Old savings', defaultCategoryId: null, transferAccountId: 'savings' }] as Payee[]
   const accounts = (archived: boolean) => [{ id: 'savings', archived }] as Account[]
@@ -106,4 +118,32 @@ test('a payee that stands for an archived account does not pick that account', (
 
   assert.equal(renamed(row, 'Old savings', payees, [], accounts(false)).transferAccountId, 'savings')
   assert.equal(renamed(row, 'Old savings', payees, [], accounts(true)).transferAccountId, null)
+})
+
+test('a new payee can be renamed by changing only its capitals, and one you have keeps its name', () => {
+  const row = { ...item('a'), payeeName: 'Chick-fil-a', payeeId: null, newPayee: true, categoryId: null, transferAccountId: null, reason: 'NewPayee' } as InboxItem
+  const payees = [{ id: 'p', name: 'Chick-fil-a', defaultCategoryId: null, transferAccountId: null }] as Payee[]
+
+  assert.deepEqual(renamed(row, 'Chick-fil-A', [], [], []), { ...row, payeeName: 'Chick-fil-A' })
+  assert.equal(renamed({ ...row, payeeId: 'p', newPayee: false }, 'Chick-fil-A', payees, [], []).payeeName, 'Chick-fil-a')
+})
+
+test('the toast shows once the save is done, without waiting for the list to reload', async () => {
+  serve(() => inboxOf('a', 'b'))
+  const { actions, toasts, shown, close } = await openInbox()
+
+  const [save, reload] = [later<object>(), later<InboxResponse>()]
+  serve(({ method }) => (method === 'GET' ? reload.promise : save.promise))
+  const confirming = actions.confirm([line('a')], 'Confirmed a')
+  await settle()
+  assert.deepEqual(toasts.map((t) => t.message), [])
+
+  save.arrive({})
+  await settle()
+  assert.deepEqual(toasts.map((t) => t.message), ['Confirmed a'])
+
+  reload.arrive(inboxOf('b'))
+  await confirming
+  assert.deepEqual(shown(), ['b'])
+  close()
 })

@@ -77,10 +77,10 @@ export function PayeeEditScreen({ payee: p, choices, onSave, onMerge, onRemove, 
               ›
             </span>
           </button>
-          <button type="button" onClick={onRemove} className={SETTINGS_ROW + ' w-full cursor-pointer text-left text-danger'}>
-            Delete payee
-          </button>
         </div>
+        <Button variant="danger" className="w-full" onClick={onRemove}>
+          Delete payee
+        </Button>
       </div>
     </FullScreen>
   )

@@ -12,6 +12,8 @@ export const ICONS = {
   search: ['M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-3.5-3.5'],
   plus: ['M12 5v14M5 12h14'],
   transfer: ['M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7'],
+  transferOut: ['M4 12h16M14 6l6 6-6 6'],
+  transferIn: ['M20 12H4M10 6l-6 6 6 6'],
   swap: ['M8 3v18M4 7l4-4 4 4M16 21V3M12 17l4 4 4-4'],
   check: ['M5 12.5l4.5 4.5L19 7.5'],
   info: ['M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5M12 8h.01'],

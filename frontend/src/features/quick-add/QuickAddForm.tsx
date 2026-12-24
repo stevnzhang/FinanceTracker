@@ -232,7 +232,7 @@ export function QuickAddForm({ onClose }: { onClose: () => void }) {
               {(trigger) => (
                 <button type="button" {...trigger} className={DROPDOWN_BUTTON}>
                   {account && <CategoryIcon icon={choices.choice(account).icon} size="menu" />}
-                  <span className="min-w-0 flex-1 truncate">{account?.name}</span>
+                  <span className="min-w-0 flex-1 truncate">{account?.label}</span>
                   <span aria-hidden="true" className="text-caption text-text-faint">
                     ▾
                   </span>

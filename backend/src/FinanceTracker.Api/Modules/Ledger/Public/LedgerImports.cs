@@ -20,17 +20,20 @@ public sealed class LedgerImports(AppDbContext db)
     public async Task<ImportTarget?> FindTargetAsync(Guid accountId, CancellationToken ct)
     {
         var account = await db.Set<Account>().SingleOrDefaultAsync(a => a.Id == accountId, ct);
-        return account is null ? null : ToTarget(account);
+        return account is null ? null : ToTarget(account, await LedgerQueries.AccountLabelsAsync(db, ct));
     }
 
-    /// <summary>Active accounts tracked by transactions, by name</summary>
-    public async Task<IReadOnlyList<ImportTarget>> ListTargetsAsync(CancellationToken ct) =>
-        (await db.Set<Account>()
-            .Where(a => a.ArchivedAt == null && a.TrackedBy == TrackedBy.Transactions)
-            .OrderBy(a => a.Name)
-            .ToListAsync(ct))
-        .Select(ToTarget)
-        .ToList();
+    /// <summary>Active accounts tracked by transactions, in the order you gave them</summary>
+    public async Task<IReadOnlyList<ImportTarget>> ListTargetsAsync(CancellationToken ct)
+    {
+        var labels = await LedgerQueries.AccountLabelsAsync(db, ct);
+        return (await db.Set<Account>()
+                .Where(a => a.ArchivedAt == null && a.TrackedBy == TrackedBy.Transactions)
+                .OrderBy(a => a.SortOrder).ThenBy(a => a.Name)
+                .ToListAsync(ct))
+            .Select(a => ToTarget(a, labels))
+            .ToList();
+    }
 
     /// <summary>Adds the lines as waiting transactions, each at the end of its day in the order given</summary>
     public async Task AddWaitingAsync(Guid accountId, IReadOnlyList<ImportedLine> lines, CancellationToken ct)
@@ -75,6 +78,6 @@ public sealed class LedgerImports(AppDbContext db)
             await LedgerQueries.PutBackAsync(db, day.ToList());
     }
 
-    private static ImportTarget ToTarget(Account account) =>
-        new(account.Id, account.Name, account.TrackedBy == TrackedBy.Transactions && account.ArchivedAt is null, account.ArchivedAt is not null);
+    private static ImportTarget ToTarget(Account account, Dictionary<Guid, string> labels) =>
+        new(account.Id, labels[account.Id], account.TrackedBy == TrackedBy.Transactions && account.ArchivedAt is null, account.ArchivedAt is not null);
 }

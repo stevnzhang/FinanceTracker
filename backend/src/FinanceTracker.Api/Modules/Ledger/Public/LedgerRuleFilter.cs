@@ -18,9 +18,12 @@ public static class LedgerRuleFilter
         {
             return TypedResults.ValidationProblem(new Dictionary<string, string[]> { [error.Field] = [error.Message] });
         }
-        catch (DbUpdateException error) when (error.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        catch (DbUpdateException error) when (error.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } broken)
         {
-            return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["name"] = ["That name is already in use"] });
+            var message = broken.ConstraintName == "IX_Accounts_Name_LastFour"
+                ? "Another account has that name and the same last 4 digits"
+                : "That name is already in use";
+            return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["name"] = [message] });
         }
     }
 }

@@ -4,6 +4,7 @@ import { SettingsLink } from '../../app/AppShell'
 import { Button } from '../../design/Button'
 import { CategoryIcon } from '../../design/CategoryIcon'
 import { monthLabel, monthShort } from '../../design/dates'
+import { EmptyCard } from '../../design/EmptyCard'
 import { Figure } from '../../design/Figure'
 import { Icon } from '../../design/Icon'
 import { SearchField } from '../../design/Input'
@@ -16,6 +17,7 @@ import { Skeleton } from '../../design/Skeleton'
 import { useIsDesktop } from '../../design/useIsDesktop'
 import { useSlashKey } from '../../design/useSlashKey'
 import { typeIcon, type Account } from '../accounts/accountTypes'
+import { NoAccounts } from '../accounts/NoAccounts'
 import { useBalances } from '../accounts/useAccountData'
 import { ImportDialog } from '../import/ImportDialog'
 import { useInboxCount } from '../inbox/useInbox'
@@ -45,8 +47,15 @@ export function HomePage() {
   const [drill, setDrill] = useState<Drill | null>(null)
 
   const current = today.slice(0, 7)
-  const picker = <MonthPicker value={month} min={[months.at(-1) ?? current, month].sort()[0]} max={current} onChange={setMonth} />
+  // Nothing in any month yet, so there is none to pick, search or add up
+  const blank = trend.data?.latestMonth === null
+  const picker = blank ? (
+    <span className="flex min-h-9 items-center text-title font-semibold">{monthLabel(`${current}-01`)}</span>
+  ) : (
+    <MonthPicker value={month} min={[months.at(-1) ?? current, month].sort()[0]} max={current} onChange={setMonth} />
+  )
   const queries = [summary, trend, balances, accounts, categories, waitingImports]
+
 
   let body: ReactNode
   if (queries.some((q) => q.isError && !q.data))
@@ -104,9 +113,9 @@ export function HomePage() {
     <div className="flex flex-col gap-3 pb-4 md:gap-5">
       <h1 className="sr-only">Home</h1>
       {desktop ? (
-        <DesktopHeader>
+        <DesktopHeader blank={blank}>
           {picker}
-          {!isCurrent && (
+          {!isCurrent && !blank && (
             <Button variant="quiet" onClick={() => setMonth(current)}>
               Back to this month
             </Button>
@@ -116,14 +125,16 @@ export function HomePage() {
         <header className="flex h-header items-center justify-between">
           {picker}
           <div className="flex gap-2">
-            <Link
-              to="/transactions"
-              state={{ search: true }}
-              aria-label="Search"
-              className="flex size-touch items-center justify-center rounded-full border border-border-control bg-surface text-text-secondary"
-            >
-              <Icon name="search" size={18} />
-            </Link>
+            {!blank && (
+              <Link
+                to="/transactions"
+                state={{ search: true }}
+                aria-label="Search"
+                className="flex size-touch items-center justify-center rounded-full border border-border-control bg-surface text-text-secondary"
+              >
+                <Icon name="search" size={18} />
+              </Link>
+            )}
             <SettingsLink />
           </div>
         </header>
@@ -133,14 +144,15 @@ export function HomePage() {
   )
 }
 
-/** The month on the left; search, which opens Transactions on Enter, and Add transaction on the right */
-function DesktopHeader({ children }: { children: ReactNode }) {
+/** The month on the left; search, which opens Transactions on Enter, and Add transaction on the right, once there is something on Home */
+function DesktopHeader({ blank, children }: { blank: boolean; children: ReactNode }) {
   const navigate = useNavigate()
   const quickAdd = useQuickAdd()
   const id = useId()
   const [q, setQ] = useState('')
   useSlashKey(id)
 
+  if (blank) return <header className="flex items-center gap-2">{children}</header>
   return (
     <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
       <div className="flex items-center gap-2">{children}</div>
@@ -315,7 +327,7 @@ function Balances({ accounts, balances }: BalancesProps) {
           <Link key={a.id} to={`/accounts/${a.id}`} className="flex min-h-14 items-center gap-3 px-4 py-2 text-body text-text no-underline hover:bg-surface-hover">
             <CategoryIcon icon={typeIcon(a.type)} size="row" />
             <span className="flex min-w-0 flex-1 flex-col">
-              <span className="truncate font-medium">{a.name}</span>
+              <span className="truncate font-medium">{a.label}</span>
               {owes && <span className="text-caption text-text-muted">You owe</span>}
             </span>
             <Money amount={owes ? -balance || 0 : balance} className="font-semibold" />
@@ -336,20 +348,26 @@ function GettingStarted({ hasAccounts }: { hasAccounts: boolean }) {
   const navigate = useNavigate()
   const waiting = useInboxCount().data ?? 0
   const [importing, setImporting] = useState(false)
-  const [text, label, act] = !hasAccounts
-    ? ['Home shows where your money goes each month. Start by adding your checking account and card.', 'Add an account', () => navigate('/accounts')]
-    : waiting > 0
-      ? ['Your imports count here once you confirm them.', `Review ${waiting} in Inbox`, () => navigate('/inbox')]
-      : desktop
-      ? ['Nothing to add up yet. Import a CSV from your bank to see your spending.', 'Import CSV', () => setImporting(true)]
-      : ['Nothing to add up yet. Add a transaction to see your spending.', 'Add transaction', quickAdd]
 
+  if (!hasAccounts) return <NoAccounts text="Nothing to show yet" />
+  if (waiting > 0)
+    return (
+      <EmptyCard text="Confirm your imports to see them here">
+        <Button onClick={() => navigate('/inbox')}>Review {waiting} in Inbox</Button>
+      </EmptyCard>
+    )
   return (
-    <section className={CARD + ' flex flex-col items-center gap-4 px-6 py-12 text-center'}>
-      <p className="max-w-100 text-body text-text-muted">{text}</p>
-      <Button onClick={act}>{label}</Button>
+    <EmptyCard text="Nothing to show yet">
+      {desktop ? (
+        <Button onClick={() => setImporting(true)}>Import CSV</Button>
+      ) : (
+        <Button onClick={quickAdd}>
+          <Icon name="plus" size={18} />
+          Add transaction
+        </Button>
+      )}
       {importing && <ImportDialog onClose={() => setImporting(false)} />}
-    </section>
+    </EmptyCard>
   )
 }
 

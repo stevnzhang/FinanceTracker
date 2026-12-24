@@ -59,6 +59,45 @@ public class AccountTests(ApiFixture fixture)
     }
 
     [Fact]
+    public async Task Accounts_can_share_a_name_when_their_last_4_digits_differ()
+    {
+        using var api = await fixture.CreateSignedInBrowserAsync();
+        var alone = await api.CreateAccountAsync(LedgerApi.NewAccount() with { LastFour = "1234" });
+        Assert.Equal(alone.Name, alone.Label);
+
+        var second = await api.CreateAccountAsync(LedgerApi.NewAccount(alone.Name.ToUpperInvariant()) with { LastFour = "5678" });
+        var noDigits = await api.CreateAccountAsync(LedgerApi.NewAccount(alone.Name));
+
+        Assert.Equal($"{second.Name} ••5678", second.Label);
+        Assert.Equal(alone.Name, noDigits.Label);
+        var listed = await ListAsync(api);
+        Assert.Equal($"{alone.Name} ••1234", listed.Single(a => a.Id == alone.Id).Label);
+        await api.SendRefusedAsync(HttpMethod.Post, "/api/accounts", LedgerApi.NewAccount(alone.Name) with { LastFour = "5678" }, "name");
+        await api.SendRefusedAsync(HttpMethod.Post, "/api/accounts", LedgerApi.NewAccount(alone.Name), "name");
+        await api.SendRefusedAsync(HttpMethod.Put, $"/api/accounts/{second.Id}", second.ToUpdate() with { LastFour = "1234" }, "name");
+    }
+
+    [Fact]
+    public async Task Accounts_keep_the_order_you_give_them_and_new_ones_go_last()
+    {
+        using var api = await fixture.CreateSignedInBrowserAsync();
+        var first = await api.CreateAccountAsync(LedgerApi.NewAccount(LedgerApi.Unique("Zebra")));
+        var last = await api.CreateAccountAsync(LedgerApi.NewAccount(LedgerApi.Unique("Apple")));
+        var ids = (await ListAsync(api)).Select(a => a.Id).ToList();
+        Assert.Equal([first.Id, last.Id], ids[^2..]);
+
+        List<Guid> moved = [last.Id, .. ids[..^1]];
+        (await api.SendAsync(HttpMethod.Put, "/api/accounts/order", new ReorderAccountsRequest(moved))).EnsureSuccessStatusCode();
+
+        Assert.Equal(moved, (await ListAsync(api)).Select(a => a.Id));
+        await api.SendRefusedAsync(HttpMethod.Put, "/api/accounts/order", new ReorderAccountsRequest(moved[1..]), "ids");
+        await api.SendRefusedAsync(HttpMethod.Put, "/api/accounts/order", new ReorderAccountsRequest([.. moved[1..], moved[1]]), "ids");
+    }
+
+    private static async Task<List<AccountResponse>> ListAsync(HttpClient api) =>
+        (await api.GetFromJsonAsync<List<AccountResponse>>("/api/accounts", LedgerApi.Json))!;
+
+    [Fact]
     public async Task R18_Only_USD_accounts_for_now()
     {
         using var api = await fixture.CreateSignedInBrowserAsync();

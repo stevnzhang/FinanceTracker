@@ -59,6 +59,7 @@ Code is grouped by **what the user does**, not by layer: one feature = one folde
 | Sign-in | `Platform/Auth` | `features/auth` | `Platform/SignInTests` |
 | Backups, restore | `Platform/Backups` | `features/settings/DataSection` | `Platform/BackupTests` |
 | Export | `Platform/Export` | `features/settings/DataSection` | `Platform/ExportTests` |
+| Live updates between devices | `Platform/Live` | `app/useLiveUpdates` | `Platform/LiveUpdateTests` |
 | Database, migrations | `Platform/Database` (`AppDbContext`, `Migrations/`), `Modules/*/Persistence` | — | — |
 | Module boundaries | — | — | `Architecture/ModuleBoundaryTests` |
 | App shell, routes, API client | `Program.cs`, `Platform/Frontend` | `main.tsx` (routes), `app/` (`AppShell`, `apiClient`) | — |
@@ -125,6 +126,7 @@ Totals are computed **in SQL** over `numeric`, using category kind (R05). They a
 - REST + OpenAPI. The TypeScript client and types are **generated** from the OpenAPI document. The frontend never hand-writes request or response types.
 - The flow: building the backend writes `backend/openapi/FinanceTracker.Api.json` (committed, so contract changes show in diffs); `npm run api` turns it into `frontend/src/api/schema.ts`; `frontend/src/app/apiClient.ts` is the one typed client.
 - The server is the source of truth. TanStack Query caches it, with optimistic updates for edits. There is no global state library.
+- **Live updates** (`Platform/Live`, D258): middleware announces each successful non-GET API call to every other open page over `GET /api/live` (server-sent events), and `app/useLiveUpdates.ts` reloads the queries on screen. `X-Page` names the page that saved, so it isn't told about its own save. A save made outside a request (a background job) must call `LiveUpdates.Announce` itself.
 
 ## 8. Operations and security
 - **Network:** reachable only over Tailscale, with device approval on. ACLs allow only my devices to reach port 443 on the PC. **Tailscale Funnel is never enabled.** PostgreSQL is never exposed outside Docker.

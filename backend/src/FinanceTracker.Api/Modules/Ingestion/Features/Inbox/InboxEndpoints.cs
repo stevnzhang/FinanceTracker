@@ -54,7 +54,7 @@ public static partial class InboxEndpoints
                 continue;
             var s = Matching.Suggest(record.CleanedDescription, record.BankCategory, payees, categories, w.AccountId, accounts);
             var item = new InboxItem(w.Id, w.AccountId, w.AccountName, w.Date, w.Amount, record.Description,
-                s.PayeeId, s.PayeeName, s.IsNewPayee, s.CategoryId, s.TransferAccountId, s.Reason);
+                s.PayeeId, s.PayeeName, s.IsNewPayee, s.CategoryId, s.TransferAccountId, s.Reason, w.Notes);
 
             var existing = record.Outcome == ImportOutcome.PossibleDuplicate && record.DuplicateOfRecordId is { } of
                 && earlier.TryGetValue(of, out var before) && before.TransactionId is { } id && described.TryGetValue(id, out var summary)
@@ -130,7 +130,7 @@ public static partial class InboxEndpoints
             return Problem("items", "Some of those transactions can't be reviewed");
 
         var lines = items.Select(i => new ConfirmLine(i.TransactionId, i.PayeeName, i.CategoryId,
-            Descriptions.BankName(records[i.TransactionId].CleanedDescription), i.TransferAccountId)).ToList();
+            Descriptions.LearnedName(records[i.TransactionId].CleanedDescription), i.TransferAccountId, i.Teaches, i.Notes)).ToList();
         var receipt = await ledger.ConfirmAsync(lines, clock.GetUtcNow(), ct);
         await db.SaveChangesAsync(ct);
         return TypedResults.Ok(new ConfirmResponse(

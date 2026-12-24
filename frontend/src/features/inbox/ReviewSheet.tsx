@@ -3,6 +3,7 @@ import { Button } from '../../design/Button'
 import { Checkbox } from '../../design/Checkbox'
 import { shortDay } from '../../design/dates'
 import { Dialog } from '../../design/Dialog'
+import { Field, Input } from '../../design/Input'
 import { Money } from '../../design/Money'
 import { moneyText } from '../../design/moneyText'
 import { SegmentedControl } from '../../design/SegmentedControl'
@@ -24,7 +25,8 @@ export function ReviewSheet({ item, view, onClose }: ReviewSheetProps) {
   const [picked, setPicked] = useState<string | null>(null)
   const [pickedAccount, setPickedAccount] = useState<string | null>(null)
   const [transfer, setTransfer] = useState(item.transferAccountId !== null)
-  const [forAll, setForAll] = useState(!view.pickedAlone(item.transactionId))
+  const [note, setNote] = useState(item.notes ?? '')
+  const [forAll, setForAll] = useState(!view.isAlone(item.transactionId))
   const moneyIn = item.amount > 0
   // Until a category is tapped it follows the name: a payee you have brings its usual one when the item has none
   const shown = renamed(item, payee.name, view.payees, view.categories, view.accounts)
@@ -38,13 +40,15 @@ export function ReviewSheet({ item, view, onClose }: ReviewSheetProps) {
 
   // Closing keeps what was typed and picked on the row until it is confirmed
   const close = () => {
-    view.rename(item.transactionId, payee.name)
+    view.annotate(item, note)
+    view.rename(item, payee.name, following)
     if (choice && (transfer ? pickedAccount : picked)) view.choose(shown, choice, following)
     onClose()
   }
   const confirm = () => {
     if (!choice) return
-    view.confirm(shown, choice, following)
+    view.annotate(item, note)
+    view.confirm({ ...shown, notes: note }, choice, following)
     onClose()
   }
 
@@ -101,6 +105,9 @@ export function ReviewSheet({ item, view, onClose }: ReviewSheetProps) {
             />
           </>
         )}
+        <Field label="Note">
+          <Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} placeholder="Optional" />
+        </Field>
         {/* Pinned to the sheet's bottom edge, as Quick add's Save is, so Confirm is always in view */}
         <div className="sticky -bottom-6 -mx-5 mt-auto -mb-6 border-t border-divider bg-surface px-5 pt-3 pb-6">
           {mates.length > 0 && (

@@ -234,6 +234,9 @@ namespace FinanceTracker.Api.Platform.Database.Migrations
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
 
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
                     b.Property<string>("TrackedBy")
                         .IsRequired()
                         .HasMaxLength(40)

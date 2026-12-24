@@ -8,6 +8,7 @@ import { useInboxCount } from '../features/inbox/useInbox'
 import { QuickAddProvider } from '../features/quick-add/QuickAddProvider'
 import { useQuickAdd } from '../features/quick-add/useQuickAdd'
 import { Shortcuts } from './Shortcuts'
+import { useLiveUpdates } from './useLiveUpdates'
 
 // The four places plus Settings, in the same order on desktop and phone
 const PLACES: { path: string; label: string; icon: IconName }[] = [
@@ -21,6 +22,7 @@ const SETTINGS = { path: '/settings', label: 'Settings', icon: 'settings' as con
 const COLLAPSED_KEY = 'nav-collapsed'
 
 export function AppShell() {
+  useLiveUpdates()
   return (
     <QuickAddProvider>
       <div className="min-h-dvh md:flex">

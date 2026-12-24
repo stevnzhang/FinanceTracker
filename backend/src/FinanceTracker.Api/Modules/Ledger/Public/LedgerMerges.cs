@@ -36,19 +36,18 @@ public sealed class LedgerMerges(AppDbContext db)
 
         var payeeIds = entries.Where(t => t.PayeeId != null).Select(t => t.PayeeId!.Value).Distinct().ToList();
         var payees = await db.Set<Payee>().Where(p => payeeIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => p.Name, ct);
-        var otherIds = entries.Where(t => t.TransferAccountId != null).Select(t => t.TransferAccountId!.Value).Distinct().ToList();
-        var others = await db.Set<Account>().Where(a => otherIds.Contains(a.Id)).ToDictionaryAsync(a => a.Id, a => a.Name, ct);
+        var labels = await LedgerQueries.AccountLabelsAsync(db, ct);
 
         return entries.Select(t =>
         {
             var lines = t.Lines.ToList();
             var single = lines.Count == 1 && !t.IsTransfer;
             return new ProvisionalEntry(
-                t.Id, t.AccountId, account.Name, t.Date, t.Amount, t.PayeeId,
+                t.Id, t.AccountId, labels[t.AccountId], t.Date, t.Amount, t.PayeeId,
                 t.PayeeId is { } payee ? payees.GetValueOrDefault(payee) : null,
                 single && lines[0].CategoryId is { } category && categories.TryGetValue(category, out var c) ? c.Name : null,
                 lines.Count > 1,
-                t.TransferAccountId is { } other ? others.GetValueOrDefault(other) : null);
+                t.TransferAccountId is { } other ? labels.GetValueOrDefault(other) : null);
         }).ToList();
     }
 

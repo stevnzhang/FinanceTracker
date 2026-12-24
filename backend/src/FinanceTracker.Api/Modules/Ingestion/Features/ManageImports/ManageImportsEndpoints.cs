@@ -86,7 +86,7 @@ public static class ManageImportsEndpoints
         // A merged row merges again when its entry is still unmatched; otherwise it comes back as an import waiting in the Inbox
         foreach (var record in mine.Where(r => r.Outcome == ImportOutcome.Merged))
         {
-            var receipt = await merges.TryMergeAsync(record.TransactionId!.Value, record.Date, record.Amount, Descriptions.BankName(record.CleanedDescription), ct);
+            var receipt = await merges.TryMergeAsync(record.TransactionId!.Value, record.Date, record.Amount, Descriptions.LearnedName(record.CleanedDescription), ct);
             if (receipt is not null)
             {
                 record.PreviousDate = receipt.PreviousDate;

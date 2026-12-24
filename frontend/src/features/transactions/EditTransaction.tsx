@@ -226,9 +226,9 @@ export function EditTransaction({ transaction: t, names, edits, onClose }: EditT
               <span className="min-w-0 flex-1">
                 <Picker title="Account" options={entryAccounts.map(choices.choice)} value={accountId} onChange={setAccountId}>
                   {(trigger) => (
-                    <button type="button" aria-label={`Account: ${account?.name ?? ''}`} {...trigger} className={DROPDOWN_BUTTON_QUIET}>
+                    <button type="button" aria-label={`Account: ${account?.label ?? ''}`} {...trigger} className={DROPDOWN_BUTTON_QUIET}>
                       {account && <CategoryIcon icon={choices.choice(account).icon ?? 'misc'} size="menu" />}
-                      <span className="min-w-0 flex-1 truncate">{account?.name}</span>
+                      <span className="min-w-0 flex-1 truncate">{account?.label}</span>
                       {dropdownEnd}
                     </button>
                   )}

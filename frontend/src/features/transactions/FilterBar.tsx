@@ -41,7 +41,7 @@ export function FilterBar({ filters, today, set, narrowed, onClear }: FilterBarP
         allShort="All"
         groups={[
           {
-            options: choices.accounts.map((a) => ({ value: a.id, label: a.name })),
+            options: choices.accounts.map((a) => ({ value: a.id, label: a.label })),
           },
         ]}
         value={filters.account}

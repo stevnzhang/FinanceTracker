@@ -21,7 +21,7 @@ public static partial class InboxEndpoints
             return Problem("entryId", "That isn't one of your entries this can merge with");
 
         var now = Truncated(clock.GetUtcNow());
-        var receipt = await merges.MergeAsync(request!.EntryId, record.Date, record.Amount, Descriptions.BankName(record.CleanedDescription), ct);
+        var receipt = await merges.MergeAsync(request!.EntryId, record.Date, record.Amount, Descriptions.LearnedName(record.CleanedDescription), ct);
         await imports.RemoveImportedAsync([transactionId], now, ct);
         record.Outcome = ImportOutcome.Merged;
         record.TransactionId = receipt.EntryId;

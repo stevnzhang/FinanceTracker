@@ -49,13 +49,17 @@ export function useBankRecord(transactionId: string) {
   })
 }
 
-/** Confirm, keep, remove, merge and keep separate; each takes its row out at once, refreshes what it changes and offers Undo */
-export function useInboxActions() {
+// A second click this soon after the first is a double click, and lands on the row that moved up into its place
+const DOUBLE_CLICK_MS = 500
+
+/** Confirm, keep, remove, merge and keep separate; each takes its row out at once, refreshes what it changes and offers Undo; rowButtons: each row has its own buttons, as on desktop, so a double click must not act on the next row */
+export function useInboxActions(rowButtons = false) {
   const queryClient = useQueryClient()
   const toast = useToast()
   const [problem, setProblem] = useState<EditProblem | null>(null)
 
   const saving = useRef(new Set<string>())
+  const lastAct = useRef(-DOUBLE_CLICK_MS)
 
   // Confirmed transactions now count everywhere, and new payees join the list; while a row is still being saved
   // the server would send it back, so the last save to finish refreshes for all of them
@@ -96,6 +100,9 @@ export function useInboxActions() {
   /** Takes the rows out, saves, and offers Undo; a second tap on a row still being saved does nothing */
   const act = async <T,>(ids: string[], save: () => Promise<T>, message: string, undo: (saved: T) => Promise<unknown>) => {
     if (ids.some((id) => saving.current.has(id))) return
+    const now = performance.now()
+    if (rowButtons && now - lastAct.current < DOUBLE_CLICK_MS) return
+    lastAct.current = now
     await attempt(async () => {
       ids.forEach((id) => saving.current.add(id))
       let saved: T
@@ -107,13 +114,14 @@ export function useInboxActions() {
       } finally {
         ids.forEach((id) => saving.current.delete(id))
       }
-      await refresh()
+      // Shown before the reload, which takes a while with many rows waiting
       toast(message, () =>
         void attempt(async () => {
           await undo(saved)
           await refresh()
         }),
       )
+      await refresh()
     })
   }
 

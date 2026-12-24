@@ -268,15 +268,17 @@ async function screenshot(browser, base, route, layout, errors) {
   const metrics = LAYOUTS[layout];
   await browser.send('Emulation.setDeviceMetricsOverride', metrics);
   await browser.send('Emulation.setTouchEmulationEnabled', { enabled: metrics.mobile });
-  let inFlight = 0, lastActivity = Date.now();
+  const inFlight = new Set();
+  let lastActivity = Date.now();
   const track = m => {
-    if (m.method === 'Network.requestWillBeSent') { inFlight++; lastActivity = Date.now(); }
-    if (m.method === 'Network.loadingFinished' || m.method === 'Network.loadingFailed') { inFlight = Math.max(0, inFlight - 1); lastActivity = Date.now(); }
+    // The live-updates connection stays open for as long as the page does
+    if (m.method === 'Network.requestWillBeSent' && m.params.type !== 'EventSource') { inFlight.add(m.params.requestId); lastActivity = Date.now(); }
+    if (m.method === 'Network.loadingFinished' || m.method === 'Network.loadingFailed') { inFlight.delete(m.params.requestId); lastActivity = Date.now(); }
   };
   browser.on(track);
   await browser.send('Page.navigate', { url: base + route });
   const started = Date.now();
-  while (Date.now() - started < 15000 && (inFlight > 0 || Date.now() - lastActivity < 800)) await sleep(100);
+  while (Date.now() - started < 15000 && (inFlight.size > 0 || Date.now() - lastActivity < 800)) await sleep(100);
   await sleep(300); // lets transitions finish
   for (const step of steps) await (step.kind === '--key' ? press(browser, step.value) : click(browser, step.value, errors, step.kind === '--swipe' ? -200 : 0));
   const { data } = await browser.send('Page.captureScreenshot', { format: 'png' });

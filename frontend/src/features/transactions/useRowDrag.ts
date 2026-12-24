@@ -1,21 +1,23 @@
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import type { components } from '../../api/schema'
-import { rowKey, type Transaction } from './useTransactions'
+import { rowKey } from './useTransactions'
 
 export type MoveBody = components['schemas']['MoveTransactionRequest']
-export type DragDay = { date: string; items: Transaction[] }
+/** What can be dragged: a transaction, or an account in a list of a single "day" */
+export type Movable = { id: string; date: string; transferGroupId?: string | null }
+export type DragDay<T extends Movable> = { date: string; items: T[] }
 
 /** Where a dragged row would land: on a day, just before a shown row, or after the day's last shown row */
 export type DropTarget = { date: string; before: string | null }
 
 type Pointer = { y: number; offset: number; left: number; width: number }
-type Drag = { t: Transaction; key: string; from: DropTarget; target: DropTarget; pointer: Pointer | null }
+type Drag<T extends Movable> = { t: T; key: string; from: DropTarget; target: DropTarget; pointer: Pointer | null }
 
 /**
  * A day's rows while dragging: a slot (or, from the keyboard, the row itself) shows where it lands.
  * A row held by a finger stays in the page, hidden, because touch events stop reaching the page once their row is gone
  */
-export type DragEntry = { kind: 'row'; t: Transaction; hidden?: boolean } | { kind: 'slot' } | { kind: 'lifted'; t: Transaction }
+export type DragEntry<T extends Movable> = { kind: 'row'; t: T; hidden?: boolean } | { kind: 'slot' } | { kind: 'lifted'; t: T }
 
 const HOLD_MS = 400
 const SLOP = 8
@@ -24,14 +26,14 @@ const MAX_STEP = 18
 
 const same = (a: DropTarget, b: DropTarget) => a.date === b.date && a.before === b.before
 
-function originOf(days: DragDay[], t: Transaction): DropTarget {
+function originOf<T extends Movable>(days: DragDay<T>[], t: T): DropTarget {
   const items = days.find((d) => d.date === t.date)?.items ?? []
   const next = items[items.findIndex((x) => rowKey(x) === rowKey(t)) + 1]
   return { date: t.date, before: next ? rowKey(next) : null }
 }
 
 /** Every place a row can go, top to bottom */
-function places(days: DragDay[], key: string): DropTarget[] {
+function places<T extends Movable>(days: DragDay<T>[], key: string): DropTarget[] {
   return days.flatMap((d) => [
     ...d.items.filter((t) => rowKey(t) !== key).map((t) => ({ date: d.date, before: rowKey(t) })),
     { date: d.date, before: null },
@@ -39,7 +41,7 @@ function places(days: DragDay[], key: string): DropTarget[] {
 }
 
 /** The move to send: before the row below, after the day's last shown row, or just the day when it shows nothing else */
-function moveOf(days: DragDay[], drag: Drag): MoveBody | null {
+function moveOf<T extends Movable>(days: DragDay<T>[], drag: Drag<T>): MoveBody | null {
   if (same(drag.target, drag.from)) return null
   const rows = days.find((d) => d.date === drag.target.date)?.items.filter((t) => rowKey(t) !== drag.key)
   if (!rows) return null
@@ -51,9 +53,9 @@ function moveOf(days: DragDay[], drag: Drag): MoveBody | null {
   return last ? { beforeId: null, afterId: last.id } : { beforeId: null, afterId: null, date: drag.target.date }
 }
 
-type Options = {
-  days: DragDay[]
-  onDrop: (t: Transaction, move: MoveBody, date: string) => void
+type Options<T extends Movable> = {
+  days: DragDay<T>[]
+  onDrop: (t: T, move: MoveBody, date: string) => void
   /** Space at the bottom of the screen the list can't use, such as the phone's tab bar */
   bottomInset?: number
 }
@@ -62,9 +64,9 @@ type Options = {
  * Drag rows into a new order, even onto another day: by a handle or the keyboard on desktop, by pressing and holding on phones.
  * The page scrolls near the top and bottom edges, and Esc puts the row back
  */
-export function useRowDrag({ days, onDrop, bottomInset = 0 }: Options) {
+export function useRowDrag<T extends Movable>({ days, onDrop, bottomInset = 0 }: Options<T>) {
   const listRef = useRef<HTMLElement>(null)
-  const [drag, setDrag] = useState<Drag | null>(null)
+  const [drag, setDrag] = useState<Drag<T> | null>(null)
   const latest = useRef({ drag, days, onDrop, bottomInset })
   useEffect(() => {
     latest.current = { drag, days, onDrop, bottomInset }
@@ -103,7 +105,7 @@ export function useRowDrag({ days, onDrop, bottomInset = 0 }: Options) {
     if (move) latest.current.onDrop(current.t, move, current.target.date)
   }
 
-  const lift = (t: Transaction, row: HTMLElement, y: number | null) => {
+  const lift = (t: T, row: HTMLElement, y: number | null) => {
     const box = row.getBoundingClientRect()
     const from = originOf(latest.current.days, t)
     setDrag({ t, key: rowKey(t), from, target: from, pointer: y === null ? null : { y, offset: y - box.top, left: box.left, width: box.width } })
@@ -197,7 +199,7 @@ export function useRowDrag({ days, onDrop, bottomInset = 0 }: Options) {
   })
 
   /** Desktop handle: drag it with the pointer, or press Space or Enter to pick the row up */
-  const grip = (t: Transaction) => ({
+  const grip = (t: T) => ({
     onPointerDown: (e: ReactPointerEvent<HTMLElement>) => {
       if (e.button !== 0) return
       e.preventDefault()
@@ -213,7 +215,7 @@ export function useRowDrag({ days, onDrop, bottomInset = 0 }: Options) {
   })
 
   /** Phone row: press and hold to pick it up; moving first is a scroll, and a quick tap still opens it */
-  const press = (t: Transaction) => ({
+  const press = (t: T) => ({
     onPointerDown: (e: ReactPointerEvent<HTMLElement>) => {
       skipClick.current = false
       if (e.button !== 0) return
@@ -251,8 +253,8 @@ export function useRowDrag({ days, onDrop, bottomInset = 0 }: Options) {
   })
 
   /** A day's rows as they show while dragging */
-  const layout = (day: DragDay): DragEntry[] => {
-    const rows: DragEntry[] = day.items
+  const layout = (day: DragDay<T>): DragEntry<T>[] => {
+    const rows: DragEntry<T>[] = day.items
       .filter((t) => !drag || drag.pointer || rowKey(t) !== drag.key)
       .map((t) => ({ kind: 'row', t, hidden: !!drag && rowKey(t) === drag.key }))
     if (!drag || drag.target.date !== day.date) return rows

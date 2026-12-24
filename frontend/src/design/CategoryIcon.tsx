@@ -25,7 +25,7 @@ export function CategoryIcon({ icon, kind = 'expense', selected = false, size = 
 
   return (
     <span className={`inline-flex shrink-0 items-center justify-center rounded-full ${SIZES[size]} ${colors}`}>
-      <Icon name={kind === 'transfer' ? 'transfer' : icon} size={size === 'list' ? 18 : size === 'row' ? 16 : 20} />
+      <Icon name={kind === 'transfer' && !icon.startsWith('transfer') ? 'transfer' : icon} size={size === 'list' ? 18 : size === 'row' ? 16 : 20} />
     </span>
   )
 }

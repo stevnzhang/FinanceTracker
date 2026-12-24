@@ -22,6 +22,17 @@ internal static class LedgerQueries
             transaction.CheckCurrentAccount(accounts[transaction.AccountId]);
     }
 
+    /// <summary>What each account is called on screen, deleted ones included: its name, with the last 4 digits when another account has the same name</summary>
+    public static async Task<Dictionary<Guid, string>> AccountLabelsAsync(AppDbContext db, CancellationToken ct = default)
+    {
+        var accounts = await db.Set<Account>().IgnoreQueryFilters()
+            .Select(a => new { a.Id, a.Name, a.LastFour, Deleted = a.DeletedAt != null }).ToListAsync(ct);
+        var shared = accounts.Where(a => !a.Deleted).GroupBy(a => a.Name, StringComparer.OrdinalIgnoreCase)
+            .Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return accounts.ToDictionary(a => a.Id,
+            a => !a.Deleted && a.LastFour is not null && shared.Contains(a.Name) ? $"{a.Name} ••{a.LastFour}" : a.Name);
+    }
+
     /// <summary>The place at the end of a day, across all accounts</summary>
     public static async Task<int> NextDayOrderAsync(AppDbContext db, DateOnly date) =>
         (await db.Set<Transaction>().Where(t => t.Date == date).MaxAsync(t => (int?)t.DayOrder) ?? -1) + 1;

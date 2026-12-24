@@ -28,6 +28,9 @@ public sealed partial class Transaction
         IsWaiting = false;
     }
 
+    /// <summary>The note typed while reviewing; undoing the review leaves it on the waiting import, whose row shows it</summary>
+    public void SetReviewNotes(string? notes) => Notes = CleanNotes(notes);
+
     /// <summary>Undoes a review: back to waiting with no payee and no category, unless it was split or made a transfer since</summary>
     public void Unconfirm()
     {
