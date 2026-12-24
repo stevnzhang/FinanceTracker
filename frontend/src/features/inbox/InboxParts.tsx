@@ -72,7 +72,7 @@ export function NoteCard() {
 /** The heading over a group of rows inside a section; one that holds Confirm all is taller */
 export function GroupHeading({ title, count, onConfirmAll, tickAll }: { title: string; count: number; onConfirmAll?: () => void; tickAll?: ReactNode }) {
   return (
-    <div className={DAY_HEADER + (onConfirmAll ? ' h-11.5! justify-between gap-2 pb-2! md:pb-1.5!' : '')}>
+    <div className={DAY_HEADER + (onConfirmAll ? ' h-14! items-center! justify-between gap-2 pt-2 pb-0! md:h-13!' : '')}>
       <span className="flex items-center gap-3">
         {tickAll}
         <h3>

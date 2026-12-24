@@ -4,7 +4,7 @@ Everything the owner has decided, so no session asks twice. **Search it (Grep fo
 
 ## How to keep this file
 - Before asking the owner a question, search here. If it's answered, follow it; if it seems wrong for the situation, cite the entry and ask whether to revisit it.
-- After the owner answers a product, design, business or technical question, add one line in the same change: `- **D###** decision. *Reason.*` Next ID: **D256**. IDs are permanent and in date order (git has the dates).
+- After the owner answers a product, design, business or technical question, add one line in the same change: `- **D###** decision. *Reason.*` Next ID: **D260**. IDs are permanent and in date order (git has the dates).
 - One line per entry, only the decision and its reason. Detailed behavior goes in `ledger-rules.md`, `product.md`, `design.md` or `architecture.md`, with a pointer here.
 - When a new decision replaces an old one, delete the old entry and add its ID to **Retired IDs**; when it replaces part of one, remove that part and point to the new entry.
 
@@ -276,6 +276,7 @@ Everything the owner has decided, so no session asks twice. **Search it (Grep fo
 - **D172** M4 (Transaction UI) complete; checked by the owner on the iPhone and desktop.
 - **D190** Imports from M5 step 1 waited without payees; the Inbox (step 2) matched them once from their kept bank lines.
 - **D258** **An edit on one device shows on the other within about a second.** Every open page keeps a one-way connection to the server (server-sent events, `GET /api/live`); after a successful save the server tells the other pages that something changed, never what, and they reload. A page with a sheet, dialog or menu open, or Inbox rows ticked, waits until that closes, so nothing moves under the finger. Pages in the background don't listen; coming back to one reloads it. When both devices edit the same thing the last save wins. *Webhooks are for one server telling another; checking on a timer would reload the whole Inbox for nothing. No new package.*
+- **D259** **UI review fixes:** phone Quick add keeps Account and Date above Save and leaves income payees out of Frequent payees under Spent; Home shows money back with a plus and no usual bar when the usual is nothing; the phone Inbox offers no income categories for money out; an account's type line drops a type its name already says; Settings › Categories on desktop shows a number or "–" under This year. *The account was hidden while saving, and the rest read wrong or said things twice.*
 
 ---
 

@@ -276,7 +276,7 @@ function AccountRow({ account: a, balance, chosen, grip, press, lifted, hidden }
           <span className="truncate text-body font-medium">
             {a.name} <span className="text-label font-normal text-text-muted">{mask(a)}</span>
           </span>
-          <span className="truncate text-caption text-text-muted">{accountKind(a)}</span>
+          {accountKind(a) && <span className="truncate text-caption text-text-muted">{accountKind(a)}</span>}
         </span>
         <span className="flex flex-col items-end gap-px">
           <BalanceFigure account={a} balance={balance} className="text-body font-semibold" labelClassName="text-micro" />

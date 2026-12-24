@@ -57,7 +57,7 @@ export function AccountDetail({ account: a, balance, accounts, run }: DetailProp
           <h2 className="truncate text-title font-semibold">
             {a.name} <span className="text-body font-normal text-text-muted">{mask(a)}</span>
           </h2>
-          <span className="text-label text-text-muted">{accountKind(a)}</span>
+          {accountKind(a) && <span className="text-label text-text-muted">{accountKind(a)}</span>}
         </div>
       </div>
       <div className="flex flex-col gap-0.5">

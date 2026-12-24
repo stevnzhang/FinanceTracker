@@ -153,10 +153,12 @@ export function categoryGroups(usable: Category[], moneyIn: boolean): OptionGrou
 }
 
 /** The phone category grid's groups, in the same order */
-export function gridGroups(usable: Category[], moneyIn: boolean) {
+export function gridGroups(usable: Category[], moneyIn: boolean, chosen?: string | null) {
   const spending = { label: OUT, hint: moneyIn ? REFUNDS : undefined, categories: usable.filter((c) => c.kind === 'Expense') }
   const income = { label: 'Income', income: true, categories: usable.filter((c) => c.kind === 'Income') }
-  return moneyIn ? [income, spending] : [spending, income]
+  if (moneyIn) return [income, spending]
+  // Money out offers income only when the row already has an income category
+  return income.categories.some((c) => c.id === chosen) ? [spending, income] : [spending]
 }
 
 /** The transaction a possible duplicate may repeat; one still waiting shows its suggested payee and In Inbox */

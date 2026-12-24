@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { AmountInput } from '../../design/AmountInput'
 import { amountValue } from '../../design/amount'
 import { Button } from '../../design/Button'
@@ -23,6 +23,11 @@ import { TransferFields } from './TransferFields'
 import { entryIds, payeeNamed, rememberAccount, rememberedAccount, useAccountChoices, useQuickAddActions, type Payee } from './useQuickAddData'
 
 type Kind = 'out' | 'in' | 'move'
+
+// The phone footer has no room for labels, so there each button is named by what it shows
+function PickerField({ label, labelled, children }: { label: string; labelled: boolean; children: ReactNode }) {
+  return labelled ? <Field label={label}>{children}</Field> : <>{children}</>
+}
 
 /** Spent, Received or Transfer; mounted only while Quick add is open, so each opening starts fresh */
 export function QuickAddForm({ onClose }: { onClose: () => void }) {
@@ -178,6 +183,40 @@ export function QuickAddForm({ onClose }: { onClose: () => void }) {
       </button>
     )
 
+  const accountAndDate = (
+    <div className="grid grid-cols-2 gap-3">
+      {kind !== 'move' && (
+        <PickerField label="Account" labelled={desktop}>
+          <Picker title="Account" options={entryAccounts.map(choices.choice)} value={account?.id ?? null} onChange={setAccountId}>
+            {(trigger) => (
+              <button type="button" {...trigger} aria-label={desktop ? undefined : `Account: ${account?.label}`} className={DROPDOWN_BUTTON}>
+                {account && <CategoryIcon icon={choices.choice(account).icon} size="menu" />}
+                <span className="min-w-0 flex-1 truncate">{account?.label}</span>
+                <span aria-hidden="true" className="text-caption text-text-faint">
+                  ▾
+                </span>
+              </button>
+            )}
+          </Picker>
+        </PickerField>
+      )}
+      <div className={kind === 'move' ? 'col-span-2' : ''}>
+        <PickerField label="Date" labelled={desktop}>
+          <DatePicker title="Date" value={date} today={today} onChange={setDate} align={kind === 'move' ? 'start' : 'end'}>
+            {(trigger) => (
+              <button type="button" {...trigger} aria-label={desktop ? undefined : `Date: ${entryDate(date, today)}`} className={DROPDOWN_BUTTON}>
+                <span className="min-w-0 flex-1 truncate">{entryDate(date, today)}</span>
+                <span aria-hidden="true" className="text-caption text-text-faint">
+                  ▾
+                </span>
+              </button>
+            )}
+          </DatePicker>
+        </PickerField>
+      </div>
+    </div>
+  )
+
   return (
     <form ref={formRef} onSubmit={submit} className="flex flex-auto flex-col gap-4">
       <SegmentedControl
@@ -217,7 +256,8 @@ export function QuickAddForm({ onClose }: { onClose: () => void }) {
             onType={(name) => setPayee({ name, id: null })}
             onPick={pickPayee}
             payees={payees.data ?? []}
-            frequent={frequent.data ?? []}
+            // Under Spent, an income payee would only take a slot
+            frequent={(frequent.data ?? []).filter((p) => kind !== 'out' || !income.some((c) => c.id === p.defaultCategoryId))}
             categoryName={(id) => usable.find((c) => c.id === id)?.name}
             desktop={desktop}
           />
@@ -225,37 +265,7 @@ export function QuickAddForm({ onClose }: { onClose: () => void }) {
         </>
       )}
 
-      <div className="grid grid-cols-2 gap-3">
-        {kind !== 'move' && (
-          <Field label="Account">
-            <Picker title="Account" options={entryAccounts.map(choices.choice)} value={account?.id ?? null} onChange={setAccountId}>
-              {(trigger) => (
-                <button type="button" {...trigger} className={DROPDOWN_BUTTON}>
-                  {account && <CategoryIcon icon={choices.choice(account).icon} size="menu" />}
-                  <span className="min-w-0 flex-1 truncate">{account?.label}</span>
-                  <span aria-hidden="true" className="text-caption text-text-faint">
-                    ▾
-                  </span>
-                </button>
-              )}
-            </Picker>
-          </Field>
-        )}
-        <div className={kind === 'move' ? 'col-span-2' : ''}>
-          <Field label="Date">
-            <DatePicker title="Date" value={date} today={today} onChange={setDate} align={kind === 'move' ? 'start' : 'end'}>
-              {(trigger) => (
-                <button type="button" {...trigger} className={DROPDOWN_BUTTON}>
-                  <span className="min-w-0 flex-1 truncate">{entryDate(date, today)}</span>
-                  <span aria-hidden="true" className="text-caption text-text-faint">
-                    ▾
-                  </span>
-                </button>
-              )}
-            </DatePicker>
-          </Field>
-        </div>
-      </div>
+      {desktop && accountAndDate}
       <Field label="Note">
         <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Optional" />
       </Field>
@@ -276,9 +286,14 @@ export function QuickAddForm({ onClose }: { onClose: () => void }) {
             Save
           </Button>
         </div>
-        <Button type="submit" size="large" disabled={!canSave} className="md:hidden">
-          {saveLabel}
-        </Button>
+        {!desktop && (
+          <div className="flex flex-col gap-3">
+            {accountAndDate}
+            <Button type="submit" size="large" disabled={!canSave}>
+              {saveLabel}
+            </Button>
+          </div>
+        )}
       </div>
     </form>
   )

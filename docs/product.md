@@ -125,7 +125,7 @@ Each milestone ends with something usable or verifiable.
 | M5 | Import | CSV mapping profiles, dedupe review, Review inbox, provisional merge, transfer matching, batch undo |
 | M6 | Settings | Every Settings section from the approved mockups, desktop and phone: Categories, Payees & auto-categorize, Data & backups (newest backup's time, warning when over 2 days old, D214), Sign-in & security, General, Keyboard shortcuts (D92–D94, D97, D119) |
 | M7 | Dashboard | All F-DSH features; one month's totals match my real statements (checked by eye) |
-| M8 | Review (**audit done 2026-12-22**; fixes under way) | Audit the entire application against our docs to ensure that it matches, list anything that doesn't match for review |
+| M8 | Review (**done 2026-12-24**) | Audit the entire application against our docs to ensure that it matches, list anything that doesn't match for review |
 | M9 | v1 in daily use | Installed on the iPhone, export works, used daily for 2 weeks, sheet retired |
 
 ---

@@ -6,6 +6,8 @@ type StatTileProps = {
   /** A quiet word after the label, such as "Fixed" */
   tag?: string
   amount: number
+  /** Shows a plus or minus sign, as for money back */
+  signed?: boolean
   /** Beside the amount: how it compares, such as "$12.00 under" */
   comparison?: ReactNode
   /** Under the amount, such as a UsualBar */
@@ -16,7 +18,7 @@ type StatTileProps = {
 }
 
 /** Desktop: one figure of several with how it compares; a click opens what is behind it */
-export function StatTile({ label, tag, amount, comparison, bar, note, onClick }: StatTileProps) {
+export function StatTile({ label, tag, amount, signed, comparison, bar, note, onClick }: StatTileProps) {
   return (
     <button
       type="button"
@@ -28,7 +30,7 @@ export function StatTile({ label, tag, amount, comparison, bar, note, onClick }:
         {tag && <span className="ml-1.5 text-micro font-normal text-text-muted">{tag}</span>}
       </span>
       <span className="flex w-full items-baseline justify-between gap-2">
-        <Money amount={amount} className="text-title font-semibold" />
+        <Money amount={amount} signed={signed} className="text-title font-semibold" />
         {comparison}
       </span>
       <span className="flex h-3 w-full items-center">{bar}</span>

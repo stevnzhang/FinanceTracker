@@ -98,7 +98,7 @@ export function ReviewSheet({ item, view, onClose }: ReviewSheetProps) {
               desktop={false}
             />
             <CategoryGrid
-              groups={gridGroups(view.categories, moneyIn)}
+              groups={gridGroups(view.categories, moneyIn, categoryId)}
               value={categoryId}
               hint={filledFrom ? `Filled from ${filledFrom}` : undefined}
               onChange={setPicked}

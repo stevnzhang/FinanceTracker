@@ -10,7 +10,7 @@ import { Popover } from '../../design/Popover'
 import { iconOf, type IconName } from '../../design/icons'
 import { useToast } from '../../design/useToast'
 import { IconChoices, type Run } from './CategoryParts'
-import { usage, useCategoryActions, type Category } from './useCategorySettings'
+import { useCategoryActions, type Category } from './useCategorySettings'
 
 const COLUMNS = 'grid grid-cols-[44px_minmax(0,1fr)_130px_120px_40px] items-center gap-x-3'
 
@@ -91,7 +91,7 @@ function CategoryRow({ category: c, run, onMerge }: { category: Category; run: R
           </CellButton>
         )}
       </span>
-      <span className="text-label text-text-muted">{usage(c)}</span>
+      <span className="text-label text-text-muted">{c.usedThisYear || '–'}</span>
       <span className="flex">
         {c.kind === 'Expense' && (
           <Checkbox

@@ -31,8 +31,10 @@ export function CategorySpending({ spending, month, isCurrent, today, categories
         drill,
         isFixed,
         name: category?.name ?? 'Uncategorized',
-        amount: c.amount,
-        bar: c.usual !== null && c.amount >= 0 && <UsualBar amount={c.amount} usual={c.usual} />,
+        // Money back reads as money in, so it carries a plus instead of a minus
+        amount: c.amount < 0 ? -c.amount : c.amount,
+        signed: c.amount < 0,
+        bar: c.usual !== null && c.usual > 0 && c.amount >= 0 && <UsualBar amount={c.amount} usual={c.usual} />,
         comparison: <CategoryComparison category={c} waiting={isCurrent && isFixed} />,
         note:
           c.amount < 0 ? (
@@ -58,6 +60,7 @@ export function CategorySpending({ spending, month, isCurrent, today, categories
             label={r.name}
             tag={r.isFixed ? 'Fixed' : undefined}
             amount={r.amount}
+            signed={r.signed}
             comparison={r.comparison}
             bar={r.bar}
             note={r.note}
@@ -77,7 +80,7 @@ export function CategorySpending({ spending, month, isCurrent, today, categories
                 {r.name}
                 {r.isFixed && <span className="ml-1.5 text-micro font-normal text-text-muted">Fixed</span>}
               </span>
-              <Money amount={r.amount} className="font-semibold" />
+              <Money amount={r.amount} signed={r.signed} className="font-semibold" />
             </span>
             {r.bar}
             <span className="flex justify-between text-caption text-text-muted">
