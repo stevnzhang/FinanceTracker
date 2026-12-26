@@ -19,6 +19,7 @@ import { useSlashKey } from '../../design/useSlashKey'
 import { typeIcon, type Account } from '../accounts/accountTypes'
 import { NoAccounts } from '../accounts/NoAccounts'
 import { useBalances } from '../accounts/useAccountData'
+import { useLimits } from '../budgets/useLimits'
 import { ImportDialog } from '../import/ImportDialog'
 import { useInboxCount } from '../inbox/useInbox'
 import { useAccounts, useCategories, useToday } from '../ledger/useLedger'
@@ -41,6 +42,7 @@ export function HomePage() {
   const summary = useSummary(from, to)
   const trend = useTrend(month, today)
   const balances = useBalances(to)
+  const limits = useLimits(month, today)
   const accounts = useAccounts()
   const categories = useCategories()
   const waitingImports = useInboxCount({ from, to })
@@ -54,20 +56,20 @@ export function HomePage() {
   ) : (
     <MonthPicker value={month} min={[months.at(-1) ?? current, month].sort()[0]} max={current} onChange={setMonth} />
   )
-  const queries = [summary, trend, balances, accounts, categories, waitingImports]
+  const queries = [summary, trend, balances, limits, accounts, categories, waitingImports]
 
 
   let body: ReactNode
   if (queries.some((q) => q.isError && !q.data))
     body = <LoadError busy={queries.some((q) => q.isFetching)} onRetry={() => queries.forEach((q) => q.isError && void q.refetch())} />
-  else if (!summary.data || !trend.data || !balances.data || !accounts.data || !categories.data || waitingImports.data === undefined) body = <HomeSkeleton />
+  else if (!summary.data || !trend.data || !balances.data || !limits.data || !accounts.data || !categories.data || waitingImports.data === undefined) body = <HomeSkeleton />
   else if (!trend.data.latestMonth)
     body = <GettingStarted hasAccounts={accounts.data.length > 0} />
   else {
     const names = new Map(categories.data.map((c) => [c.id, c]))
     const latest = trend.data.latestMonth.slice(0, 7)
     const shown = trend.data.months.find((m) => m.month.startsWith(month))
-    const waiting = summary.isPlaceholderData || trend.isPlaceholderData || balances.isPlaceholderData
+    const waiting = summary.isPlaceholderData || trend.isPlaceholderData || balances.isPlaceholderData || limits.isPlaceholderData
     const nothing = !shown?.categories.length && summary.data.income === 0 && summary.data.saved === 0
     const figures = nothing ? (
       <EmptyMonth month={month} onLatest={() => setMonth(latest)} />
@@ -95,7 +97,7 @@ export function HomePage() {
         <div className="grid items-start gap-x-7 gap-y-4 lg:grid-cols-3">
           <section className="flex flex-col gap-2 md:gap-3 lg:col-span-2">
             <Heading title="Categories" to="/settings/categories" link="All categories" />
-            <CategorySpending spending={shown?.categories ?? []} month={month} isCurrent={isCurrent} today={today} categories={names} onOpen={setDrill} />
+            <CategorySpending spending={shown?.categories ?? []} limits={limits.data} month={month} isCurrent={isCurrent} today={today} categories={names} onOpen={setDrill} />
           </section>
           <section className="flex flex-col gap-2 md:gap-3">
             <Heading title="Accounts" note={isCurrent ? 'today' : `end of ${monthShort(to)}`} to="/accounts" link="All accounts" />

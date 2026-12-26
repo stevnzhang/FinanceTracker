@@ -60,6 +60,24 @@ export function FiguresSection() {
             onClick={() => setOpen(true)}
           />
         </Labelled>
+        <Labelled label="StatTile with a limit · the same bar against it, red past it, with what is left or over beside the amount" stretch>
+          <StatTile
+            label="Restaurants"
+            amount={212.5}
+            comparison={
+              <span className="text-caption font-medium text-danger">
+                <Money amount={12.5} /> over <Money amount={200} />
+              </span>
+            }
+            bar={<UsualBar amount={212.5} usual={200} past="bg-danger" />}
+            note={
+              <>
+                Usually <Money amount={180} />
+              </>
+            }
+            onClick={() => setOpen(true)}
+          />
+        </Labelled>
         <Labelled label="ShareBar" stretch>
           <ShareBar share={0.4} />
         </Labelled>

@@ -67,7 +67,7 @@ MoSCoW applies to the **budgeting release**. Every feature has a stable ID; test
 | F-ACC-02 | Savings account on Accounts: its own balance, CSV import, "counts as saving" on by default. **First thing after v1** (D91) |
 | F-RCR-01 | Recurring transactions and transfers: schedules (rent, paycheck, savings transfer, subscriptions), upcoming list, auto-match when the real transaction arrives |
 | F-RCR-02 | Recurring and subscription detection: suggests schedules from history |
-| F-BUD-01 | Monthly category budgets: a limit per category, spent vs. remaining on the dashboard. Added once v1 has a few months of real data to base limits on |
+| F-BUD-01 | Monthly category budgets: a limit per category, spent vs. remaining on the dashboard (R45, D265) |
 | F-CMP-01 | Spending compared with your own average/median, not just last month |
 | F-TAG-01 | Tags across categories (e.g. "Japan trip 2027") |
 | F-TXN-02 | Split screen: divide one transaction across several categories (the data model supports splits from v1; only the screen waits) |

@@ -33,7 +33,7 @@ iPhone / laptop ──(Tailscale, HTTPS)──► Windows PC
 | **Ingestion** | Source adapters (manual, CSV; later bank sync), normalize, dedupe, merge, Review inbox | v1 |
 | **Reporting** | Read-only queries: dashboard totals, breakdowns, balances | v1 |
 | Recurring | Schedules and matching | v1.x |
-| Budgets | Category limits | v1.x |
+| Budgets | Category limits | v1.x, limits built |
 | Net worth, Investments | Balance snapshots, holdings | Future |
 
 **Dependency rule:** modules depend on **Ledger**, never the reverse. A module calls another module only through that module's public interface (`Modules/<Name>/Public`), never its internals. An architecture test enforces this. Adding a module means adding code, not editing the Ledger.
@@ -56,6 +56,7 @@ Code is grouped by **what the user does**, not by layer: one feature = one folde
 | CSV import, saved formats, undo | `Modules/Ingestion/Features/ImportFiles` (`ImportPlanner`), `ImportFormats`, `ManageImports`; `Domain/CsvReader.cs`, `ColumnGuess.cs`, `Descriptions.cs`; Ledger side `Public/LedgerImports.cs` | `features/import` (`ImportDialog` and its steps) | `Ingestion/ImportTests`, `CsvReaderTests`, `ImportParsingTests`; `Ledger/LedgerImportsTests` |
 | Inbox: suggestions, confirm, duplicates, merges, transfers | `Modules/Ingestion/Features/Inbox` (`MergeFinder`, `WaitingAgain`, `InboxEndpoints.*.cs` parts); `Domain/Matching.cs`, `MergeMatching.cs`; Ledger side `Public/LedgerInbox.cs` and its `LedgerInbox.*.cs` parts, `LedgerMerges.cs` | `features/inbox` (`InboxDesktop`, `InboxPhone`, `ReviewSheet`, `SwipeRow`, `inboxRows`) | `Ingestion/InboxTests`, `MatchingTests`, `MergeTests`, `TransferImportTests`; `Ledger/LedgerInboxTests`, `TransactionMergeTests`, `TransferConfirmDomainTests` |
 | Reports: summary, balances, net worth, usual | `Modules/Reporting/Features/PeriodSummary`, `AccountBalances`, `MonthTrend`; usual in `Modules/Reporting/Domain`; the view in `Modules/Ledger/Public/LedgerReportLines.cs` | `features/home` (`HomePage`, `SpendingChart`, `CategorySpending`, `DrillDown`) | `Reporting/ReportTests`, `MonthTrendTests`, `TestLedgerTests` (the test ledger) |
+| Monthly limits (R45) | `Modules/Budgets/Features/CategoryLimits`; `Domain/CategoryLimit.cs`; Ledger side `Public/LedgerCategories.cs` | `features/budgets/useLimits`; shown in `features/home/CategorySpending`, set in `features/settings` | `Budgets/BudgetTests` |
 | Sign-in | `Platform/Auth` | `features/auth` | `Platform/SignInTests` |
 | Backups, restore | `Platform/Backups` | `features/settings/DataSection` | `Platform/BackupTests` |
 | Export | `Platform/Export` | `features/settings/DataSection` | `Platform/ExportTests` |

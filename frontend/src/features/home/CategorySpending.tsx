@@ -5,12 +5,14 @@ import { Money } from '../../design/Money'
 import { StatTile } from '../../design/StatTile'
 import { useIsDesktop } from '../../design/useIsDesktop'
 import { UsualBar } from '../../design/UsualBar'
+import type { Limit } from '../budgets/useLimits'
 import type { Category } from '../quick-add/useQuickAddData'
 import { CategoryComparison } from './Comparison'
 import { transactionsLink, type Drill, type TrendCategory } from './useHome'
 
 type CategorySpendingProps = {
   spending: TrendCategory[]
+  limits: Limit[]
   month: string
   isCurrent: boolean
   today: string
@@ -18,11 +20,17 @@ type CategorySpendingProps = {
   onOpen: (drill: Drill) => void
 }
 
-/** The month's categories against their usual, flexible ones first and the largest at the top: tiles on desktop, rows on phones */
-export function CategorySpending({ spending, month, isCurrent, today, categories, onOpen }: CategorySpendingProps) {
+/** The month's categories against their limit or usual, flexible ones first and the largest at the top: tiles on desktop, rows on phones */
+export function CategorySpending({ spending, limits, month, isCurrent, today, categories, onOpen }: CategorySpendingProps) {
   const desktop = useIsDesktop()
-  const rows = spending
+  const limitOf = new Map(limits.map((l) => [l.categoryId, l]))
+  // A category with a limit shows even before anything is spent in it
+  const unspent = limits
+    .filter((l) => !spending.some((c) => c.categoryId === l.categoryId))
+    .map((l) => ({ categoryId: l.categoryId, amount: 0, usual: null, difference: null }))
+  const rows = [...spending, ...unspent]
     .map((c) => {
+      const limit = limitOf.get(c.categoryId ?? '')
       const category = categories.get(c.categoryId ?? '')
       const isFixed = category?.isFixed ?? false
       const drill: Drill = c.categoryId ? { kind: 'category', id: c.categoryId } : { kind: 'flexible' }
@@ -34,8 +42,12 @@ export function CategorySpending({ spending, month, isCurrent, today, categories
         // Money back reads as money in, so it carries a plus instead of a minus
         amount: c.amount < 0 ? -c.amount : c.amount,
         signed: c.amount < 0,
-        bar: c.usual !== null && c.usual > 0 && c.amount >= 0 && <UsualBar amount={c.amount} usual={c.usual} />,
-        comparison: <CategoryComparison category={c} waiting={isCurrent && isFixed} />,
+        bar: limit ? (
+          <UsualBar amount={c.amount} usual={limit.limit} past="bg-danger" />
+        ) : (
+          c.usual !== null && c.usual > 0 && c.amount >= 0 && <UsualBar amount={c.amount} usual={c.usual} />
+        ),
+        comparison: limit ? <LimitText limit={limit} /> : <CategoryComparison category={c} waiting={isCurrent && isFixed} />,
         note:
           c.amount < 0 ? (
             'Money back'
@@ -83,7 +95,7 @@ export function CategorySpending({ spending, month, isCurrent, today, categories
               <Money amount={r.amount} signed={r.signed} className="font-semibold" />
             </span>
             {r.bar}
-            <span className="flex justify-between text-caption text-text-muted">
+            <span className="flex flex-wrap justify-between gap-x-2 text-caption text-text-muted">
               <span>{r.note}</span>
               {r.comparison}
             </span>
@@ -94,5 +106,15 @@ export function CategorySpending({ spending, month, isCurrent, today, categories
         </Link>
       ))}
     </div>
+  )
+}
+
+/** "$40.00 left of $200.00", or "$12.50 over $200.00" */
+function LimitText({ limit }: { limit: Limit }) {
+  const over = limit.left < 0
+  return (
+    <span className={`ml-auto shrink-0 text-caption font-medium ${over ? 'text-danger' : 'text-text-secondary'}`}>
+      <Money amount={Math.abs(limit.left)} /> {over ? 'over' : 'left of'} <Money amount={limit.limit} />
+    </span>
   )
 }

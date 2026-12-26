@@ -1,3 +1,4 @@
+using FinanceTracker.Api.Modules.Budgets;
 using FinanceTracker.Api.Modules.Ingestion;
 using FinanceTracker.Api.Modules.Ledger;
 using FinanceTracker.Api.Modules.Ledger.Public;
@@ -69,6 +70,7 @@ app.MapLiveUpdates();
 app.MapLedgerEndpoints();
 app.MapIngestionEndpoints();
 app.MapReportingEndpoints();
+app.MapBudgetsEndpoints();
 app.MapFrontend();
 
 app.Run();

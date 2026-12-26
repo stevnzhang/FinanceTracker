@@ -1,18 +1,22 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { Button } from '../../design/Button'
 import { CategoryIcon } from '../../design/CategoryIcon'
 import { Icon } from '../../design/Icon'
 import { Checkbox } from '../../design/Checkbox'
-import { CellButton, CellInput } from '../../design/EditableCell'
+import { CellButton, CellInput, CellText } from '../../design/EditableCell'
 import { Input } from '../../design/Input'
 import { MenuOption } from '../../design/Menu'
+import { Money } from '../../design/Money'
+import { moneyText } from '../../design/moneyText'
 import { Popover } from '../../design/Popover'
 import { iconOf, type IconName } from '../../design/icons'
 import { useToast } from '../../design/useToast'
+import { finishedAmount, typedAmount } from '../../design/amount'
+import { useCurrentLimits, useSetLimit } from '../budgets/useLimits'
 import { IconChoices, type Run } from './CategoryParts'
 import { useCategoryActions, type Category } from './useCategorySettings'
 
-const COLUMNS = 'grid grid-cols-[44px_minmax(0,1fr)_130px_120px_40px] items-center gap-x-3'
+const COLUMNS = 'grid grid-cols-[44px_minmax(0,1fr)_130px_150px_120px_40px] items-center gap-x-3'
 
 type ListProps = { kind: 'Expense' | 'Income'; categories: Category[]; run: Run; onMerge: (c: Category) => void }
 
@@ -26,6 +30,7 @@ export function CategoryTable({ kind, categories, run, onMerge }: ListProps) {
       <div className={COLUMNS + ' h-9 items-end border-t border-border pb-1.5 text-caption font-semibold text-text-muted'}>
         <span className="col-span-2">{spending ? 'Spending' : 'Income'}</span>
         <span>This year</span>
+        <span>{spending && 'Monthly limit'}</span>
         <span>{spending && 'Fixed cost'}</span>
       </div>
       {categories.map((c) => (
@@ -92,6 +97,7 @@ function CategoryRow({ category: c, run, onMerge }: { category: Category; run: R
         )}
       </span>
       <span className="text-label text-text-muted">{c.usedThisYear || '–'}</span>
+      <span className="relative -ml-2.5 min-w-0">{c.kind === 'Expense' && <LimitCell category={c} run={run} />}</span>
       <span className="flex">
         {c.kind === 'Expense' && (
           <Checkbox
@@ -131,6 +137,53 @@ function CategoryRow({ category: c, run, onMerge }: { category: Category; run: R
         )}
       </span>
     </div>
+  )
+}
+
+/** The category's limit, changed in place; empty removes it, and the usual is shown while typing */
+function LimitCell({ category: c, run }: { category: Category; run: Run }) {
+  const { limits, usualOf } = useCurrentLimits()
+  const setLimit = useSetLimit()
+  const toast = useToast()
+  const [editing, setEditing] = useState(false)
+  const hintId = useId()
+
+  if (!limits) return <CellText>–</CellText>
+  const limit = limits.get(c.id) ?? null
+  const usual = usualOf(c.id, c.isFixed)
+  const hint = usual !== null && usual > 0
+
+  const commit = async (text: string) => {
+    setEditing(false)
+    const amount = text.trim() === '' ? null : Number(finishedAmount(typedAmount(text)))
+    if (amount === limit) return
+    let undo: (() => Promise<void>) | undefined
+    if (await run(async () => void (undo = await setLimit(c.id, amount))))
+      toast(amount === null ? `${c.name} limit removed` : `${c.name} limit set to ${moneyText(amount)}`, () => void run(() => undo!()))
+  }
+
+  if (!editing)
+    return (
+      <CellButton aria-label={`Monthly limit for ${c.name}`} data-tooltip="Set monthly limit" onClick={() => setEditing(true)}>
+        {limit === null ? <span className="text-text-muted">–</span> : <Money amount={limit} />}
+      </CellButton>
+    )
+  return (
+    <>
+      <CellInput
+        aria-label={`Monthly limit for ${c.name}`}
+        aria-describedby={hint ? hintId : undefined}
+        inputMode="decimal"
+        initial={limit?.toFixed(2) ?? ''}
+        onCommit={(text) => void commit(text)}
+        onCancel={() => setEditing(false)}
+      />
+      {hint && (
+        <span id={hintId} className="absolute top-full left-0 z-10 mt-1 rounded-md border border-border bg-surface px-2.5 py-1 text-caption whitespace-nowrap text-text-muted shadow-lifted">
+          Usually <Money amount={usual} /> a month
+        </span>
+      )}
+    </>
   )
 }
 
