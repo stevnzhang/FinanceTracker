@@ -15,6 +15,22 @@ public class SearchTransactionsTests(ApiFixture fixture)
     private static DateOnly January(int day) => new(2027, 1, day);
 
     [Fact]
+    public async Task R37_A_category_filter_counts_only_the_matching_line_of_a_split()
+    {
+        using var api = await fixture.CreateSignedInBrowserAsync();
+        var account = await api.CreateAccountAsync();
+        var (groceries, shopping) = (await api.CategoryAsync("Groceries"), await api.CategoryAsync("Shopping"));
+        await api.CreateTransactionAsync(LedgerApi.NewTransaction(account.Id, -80.00m) with
+        {
+            Lines = [new(groceries.Id, -50.00m), new(shopping.Id, -30.00m)],
+        });
+
+        var totals = await api.SendOkAsync<TransactionTotals>(HttpMethod.Get, $"/api/transactions/search/totals?accountId={account.Id}&categoryId={shopping.Id}");
+
+        Assert.Equal(new TransactionTotals(1, 30.00m, 0m), totals);
+    }
+
+    [Fact]
     public async Task R30_The_list_shows_the_newest_day_first_and_each_day_in_its_saved_order()
     {
         using var api = await fixture.CreateSignedInBrowserAsync();

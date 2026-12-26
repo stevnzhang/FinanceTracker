@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import type { components } from '../../api/schema'
 import { api } from '../../app/apiClient'
 import { Button } from '../../design/Button'
@@ -81,6 +81,18 @@ function ChangeText({ change: c, transfer, today }: { change: Change; transfer: 
         <>
           Amount: <Money amount={c.fromAmount ?? 0} signed={!transfer} transfer={transfer} /> →{' '}
           <Money amount={c.toAmount ?? 0} signed={!transfer} transfer={transfer} />
+        </>
+      )
+    case 'Split':
+      return (
+        <>
+          Split:{' '}
+          {c.lines?.map((l, i) => (
+            <Fragment key={i}>
+              {i > 0 && ', '}
+              {l.category ?? 'Uncategorized'} <Money amount={l.amount} signed />
+            </Fragment>
+          ))}
         </>
       )
     case 'Date': {

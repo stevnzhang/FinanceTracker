@@ -1237,14 +1237,20 @@ export interface components {
             fromAmount?: null | number;
             /** Format: double */
             toAmount?: null | number;
+            lines?: null | components["schemas"]["HistoryLine"][];
         };
         /** @enum {unknown} */
-        HistoryChangeKind: "Added" | "Deleted" | "Restored" | "Date" | "Amount" | "Payee" | "Category" | "Account" | "From" | "To" | "Notes";
+        HistoryChangeKind: "Added" | "Deleted" | "Restored" | "Date" | "Amount" | "Payee" | "Category" | "Account" | "From" | "To" | "Notes" | "Split";
         HistoryEntry: {
             /** Format: date-time */
             changedAt: string;
             source: string;
             changes: components["schemas"]["HistoryChange"][];
+        };
+        HistoryLine: {
+            category: null | string;
+            /** Format: double */
+            amount: number;
         };
         HttpValidationProblemDetails: {
             type?: null | string;

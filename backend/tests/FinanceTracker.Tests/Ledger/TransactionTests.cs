@@ -13,6 +13,26 @@ namespace FinanceTracker.Tests.Ledger;
 public class TransactionTests(ApiFixture fixture)
 {
     [Fact]
+    public async Task R02_A_split_can_be_removed_and_put_back_and_survives_a_delete()
+    {
+        using var api = await fixture.CreateSignedInBrowserAsync();
+        var account = await api.CreateAccountAsync();
+        var (groceries, shopping) = (await api.CategoryAsync("Groceries"), await api.CategoryAsync("Shopping"));
+        var split = await api.CreateTransactionAsync(LedgerApi.NewTransaction(account.Id, -80.00m) with
+        {
+            Lines = [new LineInput(groceries.Id, -85.00m), new LineInput(shopping.Id, 5.00m)],
+        });
+        var url = $"/api/transactions/{split.Id}";
+
+        await api.SendOkAsync<TransactionResponse>(HttpMethod.Put, url, split.ToUpdate() with { Lines = [new LineInput(groceries.Id, -80.00m)] });
+        await api.SendOkAsync<TransactionResponse>(HttpMethod.Put, url, split.ToUpdate());
+        await api.SendAsync(HttpMethod.Delete, url);
+        var restored = await api.SendOkAsync<TransactionResponse>(HttpMethod.Post, url + "/restore");
+
+        Assert.Equal([(groceries.Id, -85.00m), (shopping.Id, 5.00m)], restored.Lines.Select(l => (l.CategoryId!.Value, l.Amount)));
+    }
+
+    [Fact]
     public async Task R02_A_split_transaction_keeps_its_lines_in_order()
     {
         using var api = await fixture.CreateSignedInBrowserAsync();

@@ -64,7 +64,15 @@ export function TransactionsPage() {
   const choices = useAccountChoices(today)
   const edits = useTransactionEdits()
   const [editing, setEditing] = useState<Transaction | null>(null)
-  const [detailsKey, setDetailsKey] = useState<string | null>(null)
+  // split counts each Split… from a row, so the panel starts again with the editor open
+  const [opened, setOpened] = useState<{ key: string; split: number } | null>(null)
+  const detailsKey = opened?.key ?? null
+  const openDetails = (t: Transaction, startSplit = false) =>
+    setOpened((was) => {
+      const key = rowKey(t)
+      if (was?.key !== key) return { key, split: startSplit ? 1 : 0 }
+      return startSplit ? { key, split: was.split + 1 } : was
+    })
 
   const names = useMemo<RowNames | null>(
     () =>
@@ -88,6 +96,7 @@ export function TransactionsPage() {
           transferAccounts: choices.accounts.map(choices.choice),
           accountName: (id) => names.accounts.get(id)?.label ?? 'Another account',
           today,
+          openDetails,
         }
       : undefined
 
@@ -123,7 +132,7 @@ export function TransactionsPage() {
   // The panel follows the row in the list, so it closes when the row is deleted or filtered out
   const detailed = desktop && detailsKey ? items.find((t) => rowKey(t) === detailsKey) : undefined
   const narrow = !!detailed
-  const details = (t: Transaction) => ({ open: rowKey(t) === detailsKey, onOpen: (x: Transaction) => setDetailsKey(rowKey(x)) })
+  const details = (t: Transaction) => ({ open: rowKey(t) === detailsKey, onOpen: (x: Transaction) => openDetails(x) })
   const status = names && drag.dragging && drag.target && !drag.ghost ? keyboardStatus(rowLabel(drag.dragging, names), drag.target, days, names, today) : ''
 
   if (blank)
@@ -293,7 +302,14 @@ export function TransactionsPage() {
           {more}
         </section>
         {detailed && names && (
-          <DetailsPanel key={detailsKey} transaction={detailed} names={names} edits={edits} onClose={() => setDetailsKey(null)} />
+          <DetailsPanel
+            key={`${detailsKey}:${opened?.split}`}
+            transaction={detailed}
+            startSplit={!!opened?.split}
+            names={names}
+            edits={edits}
+            onClose={() => setOpened(null)}
+          />
         )}
       </div>
       <p aria-live="assertive" className="sr-only">

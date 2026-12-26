@@ -1,4 +1,5 @@
 import { iconOf, type IconName } from '../../design/icons'
+import { formatMoney, moneyText } from '../../design/moneyText'
 import type { Account } from '../accounts/accountTypes'
 import type { Category, Payee } from '../quick-add/useQuickAddData'
 import type { Transaction } from './useTransactions'
@@ -25,6 +26,8 @@ export type RowText = {
   editable: boolean
   /** Divided across categories, so its category and amount aren't changed in the list */
   split: boolean
+  /** A split's parts, such as "Groceries $50.00, Shopping $30.00" */
+  parts?: string
 }
 
 /** What a row says: a transfer reads From → To, whichever of its two sides is shown */
@@ -62,6 +65,14 @@ export function describe(t: Transaction, names: RowNames): RowText {
     neutral: !!category?.role,
     editable: !category?.role && open(t.accountId),
     split,
+    parts: split
+      ? t.lines
+          .map((l) => {
+            const name = names.categories.get(l.categoryId ?? '')?.name ?? 'Uncategorized'
+            return `${name} ${l.amount * t.amount < 0 ? moneyText(l.amount, { signed: true }) : formatMoney(l.amount)}`
+          })
+          .join(', ')
+      : undefined,
   }
 }
 

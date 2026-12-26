@@ -70,7 +70,7 @@ MoSCoW applies to the **budgeting release**. Every feature has a stable ID; test
 | F-BUD-01 | Monthly category budgets: a limit per category, spent vs. remaining on the dashboard (R45, D265) |
 | F-CMP-01 | Spending compared with your own average/median, not just last month |
 | F-TAG-01 | Tags across categories (e.g. "Japan trip 2027") |
-| F-TXN-02 | Split screen: divide one transaction across several categories (the data model supports splits from v1; only the screen waits) |
+| F-TXN-02 | Split: divide one transaction across several categories, in the details panel and the phone edit screen (not in Quick add or the Inbox) |
 | F-REC-01 | Reconciliation: cleared/reconciled status, statement matching, balance adjustment (Adjust balance built early, D216) |
 
 ### Could (budgeting, nice to have)

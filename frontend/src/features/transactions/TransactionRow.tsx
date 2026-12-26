@@ -1,9 +1,10 @@
 import type { HTMLAttributes, KeyboardEvent, PointerEvent } from 'react'
 import { Button } from '../../design/Button'
 import { CategoryIcon } from '../../design/CategoryIcon'
-import { CellText } from '../../design/EditableCell'
+import { CellButton, CellText } from '../../design/EditableCell'
 import { Icon } from '../../design/Icon'
 import { Money } from '../../design/Money'
+import { moneyText } from '../../design/moneyText'
 import { SortHeader } from '../../design/SortHeader'
 import { AccountCell, AmountCell, CategoryCell, DateCell, PayeeCell, TransferCell, type RowEditor } from './EditCells'
 import { describe, type RowNames, type RowText } from './rowText'
@@ -104,10 +105,16 @@ export function TransactionTableRow({ transaction: t, names, accountChosen, date
         )}
         {edit && <DateCell transaction={t} editor={edit} label={text.payee} />}
       </span>
-      {edit && !text.transfer && !text.split ? (
+      {edit && text.split ? (
+        <CellButton aria-label={`Category: Split, ${text.parts}`} data-tooltip={text.parts} onClick={() => edit.openDetails(t)}>
+          {text.category}
+        </CellButton>
+      ) : edit && !text.transfer ? (
         <CategoryCell transaction={t} editor={edit} label={text.category} />
       ) : (
-        <CellText className={text.transfer ? 'text-text-muted' : ''}>{text.category}</CellText>
+        <CellText className={text.transfer ? 'text-text-muted' : ''} data-tooltip={text.parts}>
+          {text.category}
+        </CellText>
       )}
       {narrow ? null : edit ? (
         text.transfer ? (
@@ -118,7 +125,12 @@ export function TransactionTableRow({ transaction: t, names, accountChosen, date
       ) : (
         <CellText className="text-label text-text-secondary">{text.account}</CellText>
       )}
-      {edit && !text.split ? (
+      {edit && text.split ? (
+        // A split's amount is changed with its lines, in the panel
+        <CellButton align="end" aria-label={`Amount: ${moneyText(t.amount, { signed: true })}, split`} onClick={() => edit.openDetails(t)}>
+          {amount}
+        </CellButton>
+      ) : edit ? (
         <AmountCell transaction={t} editor={edit}>
           {amount}
         </AmountCell>

@@ -1,4 +1,4 @@
-import { useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react'
+import { useRef, useState, type ButtonHTMLAttributes, type HTMLAttributes, type InputHTMLAttributes } from 'react'
 
 // Text sits 10px in from the cell's edge in every state, so a column lines up with its header
 const BOX = 'flex h-8.5 w-full min-w-0 items-center rounded-md border px-2.25'
@@ -30,9 +30,9 @@ export function CellButton({ open = false, align = 'start', className, children,
 }
 
 /** A cell that can't be changed, lined up with the ones that can */
-export function CellText({ align = 'start', className, children }: { align?: 'start' | 'end'; className?: string; children: ReactNode }) {
+export function CellText({ align = 'start', className, children, ...props }: HTMLAttributes<HTMLSpanElement> & { align?: 'start' | 'end' }) {
   return (
-    <span className={`${BOX} border-transparent ${align === 'end' ? 'justify-end' : ''} ${className ?? ''}`}>
+    <span className={`${BOX} border-transparent ${align === 'end' ? 'justify-end' : ''} ${className ?? ''}`} {...props}>
       <span className="truncate">{children}</span>
     </span>
   )

@@ -19,6 +19,8 @@ export type EntryChange = {
   /** Negative for money out; only for an entry with one category */
   amount?: number
   categoryId?: string
+  /** Replaces every line, with amount as their sum */
+  lines?: EntryBody['lines']
   payee?: { id: string | null; name: string }
   notes?: string | null
 }
@@ -179,7 +181,10 @@ export function useTransactionEdits() {
     return attempt(async () => {
       const body = { ...before }
       const single = before.lines.length === 1
-      if (single && (change.amount !== undefined || change.categoryId)) {
+      if (change.lines) {
+        body.amount = change.amount ?? before.amount
+        body.lines = change.lines
+      } else if (single && (change.amount !== undefined || change.categoryId)) {
         body.amount = change.amount ?? before.amount
         body.lines = [{ categoryId: change.categoryId ?? before.lines[0].categoryId, amount: body.amount }]
       }
