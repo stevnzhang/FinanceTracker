@@ -185,6 +185,8 @@ async function seed(base) {
     await history(visa, past(back, 17), p.clothing, c.shopping, -(140 - back * 12.5));
     await history(visa, past(back, 26), p.ramen, c.travel, -(30 + (back % 3) * 60));
   }
+  // Limits to see Home's three states: over, left and nothing spent yet
+  for (const [id, amount] of [[c.restaurants, 100], [c.shopping, 200], [c.groceries, 300]]) await api('PUT', `/budgets/${id}`, { amount });
   const transfer = (from, to, date, amount) => api('POST', '/transfers', { id: randomUUID(), fromAccountId: from, toAccountId: to, date: day(date), amount, notes: null });
   await transfer(checking, savings, '2027-01-16', 500);
   await transfer(checking, visa, '2027-01-25', 200);
