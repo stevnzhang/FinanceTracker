@@ -7,11 +7,15 @@ using Microsoft.EntityFrameworkCore;
 
 namespace FinanceTracker.Api.Modules.Ledger.Features.TransactionHistory;
 
-public enum HistoryChangeKind { Added, Deleted, Restored, Date, Amount, Payee, Category, Account, From, To, Notes }
+public enum HistoryChangeKind { Added, Deleted, Restored, Date, Amount, Payee, Category, Account, From, To, Notes, Split }
 
-/// <summary>One thing a save changed; From and To hold names, dates as yyyy-MM-dd or notes, and amounts go in the amount fields</summary>
+/// <summary>One part of a split, by category name</summary>
+public sealed record HistoryLine(string? Category, decimal Amount);
+
+/// <summary>One thing a save changed; From and To hold names, dates as yyyy-MM-dd or notes, amounts go in the amount fields and a split's parts in Lines</summary>
 public sealed record HistoryChange(
-    HistoryChangeKind Kind, string? From = null, string? To = null, decimal? FromAmount = null, decimal? ToAmount = null);
+    HistoryChangeKind Kind, string? From = null, string? To = null, decimal? FromAmount = null, decimal? ToAmount = null,
+    List<HistoryLine>? Lines = null);
 
 /// <summary>One save, with everything it changed that you can see</summary>
 public sealed record HistoryEntry(DateTimeOffset ChangedAt, string Source, List<HistoryChange> Changes);
@@ -74,7 +78,14 @@ public static class TransactionHistoryEndpoints
             changes.Add(new(HistoryChangeKind.Amount, FromAmount: before.Amount, ToAmount: after.Amount));
         if (before.PayeeId != after.PayeeId)
             changes.Add(new(HistoryChangeKind.Payee, Name(before.PayeeId), Name(after.PayeeId)));
-        if (before.CategoryId != after.CategoryId)
+        if (after.Lines.Count > 1)
+        {
+            if (!before.Lines.SequenceEqual(after.Lines))
+                changes.Add(new(HistoryChangeKind.Split, Lines: [.. after.Lines.Select(l => new HistoryLine(Name(l.CategoryId), l.Amount))]));
+        }
+        else if (before.Lines.Count > 1)
+            changes.Add(new(HistoryChangeKind.Category, "Split", Name(after.CategoryId)));
+        else if (before.CategoryId != after.CategoryId)
             changes.Add(new(HistoryChangeKind.Category, Name(before.CategoryId), Name(after.CategoryId)));
         if (before.AccountId != after.AccountId)
             changes.Add(new(HistoryChangeKind.Account, Name(before.AccountId), Name(after.AccountId)));
@@ -100,15 +111,19 @@ public static class TransactionHistoryEndpoints
         return names;
     }
 
+    private sealed record ViewLine(Guid? CategoryId, decimal Amount);
+
     /// <summary>What a transaction or transfer looked like after a save, as the screens show it</summary>
     private sealed record View(
-        bool Exists, bool Deleted, DateOnly? Date, decimal? Amount, Guid? PayeeId, Guid? CategoryId,
+        bool Exists, bool Deleted, DateOnly? Date, decimal? Amount, Guid? PayeeId, List<ViewLine> Lines,
         Guid? AccountId, Guid? FromId, Guid? ToId, string? Notes)
     {
-        public static readonly View None = new(false, false, null, null, null, null, null, null, null, null);
+        public static readonly View None = new(false, false, null, null, null, [], null, null, null, null);
+
+        public Guid? CategoryId => Lines.Count > 0 ? Lines[0].CategoryId : null;
 
         public IEnumerable<Guid> Ids() =>
-            new[] { PayeeId, CategoryId, AccountId, FromId, ToId }.Where(id => id is not null).Select(id => id!.Value);
+            Lines.Select(l => l.CategoryId).Concat([PayeeId, AccountId, FromId, ToId]).Where(id => id is not null).Select(id => id!.Value);
     }
 
     /// <summary>Rebuilds each record's fields from the change log, one save at a time</summary>
@@ -148,17 +163,17 @@ public static class TransactionHistoryEndpoints
             {
                 var otherId = Id(first.Fields, nameof(Transaction.TransferAccountId));
                 var (from, to) = amount < 0 ? (accountId, otherId) : (otherId, accountId);
-                return new(true, deleted, date, amount is { } a ? Math.Abs(a) : null, null, null, null, from, to, notes);
+                return new(true, deleted, date, amount is { } a ? Math.Abs(a) : null, null, [], null, from, to, notes);
             }
 
             var deletedAt = Get(first.Fields, nameof(Record.DeletedAt));
-            var category = _fields
+            var lines = _fields
                 .Where(f => !transactionIds.Contains(f.Key) && Id(f.Value, nameof(TransactionLine.TransactionId)) == first.Id)
                 .Where(f => Get(f.Value, nameof(Record.DeletedAt)) == deletedAt)
                 .OrderBy(f => int.Parse(Get(f.Value, nameof(TransactionLine.Position)) ?? "0", CultureInfo.InvariantCulture))
-                .Select(f => Id(f.Value, nameof(TransactionLine.CategoryId)))
-                .FirstOrDefault();
-            return new(true, deleted, date, amount, Id(first.Fields, nameof(Transaction.PayeeId)), category, accountId, null, null, notes);
+                .Select(f => new ViewLine(Id(f.Value, nameof(TransactionLine.CategoryId)), Amount(f.Value, nameof(TransactionLine.Amount)) ?? 0))
+                .ToList();
+            return new(true, deleted, date, amount, Id(first.Fields, nameof(Transaction.PayeeId)), lines, accountId, null, null, notes);
         }
 
         private static string? Get(Dictionary<string, string?> fields, string name) => fields.GetValueOrDefault(name);

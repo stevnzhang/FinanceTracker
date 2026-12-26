@@ -3891,6 +3891,15 @@
               "number"
             ],
             "format": "double"
+          },
+          "lines": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/HistoryLine"
+            }
           }
         }
       },
@@ -3906,7 +3915,8 @@
           "Account",
           "From",
           "To",
-          "Notes"
+          "Notes",
+          "Split"
         ]
       },
       "HistoryEntry": {
@@ -3929,6 +3939,25 @@
             "items": {
               "$ref": "#/components/schemas/HistoryChange"
             }
+          }
+        }
+      },
+      "HistoryLine": {
+        "required": [
+          "category",
+          "amount"
+        ],
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "amount": {
+            "type": "number",
+            "format": "double"
           }
         }
       },

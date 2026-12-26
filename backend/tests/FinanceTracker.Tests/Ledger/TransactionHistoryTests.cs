@@ -11,6 +11,29 @@ namespace FinanceTracker.Tests.Ledger;
 public class TransactionHistoryTests(ApiFixture fixture)
 {
     [Fact]
+    public async Task History_shows_a_split_being_made_changed_and_removed()
+    {
+        using var api = await fixture.CreateSignedInBrowserAsync();
+        var account = await api.CreateAccountAsync();
+        var (groceries, shopping) = (await api.CategoryAsync("Groceries"), await api.CategoryAsync("Shopping"));
+        var created = await api.CreateTransactionAsync(LedgerApi.NewTransaction(account.Id, -80.00m, groceries.Id));
+        async Task Put(params (Guid Category, decimal Amount)[] lines) =>
+            await api.SendOkAsync<TransactionResponse>(HttpMethod.Put, $"/api/transactions/{created.Id}",
+                created.ToUpdate() with { Lines = [.. lines.Select(l => new FinanceTracker.Api.Modules.Ledger.Domain.LineInput(l.Category, l.Amount))] });
+
+        await Put((groceries.Id, -50.00m), (shopping.Id, -30.00m));
+        await Put((groceries.Id, -55.00m), (shopping.Id, -25.00m));
+        await Put((shopping.Id, -80.00m));
+
+        var history = await HistoryAsync(api, created.Id);
+
+        Assert.Equal([[K.Category], [K.Split], [K.Split], [K.Added]], history.Select(e => e.Changes.Select(c => c.Kind).ToArray()));
+        Assert.Equal(("Split", "Shopping"), (history[0].Changes[0].From, history[0].Changes[0].To));
+        Assert.Equal([new HistoryLine("Groceries", -55.00m), new HistoryLine("Shopping", -25.00m)], history[1].Changes[0].Lines!);
+        Assert.Equal([new HistoryLine("Groceries", -50.00m), new HistoryLine("Shopping", -30.00m)], history[2].Changes[0].Lines!);
+    }
+
+    [Fact]
     public async Task History_lists_each_save_newest_first_with_names_and_amounts()
     {
         using var api = await fixture.CreateSignedInBrowserAsync();

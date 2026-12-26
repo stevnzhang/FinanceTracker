@@ -22,6 +22,8 @@ import { PayeeField } from '../quick-add/PayeeField'
 import { TransferFields } from '../quick-add/TransferFields'
 import { payeeNamed, useAccountChoices } from '../quick-add/useQuickAddData'
 import { rowLabel } from './rowText'
+import { linesOf, requestLines, sameLines, splitProblem, startSplit, toCents, type SplitLine } from './split'
+import { SplitEditor } from './SplitEditor'
 import { TransactionHistory } from './TransactionHistory'
 import type { RowNames } from './TransactionRow'
 import { transferBody, type EntryChange, type TransactionEdits, type TransferChange } from './useTransactionEdits'
@@ -43,14 +45,15 @@ export function EditTransaction({ transaction: t, names, edits, onClose }: EditT
   const payees = usePayees()
 
   const transfer = t.transferGroupId !== null
-  const split = t.lines.length > 1
+  const wasSplit = t.lines.length > 1
   const sides = transfer ? transferBody(t) : null
-  const current = split ? null : (t.lines[0]?.categoryId ?? null)
+  const current = wasSplit ? null : (t.lines[0]?.categoryId ?? null)
 
   const [sign, setSign] = useState<'out' | 'in'>(t.amount < 0 ? 'out' : 'in')
   const [amount, setAmount] = useState(Math.abs(t.amount).toFixed(2))
   const [payee, setPayee] = useState({ name: (t.payeeId && names.payees.get(t.payeeId)?.name) || '', id: t.payeeId })
   const [categoryId, setCategoryId] = useState(current)
+  const [lines, setLines] = useState<SplitLine[] | null>(() => (wasSplit ? linesOf(t) : null))
   const [accountId, setAccountId] = useState(t.accountId)
   const [fromId, setFromId] = useState(sides?.fromAccountId ?? '')
   const [toId, setToId] = useState(sides?.toAccountId ?? '')
@@ -78,7 +81,10 @@ export function EditTransaction({ transaction: t, names, edits, onClose }: EditT
 
   const value = amountValue(amount)
   const signed = value === null ? null : sign === 'out' ? -value : value
-  const ready = transfer ? fromId !== '' && toId !== '' && fromId !== toId : payee.name.trim() !== '' && (split || categoryId !== null)
+  const total = toCents(amount)
+  const direction = sign === 'out' ? -1 : 1
+  const categorized = lines ? splitProblem(lines, total) === null : categoryId !== null
+  const ready = transfer ? fromId !== '' && toId !== '' && fromId !== toId : payee.name.trim() !== '' && categorized
   const canSave = value !== null && ready && !busy
 
   const cancel = () => {
@@ -104,12 +110,20 @@ export function EditTransaction({ transaction: t, names, edits, onClose }: EditT
       const name = payee.name.trim()
       const payeeId = payee.id ?? payeeNamed(payees.data ?? [], name)?.id ?? null
       if (payeeId === null || payeeId !== t.payeeId) change.payee = { id: payeeId, name }
-      if (!split && signed !== t.amount) change.amount = signed
-      if (!split && categoryId !== null && categoryId !== current) change.categoryId = categoryId
+      if (lines || wasSplit) {
+        const next = lines ? requestLines(lines, total, direction) : [{ categoryId: categoryId ?? '', amount: signed }]
+        if (signed !== t.amount || !sameLines(t, next)) {
+          change.amount = signed
+          change.lines = next
+        }
+      } else {
+        if (signed !== t.amount) change.amount = signed
+        if (categoryId !== null && categoryId !== current) change.categoryId = categoryId
+      }
       if (accountId !== t.accountId) change.accountId = accountId
       if (date !== t.date) change.date = date
       if (notes !== t.notes) change.notes = notes
-      if (Object.keys(change).length) saving = edits.changeEntry(t, change, `Saved ${name} ${moneyText(split ? t.amount : signed, { signed: true })}`)
+      if (Object.keys(change).length) saving = edits.changeEntry(t, change, `Saved ${name} ${moneyText(signed, { signed: true })}`)
     }
     if (!saving) return onClose()
     setBusy(true)
@@ -138,7 +152,7 @@ export function EditTransaction({ transaction: t, names, edits, onClose }: EditT
     </div>
   ) : (
     <form id={formId} onSubmit={save} className="flex flex-col gap-4">
-      {!transfer && !split && (
+      {!transfer && (
         <SegmentedControl
           label="Money direction"
           options={[
@@ -156,10 +170,8 @@ export function EditTransaction({ transaction: t, names, edits, onClose }: EditT
           value={amount}
           onChange={setAmount}
           sign={transfer ? '' : sign === 'out' ? '−' : '+'}
-          disabled={split}
           className={transfer ? 'text-transfer-ink' : sign === 'in' ? 'text-accent' : ''}
         />
-        {split && <span className="text-caption text-text-muted">Split across categories</span>}
       </div>
 
       {transfer && (
@@ -187,28 +199,57 @@ export function EditTransaction({ transaction: t, names, edits, onClose }: EditT
                 setPayee({ name: p.name, id: p.id })
                 // An existing payee brings its usual category, which can still be changed
                 const usual = usable.find((c) => c.id === p.defaultCategoryId && !c.archived)
-                if (usual && !split) setCategoryId(usual.id)
+                if (usual && !wasSplit && !lines) setCategoryId(usual.id)
               }}
               payees={payees.data ?? []}
               frequent={[]}
               categoryName={(id) => all.find((c) => c.id === id)?.name}
               desktop={false}
             />
-            <button
-              type="button"
-              aria-expanded={picking}
-              disabled={split}
-              onClick={() => setPicking(!picking)}
-              className={FORM_ROW + ' w-full cursor-pointer text-left disabled:cursor-default'}
-            >
-              <span className={FORM_ROW_LABEL}>Category</span>
-              <span className="flex min-w-0 flex-1 items-center gap-2 border border-transparent px-4 text-field">
-                {category && <CategoryIcon icon={iconOf(category)} kind={category.kind === 'Income' ? 'income' : 'expense'} size="menu" />}
-                <span className={'min-w-0 flex-1 truncate ' + (category || split ? '' : 'text-text-muted')}>{split ? 'Split' : (category?.name ?? 'Pick a category')}</span>
-                {!split && <Icon name="chevronDown" size={18} className={'text-chevron transition-transform ' + (picking ? 'rotate-180' : '')} />}
-              </span>
-            </button>
-            {picking && (
+            {lines ? (
+              <div className="flex flex-col gap-2 px-3.5 py-3">
+                <span className="text-body text-text-muted">Split</span>
+                <SplitEditor
+                  transaction={t}
+                  lines={lines}
+                  total={total}
+                  direction={direction}
+                  onChange={(next) => {
+                    if (next.length > 1) return setLines(next)
+                    setCategoryId(next[0].categoryId)
+                    setLines(null)
+                    setPicking(false)
+                  }}
+                />
+              </div>
+            ) : (
+              <div className={FORM_ROW}>
+                <button
+                  type="button"
+                  aria-expanded={picking}
+                  onClick={() => setPicking(!picking)}
+                  className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 self-stretch text-left"
+                >
+                  <span className={FORM_ROW_LABEL}>Category</span>
+                  <span className="flex min-w-0 flex-1 items-center gap-2 border border-transparent px-4 text-field">
+                    {category && <CategoryIcon icon={iconOf(category)} kind={category.kind === 'Income' ? 'income' : 'expense'} size="menu" />}
+                    <span className={'min-w-0 flex-1 truncate ' + (category ? '' : 'text-text-muted')}>{category?.name ?? 'Pick a category'}</span>
+                    <Icon name="chevronDown" size={18} className={'text-chevron transition-transform ' + (picking ? 'rotate-180' : '')} />
+                  </span>
+                </button>
+                <Button
+                  variant="quiet"
+                  size="small"
+                  onClick={() => {
+                    setLines(startSplit(categoryId, amount))
+                    setPicking(false)
+                  }}
+                >
+                  Split
+                </Button>
+              </div>
+            )}
+            {picking && !lines && (
               <div className="px-3.5 py-3">
                 <CategoryGrid
                   hideLabel

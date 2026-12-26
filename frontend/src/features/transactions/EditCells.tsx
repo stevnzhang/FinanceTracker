@@ -25,6 +25,8 @@ export type RowEditor = {
   transferAccounts: PickerOption<string>[]
   accountName: (id: string) => string
   today: string
+  /** Opens the details panel, with a split started if asked */
+  openDetails: (t: Transaction, startSplit?: boolean) => void
 }
 
 type CellProps = { transaction: Transaction; editor: RowEditor }
@@ -129,7 +131,9 @@ export function PayeeInput({ initial, payees, onDone }: PayeeInputProps) {
   )
 }
 
-/** Category: a list of your categories, spending then income */
+const SPLIT = 'split'
+
+/** Category: a list of your categories, spending then income, then Split… */
 export function CategoryCell({ transaction: t, editor, label }: CellProps & { label: string }) {
   const [open, setOpen] = useState(false)
   const current = t.lines[0]?.categoryId ?? null
@@ -143,12 +147,13 @@ export function CategoryCell({ transaction: t, editor, label }: CellProps & { la
       {open && (
         <GroupedList
           label="Category"
-          groups={editor.categories}
+          groups={[...editor.categories, { options: [{ value: SPLIT, label: 'Split…' }] }]}
           value={current}
           onClose={() => setOpen(false)}
           onPick={(id) => {
             setOpen(false)
-            if (id && id !== current) void editor.edits.changeEntry(t, { categoryId: id }, `Changed category to ${name(id)}`)
+            if (id === SPLIT) editor.openDetails(t, true)
+            else if (id && id !== current) void editor.edits.changeEntry(t, { categoryId: id }, `Changed category to ${name(id)}`)
           }}
         />
       )}

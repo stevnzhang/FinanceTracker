@@ -1,8 +1,10 @@
 import { useEffect, useId, useState, type FormEvent } from 'react'
+import { AmountInput } from '../../design/AmountInput'
 import { Button } from '../../design/Button'
 import { CategoryIcon } from '../../design/CategoryIcon'
 import { DatePicker } from '../../design/DatePicker'
 import { entryDate } from '../../design/dates'
+import { iconOf } from '../../design/icons'
 import { Field, Input } from '../../design/Input'
 import { DROPDOWN_BUTTON } from '../../design/Menu'
 import { Money } from '../../design/Money'
@@ -12,6 +14,8 @@ import { useToday } from '../ledger/useLedger'
 import { TransferFields } from '../quick-add/TransferFields'
 import { useAccountChoices } from '../quick-add/useQuickAddData'
 import { describe, type RowNames } from './rowText'
+import { linesOf, requestLines, sameLines, splitProblem, startSplit, toCents, type SplitLine } from './split'
+import { SplitEditor } from './SplitEditor'
 import { TransactionHistory } from './TransactionHistory'
 import { transferBody, type EntryChange, type TransactionEdits, type TransferChange } from './useTransactionEdits'
 import type { Transaction } from './useTransactions'
@@ -22,13 +26,15 @@ type DetailsPanelProps = {
   names: RowNames
   edits: TransactionEdits
   onClose: () => void
+  /** Opens with the category already split in two */
+  startSplit?: boolean
 }
 
 /**
  * Desktop: a transaction's date, account, notes and history beside the list. Changes wait for Save, like the phone's edit screen;
  * a field left alone follows the row, so a change made in the row meanwhile is never undone
  */
-export function DetailsPanel({ transaction: t, names, edits, onClose }: DetailsPanelProps) {
+export function DetailsPanel({ transaction: t, names, edits, onClose, startSplit: splitting = false }: DetailsPanelProps) {
   const formId = useId()
   const titleId = useId()
   const today = useToday()
@@ -42,6 +48,18 @@ export function DetailsPanel({ transaction: t, names, edits, onClose }: DetailsP
   const [toId, setToId] = useState<string | null>(null)
   const [note, setNote] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  // Untouched, the lines and amount follow the row like the other fields
+  const [draft, setDraft] = useState<SplitLine[] | null>(() =>
+    splitting && t.lines.length === 1 ? startSplit(t.lines[0].categoryId, Math.abs(t.amount).toFixed(2)) : null,
+  )
+  const [typed, setTyped] = useState<string | null>(null)
+
+  const lines = draft ?? linesOf(t)
+  const amount = typed ?? Math.abs(t.amount).toFixed(2)
+  const total = toCents(amount)
+  const direction = t.amount < 0 ? -1 : 1
+  const split = lines.length > 1
+  const category = names.categories.get(lines[0]?.categoryId ?? '')
 
   const shown = {
     date: date ?? t.date,
@@ -58,8 +76,18 @@ export function DetailsPanel({ transaction: t, names, edits, onClose }: DetailsP
     if (shown.fromId !== sides.fromAccountId) move.fromAccountId = shown.fromId
     if (shown.toId !== sides.toAccountId) move.toAccountId = shown.toId
   } else if (shown.accountId !== t.accountId) entry.accountId = shown.accountId
+  if (!sides && (draft || typed !== null)) {
+    const next = requestLines(lines, total, direction)
+    const signed = (direction * total) / 100
+    if (signed !== t.amount || !sameLines(t, next)) {
+      entry.lines = next
+      entry.amount = signed
+    }
+  }
   const changed = Object.keys(sides ? move : entry).length > 0
-  const valid = !sides || (shown.fromId !== '' && shown.toId !== '' && shown.fromId !== shown.toId)
+  const valid = sides
+    ? shown.fromId !== '' && shown.toId !== '' && shown.fromId !== shown.toId
+    : !entry.lines || (total > 0 && (!split || splitProblem(lines, total) === null))
 
   // Esc closes like Cancel, unless a list or calendar inside is open
   useEffect(() => {
@@ -111,9 +139,37 @@ export function DetailsPanel({ transaction: t, names, edits, onClose }: DetailsP
         <CloseButton onClick={cancel} />
       </header>
       <form id={formId} onSubmit={save} className="flex min-h-0 flex-auto flex-col gap-3.5 overflow-y-auto px-5 pb-5">
-        <span className="text-figure font-bold tracking-tight">
-          {text.transfer ? <Money amount={Math.abs(t.amount)} transfer /> : <Money amount={t.amount} signed transfer={text.neutral} />}
-        </span>
+        {split || text.split ? (
+          <Field label="Amount">
+            <AmountInput
+              size="field"
+              aria-label="Amount"
+              value={amount}
+              onChange={(value) => value !== amount && setTyped(value)}
+              sign={direction < 0 ? '−' : '+'}
+            />
+          </Field>
+        ) : (
+          <span className="text-figure font-bold tracking-tight">
+            {text.transfer ? <Money amount={Math.abs(t.amount)} transfer /> : <Money amount={t.amount} signed transfer={text.neutral} />}
+          </span>
+        )}
+        {!sides && (
+          <div className="flex flex-col gap-1.5 text-label text-text-muted">
+            <span className="font-medium">{split ? 'Split' : 'Category'}</span>
+            {split ? (
+              <SplitEditor transaction={t} lines={lines} total={total} direction={direction} onChange={setDraft} />
+            ) : (
+              <span className="flex items-center gap-2 text-body text-text">
+                {category && <CategoryIcon icon={iconOf(category)} kind={category.kind === 'Income' ? 'income' : 'expense'} size="menu" />}
+                <span className="min-w-0 flex-1 truncate">{category?.name ?? 'Uncategorized'}</span>
+                <Button variant="quiet" size="small" onClick={() => setDraft(startSplit(lines[0].categoryId, amount))}>
+                  Split
+                </Button>
+              </span>
+            )}
+          </div>
+        )}
         <Field label="Date">
           <DatePicker title="Date" value={shown.date} today={today} onChange={setDate}>
             {(trigger) => (
