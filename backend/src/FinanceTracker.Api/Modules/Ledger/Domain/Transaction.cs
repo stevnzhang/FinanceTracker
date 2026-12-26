@@ -124,6 +124,14 @@ public sealed partial class Transaction : Record
         SetSingleLine(transfer.Id);
     }
 
+    /// <summary>The side an account gets for a transfer that only the other account recorded, waiting for its bank</summary>
+    internal Transaction OtherSide(Account account, Account own, Category transfer, int nextDayOrder)
+    {
+        var side = NewTransferLeg(TransferGroupId!.Value);
+        side.SetTransferLeg(account, own, Date, -Amount, Notes, transfer, nextDayOrder);
+        return side;
+    }
+
     /// <summary>Used when its payee is merged into another</summary>
     public void MoveToPayee(Payee into) => PayeeId = into.Id;
 

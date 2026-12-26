@@ -100,6 +100,7 @@ public static class AccountEndpoints
         var current = (await LedgerQueries.OpeningBalancesAsync(db, [id])).GetValueOrDefault(id);
         var openingId = current?.Id ?? Guid.Empty;
         var hasTransactions = await db.Set<Transaction>().AnyAsync(t => t.AccountId == id && t.Id != openingId);
+        var startsTracking = account.TrackedBy == TrackedBy.Balance && request.TrackedBy == TrackedBy.Transactions;
         account.Update(new AccountDetails(request.Name, request.Type, request.Class, request.Institution,
             request.CountsAsSaving, request.ManualOnly, request.TrackedBy, request.LastFour), hasTransactions);
 
@@ -115,6 +116,8 @@ public static class AccountEndpoints
                 await LedgerQueries.BuiltInCategoryAsync(db, CategoryRole.OpeningBalance),
                 await LedgerQueries.NextDayOrderAsync(db, opening.Date));
             db.Add(current);
+            if (startsTracking)
+                await AddPastTransfersAsync(db, account, current);
         }
         else
         {
@@ -122,6 +125,25 @@ public static class AccountEndpoints
         }
         await db.SaveChangesAsync();
         return TypedResults.Ok(await ResponseAsync(db, account));
+    }
+
+    // The entered balance already holds every transfer up to its date, so those come off the opening balance
+    private static async Task AddPastTransfersAsync(AppDbContext db, Account account, Transaction opening)
+    {
+        var others = await db.Set<Transaction>().Where(t => t.TransferAccountId == account.Id && !t.IsWaiting)
+            .OrderBy(t => t.Date).ThenBy(t => t.DayOrder).ThenBy(t => t.CreatedAt).ToListAsync();
+        var added = new List<Transaction>();
+        foreach (var other in others)
+            added.Add(await LedgerQueries.AddOtherSideAsync(db, other, account));
+
+        var held = added.Where(t => t.Date <= opening.Date).ToList();
+        if (held.Count == 0)
+            return;
+        var (oldest, sum) = (held.Min(t => t.Date), held.Sum(t => t.Amount));
+        if (oldest < opening.Date)
+            opening.StartBeforeHistory(account, oldest, sum, await LedgerQueries.NextDayOrderWithPendingAsync(db, oldest.AddDays(-1)));
+        else
+            opening.UpdateOpeningBalance(account, new OpeningBalance(opening.Amount - sum, opening.Date), opening.DayOrder);
     }
 
     /// <summary>Saves the order you put the open accounts in; a list that isn't exactly those accounts is refused, as it is out of date</summary>

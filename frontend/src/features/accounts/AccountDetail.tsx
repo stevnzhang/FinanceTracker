@@ -14,7 +14,7 @@ import { useIsDesktop } from '../../design/useIsDesktop'
 import { useToast } from '../../design/useToast'
 import { useAccountImports, useImportActions, useImportFormats } from '../import/useImport'
 import { useCategories, usePayees, useTimeZone, useToday } from '../ledger/useLedger'
-import { AdjustRow, DesktopDetailRows, PhoneDetailsRow, StartFixRow } from './AccountEditing'
+import { AdjustRow, canTrack, DesktopDetailRows, PhoneDetailsRow, StartFixRow, TrackRow } from './AccountEditing'
 import { accountKind, mask, typeIcon, type Account } from './accountTypes'
 import { useAccountActions, useRecentTransactions } from './useAccountData'
 
@@ -84,7 +84,7 @@ export function AccountDetail({ account: a, balance, accounts, run }: DetailProp
         />
         <div className="overflow-hidden rounded-lg border border-border bg-surface md:overflow-visible md:rounded-none md:border-0">
           {tab === 'activity' ? (
-            <RecentActivity account={a} accounts={accounts} />
+            <RecentActivity key={a.id} account={a} accounts={accounts} run={run} />
           ) : tab === 'imports' ? (
             <AccountImports account={a} run={run} />
           ) : (
@@ -96,12 +96,13 @@ export function AccountDetail({ account: a, balance, accounts, run }: DetailProp
   )
 }
 
-function RecentActivity({ account: a, accounts }: { account: Account; accounts: Account[] }) {
+function RecentActivity({ account: a, accounts, run }: { account: Account; accounts: Account[]; run: Run }) {
   const today = useToday()
   const recent = useRecentTransactions(a.id, today)
   const payees = usePayees()
   const categories = useCategories()
 
+  if (canTrack(a)) return <TrackRow account={a} run={run} />
   if (a.trackedBy === 'Balance')
     return <p className="px-3.5 py-4 text-body text-text-muted md:px-0">{a.name} is tracked by its balance, which comes later.</p>
   if (recent.isError || payees.isError || categories.isError)
@@ -245,6 +246,7 @@ function AccountSettings({ account: a, balance, run }: { account: Account; balan
   return (
     <div className="flex flex-col">
       {desktop ? <DesktopDetailRows account={a} run={run} /> : <PhoneDetailsRow account={a} run={run} />}
+      <TrackRow key={a.id} account={a} run={run} />
       <StartFixRow account={a} run={run} />
       {balance !== null && <AdjustRow account={a} balance={balance} run={run} desktop={desktop} />}
       <label className={SETTINGS_ROW + ' cursor-pointer'}>

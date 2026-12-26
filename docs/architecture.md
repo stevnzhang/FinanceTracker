@@ -46,7 +46,7 @@ Code is grouped by **what the user does**, not by layer: one feature = one folde
 
 | Area | Backend | Frontend | Tests |
 |---|---|---|---|
-| Accounts | `Modules/Ledger/Features/ManageAccounts`; balances in `Modules/Reporting/Features/AccountBalances` | `features/accounts` (`AccountsPage`, `AccountDetail`, `AddAccountDialog`) | `Ledger/AccountTests`, `Reporting/ReportTests` |
+| Accounts | `Modules/Ledger/Features/ManageAccounts`; balances in `Modules/Reporting/Features/AccountBalances` | `features/accounts` (`AccountsPage`, `AccountDetail`, `AddAccountDialog`) | `Ledger/AccountTests`, `Ingestion/SavingsTrackingTests`, `Reporting/ReportTests` |
 | Categories, payees, bank names | `Modules/Ledger/Features/ManageCategories`, `ManagePayees`; `Domain/Category.cs`, `Payee.cs`, `PayeeBankName.cs` | `features/settings` (`SettingsPage` frame, one file per section) | `Ledger/CategoryTests`, `PayeeTests` |
 | Transactions: add, edit, delete, restore, move | `Modules/Ledger/Features/ManageTransactions`; `Domain/Transaction.cs` and its `Transaction.*.cs` parts, `Money.cs` | `features/transactions` (`EditCells`, `EditTransaction` phone screen, `DetailsPanel`, `useTransactionEdits`, `useRowDrag`) | `Ledger/TransactionTests`, `RestoreTests`, `LedgerDatabaseTests` |
 | Transfers | `Modules/Ledger/Features/ManageTransfers`; `Domain/Transfer.cs` | `features/quick-add/TransferFields`, `features/transactions` | `Ledger/TransferTests` |

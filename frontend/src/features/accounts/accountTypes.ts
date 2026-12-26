@@ -33,7 +33,7 @@ export type TypeChoice = {
 export const TYPE_CHOICES: TypeChoice[] = [
   { type: 'Checking', class: 'Asset', trackedBy: 'Transactions', countsAsSaving: false, placeholder: 'e.g. Chase Checking' },
   { type: 'CreditCard', class: 'Liability', trackedBy: 'Transactions', countsAsSaving: false, placeholder: 'e.g. Visa' },
-  { type: 'Savings', class: 'Asset', trackedBy: 'Balance', countsAsSaving: true, placeholder: 'e.g. High-yield savings' },
+  { type: 'Savings', class: 'Asset', trackedBy: 'Transactions', countsAsSaving: true, placeholder: 'e.g. High-yield savings' },
   { type: 'Cash', class: 'Asset', trackedBy: 'Transactions', countsAsSaving: false, placeholder: 'e.g. Wallet' },
   { type: 'PaymentApp', class: 'Asset', trackedBy: 'Transactions', countsAsSaving: false, placeholder: 'e.g. Venmo' },
   { type: 'Brokerage', class: 'Asset', trackedBy: 'Balance', countsAsSaving: true, placeholder: 'e.g. Robinhood' },

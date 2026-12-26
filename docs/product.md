@@ -64,7 +64,7 @@ MoSCoW applies to the **budgeting release**. Every feature has a stable ID; test
 
 | ID | Feature |
 |---|---|
-| F-ACC-02 | Savings account on Accounts: its own balance, CSV import, "counts as saving" on by default. **First thing after v1** (D91) |
+| F-ACC-02 | Savings account on Accounts: its own balance, CSV import, "counts as saving" on by default; one tracked by its balance starts with **Track transactions** (R44, D260). **First thing after v1** (D91) |
 | F-RCR-01 | Recurring transactions and transfers: schedules (rent, paycheck, savings transfer, subscriptions), upcoming list, auto-match when the real transaction arrives |
 | F-RCR-02 | Recurring and subscription detection: suggests schedules from history |
 | F-BUD-01 | Monthly category budgets: a limit per category, spent vs. remaining on the dashboard. Added once v1 has a few months of real data to base limits on |

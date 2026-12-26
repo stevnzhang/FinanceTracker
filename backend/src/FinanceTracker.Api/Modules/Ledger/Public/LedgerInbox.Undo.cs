@@ -18,10 +18,22 @@ public sealed partial class LedgerInbox
         var reviewed = receipt.TransactionIds.Select(transactions.GetValueOrDefault).OfType<Transaction>().Where(t => !t.IsWaiting).ToList();
         if (reviewed.Count == 0)
             return [];
+
+        // A review with no other side may have one now, added when that account started being tracked, so it goes as a created one
+        var oneSided = receipt.Transfers.Where(t => t.OtherTransactionId == null).Select(t => t.TransactionId).ToHashSet();
+        var groups = reviewed.Where(t => oneSided.Contains(t.Id) && t.IsTransfer).Select(t => t.TransferGroupId!.Value).ToList();
+        var since = await db.Set<Transaction>().Include(t => t.AllLines)
+            .Where(t => t.TransferGroupId != null && groups.Contains(t.TransferGroupId.Value) && !wanted.Contains(t.Id)).ToListAsync(ct);
+        foreach (var side in since)
+            transactions[side.Id] = side;
+        var reviewedSides = receipt.Transfers.Select(t =>
+            t.OtherTransactionId is null && since.Find(s => s.TransferGroupId == transactions.GetValueOrDefault(t.TransactionId)?.TransferGroupId) is { } side
+                ? t with { OtherTransactionId = side.Id, Created = true }
+                : t).ToList();
         await LedgerQueries.RefuseArchivedAsync(db, transactions.Values, ct);
 
         var takenBack = new List<Guid>();
-        foreach (var transfer in receipt.Transfers)
+        foreach (var transfer in reviewedSides)
         {
             if (!transactions.TryGetValue(transfer.TransactionId, out var own) || own.IsWaiting || !own.IsTransfer)
                 continue;

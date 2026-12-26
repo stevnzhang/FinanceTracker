@@ -121,6 +121,9 @@ public static class TransferEndpoints
             leg.RestoreLeg(accounts.GetValueOrDefault(leg.AccountId) ?? throw new LedgerRuleException("id", "Its account was deleted"));
         foreach (var day in legs.GroupBy(l => l.Date))
             await LedgerQueries.PutBackAsync(db, day.ToList());
+        // The other account may have started being tracked since the delete
+        if (legs is [var only] && await db.Set<Account>().FindAsync(only.TransferAccountId) is { TrackedBy: TrackedBy.Transactions } other)
+            legs.Add(await LedgerQueries.AddOtherSideAsync(db, only, other));
         await db.SaveChangesAsync();
         return TypedResults.Ok(TransferResponse.From(id, legs));
     }

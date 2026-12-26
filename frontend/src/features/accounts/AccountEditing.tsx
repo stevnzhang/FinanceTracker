@@ -3,14 +3,16 @@ import { AmountInput } from '../../design/AmountInput'
 import { finishedAmount, typedAmount } from '../../design/amount'
 import { Button } from '../../design/Button'
 import { DatePicker } from '../../design/DatePicker'
-import { addDays, shortDay } from '../../design/dates'
+import { addDays, entryDate, shortDay } from '../../design/dates'
+import { Dialog } from '../../design/Dialog'
 import { CELL_INPUT, CellButton, CellInput, CellText } from '../../design/EditableCell'
 import { FullScreen } from '../../design/FullScreen'
 import { Input } from '../../design/Input'
-import { DROPDOWN_BUTTON_QUIET } from '../../design/Menu'
+import { DROPDOWN_BUTTON, DROPDOWN_BUTTON_QUIET } from '../../design/Menu'
 import { Money } from '../../design/Money'
 import { moneyText } from '../../design/moneyText'
 import { FORM_ROW, FORM_ROW_LABEL_WIDE, FORM_ROWS, SETTINGS_ROW } from '../../design/patterns'
+import { useIsDesktop } from '../../design/useIsDesktop'
 import { useToast } from '../../design/useToast'
 import { useToday } from '../ledger/useLedger'
 import type { Account } from './accountTypes'
@@ -263,6 +265,136 @@ export function StartFixRow({ account: a, run }: Props) {
         Start {shortDay(addDays(oldest, -1), today)}
       </Button>
     </div>
+  )
+}
+
+/** Only savings can move from balance to transaction tracking for now */
+export const canTrack = (a: Account) => a.type === 'Savings' && !tracked(a) && !a.archived
+
+/** Starts tracking a savings account by its transactions, asking first when past transfers make it permanent */
+export function TrackRow({ account: a, run }: Props) {
+  const actions = useAccountActions()
+  const toast = useToast()
+  const today = useToday()
+  const desktop = useIsDesktop()
+  const [draft, setDraft] = useState<string | null>(null)
+  const [date, setDate] = useState(today)
+  const [asking, setAsking] = useState(false)
+  if (!canTrack(a)) return null
+
+  const balance = draft === null ? null : typedBalance(draft)
+  const open = () => {
+    setDraft('')
+    setDate(today)
+  }
+  const start = async () => {
+    setAsking(false)
+    if (balance === null) return
+    if (await run(() => actions.update(a, { trackedBy: 'Transactions', openingBalance: balance, openingDate: date }))) {
+      setDraft(null)
+      // Past transfers added to it can't be taken back, so only an account without any offers Undo
+      if (!a.hasHistory) toast(`${a.name} is now tracked by transactions`, () => void run(() => actions.update(a, {})))
+    }
+  }
+  const submit = () => {
+    if (balance === null) return
+    if (a.hasHistory) setAsking(true)
+    else void start()
+  }
+
+  const day = (className: string) => (
+    <DatePicker title="Starting date" value={date} today={today} max={today} align="end" onChange={setDate}>
+      {(trigger) => (
+        <button type="button" aria-label={`Starting date: ${entryDate(date, today)}`} {...trigger} className={className}>
+          <span className="min-w-0 flex-1 truncate text-right">{entryDate(date, today)}</span>
+          <span aria-hidden="true" className="text-caption text-text-faint">
+            ▾
+          </span>
+        </button>
+      )}
+    </DatePicker>
+  )
+  const row = (
+    <div className={SETTINGS_ROW + (desktop && draft !== null ? ' flex-wrap' : '')}>
+      <span className="flex flex-col gap-0.5">
+        <span className="text-text-muted">Track transactions</span>
+        {desktop && draft !== null && <span className="text-caption text-text-muted">Its balance on a day before your first import</span>}
+      </span>
+      {desktop && draft !== null ? (
+        <span className="ml-auto flex flex-wrap items-center justify-end gap-2">
+          <span className="w-32">
+            <input
+              autoFocus
+              autoComplete="off"
+              aria-label="Starting balance"
+              placeholder="0.00"
+              inputMode="decimal"
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') submit()
+                if (e.key === 'Escape') setDraft(null)
+              }}
+              className={CELL_INPUT + ' text-right tabular-nums'}
+            />
+          </span>
+          <span className="w-36">{day(DROPDOWN_BUTTON)}</span>
+          <Button variant="secondary" size="small" onClick={() => setDraft(null)}>
+            Cancel
+          </Button>
+          <Button size="small" disabled={balance === null} onClick={submit}>
+            Start
+          </Button>
+        </span>
+      ) : (
+        <Button variant="secondary" size="small" onClick={open}>
+          Start
+        </Button>
+      )}
+    </div>
+  )
+
+  return (
+    <>
+      {row}
+      {!desktop && draft !== null && (
+        <FullScreen
+          open
+          title="Track transactions"
+          onCancel={() => setDraft(null)}
+          action={
+            <Button variant="quiet" disabled={balance === null} onClick={submit}>
+              Start
+            </Button>
+          }
+        >
+          <div className="flex flex-col gap-4 pt-2">
+            <div className="flex flex-col items-center gap-2.5">
+              <span className="text-label text-text-muted">Starting balance</span>
+              <AmountInput size="big" aria-label="Starting balance" value={draft} onChange={setDraft} />
+              <span className="text-caption text-text-muted">Its balance on a day before your first import</span>
+            </div>
+            <div className={FORM_ROWS}>
+              <div className={FORM_ROW}>
+                <span className={FORM_ROW_LABEL_WIDE}>Starting date</span>
+                <span className="min-w-0 flex-1">{day(DROPDOWN_BUTTON_QUIET)}</span>
+              </div>
+            </div>
+          </div>
+        </FullScreen>
+      )}
+      <Dialog open={asking} onClose={() => setAsking(false)} title="Track transactions?">
+        <div className="flex flex-col gap-4">
+          <p className="text-body">Past transfers with {a.name} are added to it. This can't be undone.</p>
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setAsking(false)}>
+              Cancel
+            </Button>
+            <Button onClick={() => void start()}>Start tracking</Button>
+          </div>
+        </div>
+      </Dialog>
+    </>
   )
 }
 

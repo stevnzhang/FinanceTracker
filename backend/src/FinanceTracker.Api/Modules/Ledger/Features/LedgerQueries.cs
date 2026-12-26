@@ -62,6 +62,19 @@ internal static class LedgerQueries
         Transaction.PutBack(day, restored);
     }
 
+    /// <summary>Gives the account its side of a transfer that has only the other one, right after it in its day</summary>
+    public static async Task<Transaction> AddOtherSideAsync(AppDbContext db, Transaction side, Account account)
+    {
+        var added = side.OtherSide(account, (await db.Set<Account>().FindAsync(side.AccountId))!,
+            await BuiltInCategoryAsync(db, CategoryRole.Transfer), await NextDayOrderWithPendingAsync(db, side.Date));
+        db.Add(added);
+        // The local view holds what the database has plus what this change added
+        await db.Set<Transaction>().Where(t => t.Date == side.Date).LoadAsync();
+        var day = db.Set<Transaction>().Local.Where(t => t.Date == side.Date && t.DeletedAt == null).ToList();
+        Transaction.Move(day, [added], side.Date, null, side.Id);
+        return added;
+    }
+
     /// <summary>The opening balance of each listed account that has one</summary>
     public static async Task<Dictionary<Guid, Transaction>> OpeningBalancesAsync(AppDbContext db, IReadOnlyCollection<Guid> accountIds)
     {
