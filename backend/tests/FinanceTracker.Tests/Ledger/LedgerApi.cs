@@ -41,7 +41,7 @@ internal static class LedgerApi
 
     public static UpdateTransactionRequest ToUpdate(this TransactionResponse t) =>
         new(t.AccountId, t.Date, t.Amount, t.PayeeId, t.Notes, t.OriginalAmount, t.OriginalCurrency,
-            t.Lines.Select(l => new LineInput(l.CategoryId!.Value, l.Amount)).ToList());
+            t.Lines.Select(l => new LineInput(l.CategoryId, l.Amount)).ToList());
 
     public static async Task<TransactionResponse> CreateTransactionAsync(this HttpClient api, CreateTransactionRequest request) =>
         await api.SendOkAsync<TransactionResponse>(HttpMethod.Post, "/api/transactions", request);

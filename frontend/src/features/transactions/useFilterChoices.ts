@@ -6,6 +6,7 @@ import type { Filters, TypeFilter, useTransactionFilters } from './useTransactio
 const fitsType = (c: Category, type: TypeFilter | null) =>
   type === null ||
   (type === 'income' && c.kind === 'Income') ||
+  (type === 'transfers' && c.kind === 'Transfer') ||
   (c.kind === 'Expense' && (type === 'spending' || (type === 'fixed' && c.isFixed) || (type === 'flexible' && !c.isFixed)))
 
 export type SetFilters = ReturnType<typeof useTransactionFilters>['set']
@@ -18,7 +19,7 @@ export const TYPE_OPTIONS: { value: TypeFilter; label: string }[] = [
   { value: 'transfers', label: 'Transfers' },
 ]
 
-/** What the filters offer, on desktop and phone alike: Type narrows the categories, and Transfers have none */
+/** What the filters offer, on desktop and phone alike: Type narrows the categories */
 export function useFilterChoices(filters: Filters, set: SetFilters) {
   const accounts = useAccounts().data ?? []
   const categories = useCategories().data ?? []
@@ -35,6 +36,7 @@ export function useFilterChoices(filters: Filters, set: SetFilters) {
     accounts: accounts.filter((a) => !a.archived || a.id === filters.account),
     spending: of('Expense'),
     income: of('Income'),
+    neither: of('Transfer'),
     pickType,
   }
 }

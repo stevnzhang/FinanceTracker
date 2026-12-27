@@ -61,20 +61,20 @@ public sealed class LedgerMerges(AppDbContext db)
     }
 
     /// <summary>Takes the bank's date and amount into the entry and teaches its payee the bank name; refused when the entry can't take them</summary>
-    public async Task<MergeReceipt> MergeAsync(Guid entryId, DateOnly date, decimal amount, string bankName, CancellationToken ct)
+    public async Task<MergeReceipt> MergeAsync(Guid entryId, DateOnly date, decimal amount, string bankName, CancellationToken ct, bool synced = false)
     {
         var entry = await FindAsync(entryId, ct) ?? throw new LedgerRuleException("entryId", "That entry doesn't exist");
-        return await ApplyAsync(entry, await LedgerQueries.CategoriesAsync(db), date, amount, bankName, ct);
+        return await ApplyAsync(entry, await LedgerQueries.CategoriesAsync(db), date, amount, bankName, synced, ct);
     }
 
     /// <summary>Like MergeAsync, but returns null instead of refusing</summary>
-    public async Task<MergeReceipt?> TryMergeAsync(Guid entryId, DateOnly date, decimal amount, string bankName, CancellationToken ct)
+    public async Task<MergeReceipt?> TryMergeAsync(Guid entryId, DateOnly date, decimal amount, string bankName, CancellationToken ct, bool synced = false)
     {
         var categories = await LedgerQueries.CategoriesAsync(db);
         var entry = await FindAsync(entryId, ct);
         if (entry is null || entry.WhyNotMerge(categories, amount) is not null)
             return null;
-        return await ApplyAsync(entry, categories, date, amount, bankName, ct);
+        return await ApplyAsync(entry, categories, date, amount, bankName, synced, ct);
     }
 
     /// <summary>Puts the entry back as it was and, when asked, the bank name too; an entry deleted since is left alone</summary>
@@ -98,10 +98,11 @@ public sealed class LedgerMerges(AppDbContext db)
     }
 
     private async Task<MergeReceipt> ApplyAsync(
-        Transaction entry, IReadOnlyDictionary<Guid, Category> categories, DateOnly date, decimal amount, string bankName, CancellationToken ct)
+        Transaction entry, IReadOnlyDictionary<Guid, Category> categories, DateOnly date, decimal amount, string bankName, bool synced, CancellationToken ct)
     {
         var account = await db.Set<Account>().SingleAsync(a => a.Id == entry.AccountId, ct);
-        var (previousDate, previousAmount) = entry.MergeBankRecord(account, categories, date, amount, await NextDayOrderAsync(date, ct));
+        var (previousDate, previousAmount) = entry.MergeBankRecord(account, categories, date, amount, await NextDayOrderAsync(date, ct),
+            synced ? LedgerInbox.CleanBankName(bankName) : null);
         return new MergeReceipt(entry.Id, previousDate, previousAmount, await LearnAsync(entry.PayeeId, bankName, ct));
     }
 
@@ -110,6 +111,24 @@ public sealed class LedgerMerges(AppDbContext db)
 
     // Merges made before saving take places too, so entries moved to one day keep the order they were merged in
     private Task<int> NextDayOrderAsync(DateOnly date, CancellationToken ct) => LedgerQueries.NextDayOrderWithPendingAsync(db, date);
+
+    /// <summary>Remembers the payee or category you changed on a synced charge, so its next ones get them; undoing takes the category back</summary>
+    internal async Task RememberAsync(
+        Transaction charge, Guid? payeeBefore, Guid? categoryBefore, IReadOnlyDictionary<Guid, Category> categories, CancellationToken ct)
+    {
+        if (charge.PayeeId != payeeBefore)
+            await LearnAsync(charge.PayeeId, charge.BankName ?? "", ct);
+        if (charge.PayeeId is not { } payeeId || charge.Lines.Count() != 1 || charge.Lines.Single().CategoryId == categoryBefore)
+            return;
+        var payee = await db.Set<Payee>().SingleAsync(p => p.Id == payeeId, ct);
+        if (charge.Lines.Single().CategoryId is not { } id)
+        {
+            if (payee.DefaultCategoryId == categoryBefore)
+                payee.SetDefaultCategory(null);
+        }
+        else if (!payee.IsArchived && !categories[id].IsArchived)
+            payee.SetDefaultCategory(categories[id]);
+    }
 
     /// <summary>Saves the bank name on the entry's payee, taking it from another payee if needed; nothing for an entry without a payee</summary>
     private async Task<BankNameChange?> LearnAsync(Guid? payeeId, string bankName, CancellationToken ct)

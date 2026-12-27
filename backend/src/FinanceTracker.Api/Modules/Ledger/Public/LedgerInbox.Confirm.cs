@@ -8,9 +8,10 @@ public sealed partial class LedgerInbox
 {
     /// <summary>
     /// Gives each waiting import its payee and category, or makes it a transfer to or from another account, and teaches the app
-    /// the payee's bank name and usual category or transfer account
+    /// the payee's bank name and usual category or transfer account. When automatic, a line may have neither a category nor an
+    /// account, and nothing is learned about what is usual, since you didn't choose it
     /// </summary>
-    public async Task<ConfirmReceipt> ConfirmAsync(IReadOnlyList<ConfirmLine> lines, DateTimeOffset now, CancellationToken ct)
+    public async Task<ConfirmReceipt> ConfirmAsync(IReadOnlyList<ConfirmLine> lines, DateTimeOffset now, CancellationToken ct, bool automatic = false)
     {
         var ids = lines.Select(l => l.TransactionId).Distinct().ToList();
         if (ids.Count != lines.Count)
@@ -33,16 +34,16 @@ public sealed partial class LedgerInbox
         var pairedWith = new Dictionary<Guid, Guid>();
         foreach (var line in lines)
         {
-            if ((line.CategoryId is null) == (line.TransferAccountId is null))
+            if ((line.CategoryId is null) == (line.TransferAccountId is null) && !(automatic && line.CategoryId is null))
                 throw new LedgerRuleException("categoryId", "Pick a category or an account");
             var transaction = transactions.GetValueOrDefault(line.TransactionId);
             Account? other = null;
             if (line.TransferAccountId is { } otherId && !accounts.TryGetValue(otherId, out other))
                 throw new LedgerRuleException("transferAccountId", "Pick an account");
             // A transfer's other side may be reviewed in the same call; that line then only teaches
-            var isPaired = transaction is { IsWaiting: false } && other is not null
+            var isPaired = transaction is { NeedsReview: false } && other is not null
                 && pairedWith.TryGetValue(transaction.Id, out var pairedAccount) && pairedAccount == other.Id;
-            if (transaction is null || (!transaction.IsWaiting && !isPaired))
+            if (transaction is null || (!transaction.NeedsReview && !isPaired))
                 throw new LedgerRuleException("transactionId", "That transaction isn't waiting for review");
             Category? category = null;
             if (line.CategoryId is { } categoryId && !categories.TryGetValue(categoryId, out category))
@@ -57,6 +58,8 @@ public sealed partial class LedgerInbox
                 payees[payee.Name] = payee;
                 created.Add(payee.Id);
             }
+            while (automatic && payee!.MergedIntoId is { } into)
+                payee = payees.Values.First(p => p.Id == into);
             if (payee!.MergedIntoId is null)
                 payee.Restore();
             if (payee.IsArchived)
@@ -64,7 +67,10 @@ public sealed partial class LedgerInbox
             if (other is null)
             {
                 transaction.CheckCurrentAccount(accounts[transaction.AccountId]);
-                transaction.Confirm(payee, category!);
+                if (category is null)
+                    transaction.CountUncategorized(payee);
+                else
+                    transaction.Confirm(payee, category);
                 transaction.SetReviewNotes(line.Notes);
             }
             else if (isPaired)
@@ -75,7 +81,7 @@ public sealed partial class LedgerInbox
             if (!line.Teaches)
                 continue;
 
-            var changesUsual = other is null ? payee.DefaultCategoryId != category!.Id : payee.TransferAccountId != other.Id;
+            var changesUsual = !automatic && (other is null ? payee.DefaultCategoryId != category!.Id : payee.TransferAccountId != other.Id);
             if (changesUsual)
             {
                 if (!created.Contains(payee.Id))
@@ -106,8 +112,8 @@ public sealed partial class LedgerInbox
     }
 
     /// <summary>
-    /// Makes the import one side of a transfer. When the other account is tracked by transactions, its side is a waiting import
-    /// with the opposite amount within five days if there is one, else a new entry waiting for its bank
+    /// Makes the import one side of a transfer. When the other account is tracked by transactions, its side is an import that is waiting
+    /// or filed as a one-sided transfer, with the opposite amount within five days if there is one, else a new entry waiting for its bank
     /// </summary>
     private async Task<ConfirmedTransfer> ConfirmTransferAsync(
         Transaction transaction, Account other, IReadOnlyDictionary<Guid, Account> accounts, Category transferCategory,
@@ -123,7 +129,7 @@ public sealed partial class LedgerInbox
         var paired = await FindWaitingMatchAsync(transaction, other, lines, ct);
         if (paired is not null)
         {
-            paired.ConfirmAsTransfer(other, own, groupId, transferCategory);
+            paired.JoinTransfer(other, own, groupId, transferCategory);
             if (paired.Notes is null)
                 paired.SetReviewNotes(transaction.Notes);
             pairedWith[paired.Id] = own.Id;
@@ -148,17 +154,19 @@ public sealed partial class LedgerInbox
             other.SetReviewNotes(notes);
     }
 
-    /// <summary>The closest waiting import in the account with the opposite amount, earliest first; one another line of the review uses differently is left alone</summary>
+    /// <summary>The closest waiting import or one-sided transfer in the account with the opposite amount, earliest first; one another line of the review uses differently is left alone</summary>
     private async Task<Transaction?> FindWaitingMatchAsync(Transaction transaction, Account other, IReadOnlyList<ConfirmLine> lines, CancellationToken ct)
     {
         var (from, to) = (transaction.Date.AddDays(-TransferWindowDays), transaction.Date.AddDays(TransferWindowDays));
         var amount = -transaction.Amount;
-        var found = await db.Set<Transaction>().Include(t => t.AllLines)
-            .Where(t => t.IsWaiting && t.AccountId == other.Id && t.Amount == amount && t.Date >= from && t.Date <= to)
+        var found = await LedgerQueries.NeedingReview(db).Include(t => t.AllLines)
+            .Where(t => t.AccountId == other.Id && t.Amount == amount && t.Date >= from && t.Date <= to)
             .ToListAsync(ct);
-        // Waiting ones changed earlier in this review are still waiting in the database
-        return found
-            .Where(t => t.IsWaiting)
+        var oneSided = await LedgerQueries.OneSidedTransfers(db).Include(t => t.AllLines)
+            .Where(t => t.AccountId == other.Id && t.Amount == amount && t.Date >= from && t.Date <= to)
+            .ToListAsync(ct);
+        // Ones changed earlier in this review are still unchanged in the database
+        return found.Where(t => t.NeedsReview).Concat(oneSided.Where(t => !t.IsTransfer))
             .Where(t => !lines.Any(l => l.TransactionId == t.Id && l.TransferAccountId != transaction.AccountId))
             .OrderBy(t => Math.Abs(t.Date.DayNumber - transaction.Date.DayNumber)).ThenBy(t => t.Date).ThenBy(t => t.DayOrder).ThenBy(t => t.CreatedAt)
             .FirstOrDefault();

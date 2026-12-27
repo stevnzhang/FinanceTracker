@@ -12,6 +12,7 @@ import type { InboxView } from './InboxPage'
 import type { InboxItem } from './useInbox'
 import { iconOf, type IconName } from '../../design/icons'
 import { joinNames } from './inboxRows'
+import { iconKind } from '../ledger/iconKind'
 
 type ItemIconProps = { category: Category | undefined; transfer?: IconName; size: 'row' | 'list'; selected?: boolean }
 
@@ -19,7 +20,7 @@ type ItemIconProps = { category: Category | undefined; transfer?: IconName; size
 export function ItemIcon({ category, transfer, size, selected = false }: ItemIconProps) {
   if (transfer) return <CategoryIcon icon={transfer} kind="transfer" size={size} selected={selected} />
   if (!category) return <CategoryIcon icon="unknown" kind="unknown" size={size} />
-  return <CategoryIcon icon={iconOf(category)} kind={category.kind === 'Income' ? 'income' : 'expense'} size={size} selected={selected} />
+  return <CategoryIcon icon={iconOf(category)} kind={iconKind(category)} size={size} selected={selected} />
 }
 
 /** Joins the icons of rows that share a choice; it runs behind them, over the row dividers, and left puts it under the icons' middle */
@@ -64,7 +65,7 @@ export function NoteCard() {
   return (
     <div className="flex items-start gap-2.5 rounded-lg border border-border bg-surface px-3.5 py-2.5 text-label text-text-secondary md:items-center">
       <Icon name="info" size={16} className="mt-px text-text-muted md:mt-0" />
-      <span>Nothing here counts on Home or in your balances until you confirm it.</span>
+      <span>Spending from a connected bank already counts. Everything else counts once you confirm it.</span>
     </div>
   )
 }

@@ -22,6 +22,7 @@ export function FilterBar({ filters, today, set, narrowed, onClear }: FilterBarP
   const categoryGroups: FilterGroup<string>[] = [
     ...(choices.spending.length ? [{ label: 'Spending', options: choices.spending.map(option) }] : []),
     ...(choices.income.length ? [{ label: 'Income', income: true, options: choices.income.map(option) }] : []),
+    ...(choices.neither.length ? [{ label: 'Not spending', options: choices.neither.map(option) }] : []),
   ]
 
   return (
@@ -52,9 +53,8 @@ export function FilterBar({ filters, today, set, narrowed, onClear }: FilterBarP
         allLabel="All categories"
         allShort="All"
         groups={categoryGroups}
-        value={filters.type === 'transfers' ? null : filters.category}
+        value={filters.category}
         onChange={(category) => set({ category })}
-        disabled={filters.type === 'transfers'}
       />
       {narrowed && (
         <Button variant="quiet" size="small" onClick={onClear}>

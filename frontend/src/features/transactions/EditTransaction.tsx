@@ -1,3 +1,4 @@
+import { iconKind } from '../ledger/iconKind'
 import { useId, useState, type FormEvent } from 'react'
 import { AmountInput } from '../../design/AmountInput'
 import { amountValue } from '../../design/amount'
@@ -10,6 +11,7 @@ import { Icon } from '../../design/Icon'
 import { iconOf } from '../../design/icons'
 import { Input } from '../../design/Input'
 import { DROPDOWN_BUTTON_QUIET } from '../../design/Menu'
+import { Money } from '../../design/Money'
 import { moneyText } from '../../design/moneyText'
 import { FORM_ROW, FORM_ROW_LABEL, FORM_ROWS } from '../../design/patterns'
 import { Picker } from '../../design/Picker'
@@ -45,6 +47,8 @@ export function EditTransaction({ transaction: t, names, edits, onClose }: EditT
   const payees = usePayees()
 
   const transfer = t.transferGroupId !== null
+  // A connected bank sets its charge's amount and date
+  const locked = t.bankName != null
   const wasSplit = t.lines.length > 1
   const sides = transfer ? transferBody(t) : null
   const current = wasSplit ? null : (t.lines[0]?.categoryId ?? null)
@@ -70,6 +74,7 @@ export function EditTransaction({ transaction: t, names, edits, onClose }: EditT
   const groups = [
     { label: 'Spending', categories: spending },
     { label: 'Income', income: true, categories: income },
+    { label: 'Not spending', categories: usable.filter((c) => c.kind === 'Transfer') },
   ]
   const category = all.find((c) => c.id === categoryId)
   const entryAccounts = choices.accounts.filter((a) => a.trackedBy === 'Transactions' || a.id === t.accountId)
@@ -83,7 +88,7 @@ export function EditTransaction({ transaction: t, names, edits, onClose }: EditT
   const signed = value === null ? null : sign === 'out' ? -value : value
   const total = toCents(amount)
   const direction = sign === 'out' ? -1 : 1
-  const categorized = lines ? splitProblem(lines, total) === null : categoryId !== null
+  const categorized = lines ? splitProblem(lines, total) === null : categoryId !== null || locked
   const ready = transfer ? fromId !== '' && toId !== '' && fromId !== toId : payee.name.trim() !== '' && categorized
   const canSave = value !== null && ready && !busy
 
@@ -111,7 +116,7 @@ export function EditTransaction({ transaction: t, names, edits, onClose }: EditT
       const payeeId = payee.id ?? payeeNamed(payees.data ?? [], name)?.id ?? null
       if (payeeId === null || payeeId !== t.payeeId) change.payee = { id: payeeId, name }
       if (lines || wasSplit) {
-        const next = lines ? requestLines(lines, total, direction) : [{ categoryId: categoryId ?? '', amount: signed }]
+        const next = lines ? requestLines(lines, total, direction) : [{ categoryId, amount: signed }]
         if (signed !== t.amount || !sameLines(t, next)) {
           change.amount = signed
           change.lines = next
@@ -152,7 +157,7 @@ export function EditTransaction({ transaction: t, names, edits, onClose }: EditT
     </div>
   ) : (
     <form id={formId} onSubmit={save} className="flex flex-col gap-4">
-      {!transfer && (
+      {!transfer && !locked && (
         <SegmentedControl
           label="Money direction"
           options={[
@@ -164,14 +169,18 @@ export function EditTransaction({ transaction: t, names, edits, onClose }: EditT
         />
       )}
       <div className="flex flex-col items-center gap-1">
-        <AmountInput
-          size="big"
-          aria-label="Amount"
-          value={amount}
-          onChange={setAmount}
-          sign={transfer ? '' : sign === 'out' ? '−' : '+'}
-          className={transfer ? 'text-transfer-ink' : sign === 'in' ? 'text-accent' : ''}
-        />
+        {locked ? (
+          <Money amount={transfer ? Math.abs(t.amount) : t.amount} signed={!transfer} transfer={transfer} className="flex h-16 items-center text-figure font-bold" />
+        ) : (
+          <AmountInput
+            size="big"
+            aria-label="Amount"
+            value={amount}
+            onChange={setAmount}
+            sign={transfer ? '' : sign === 'out' ? '−' : '+'}
+            className={transfer ? 'text-transfer-ink' : sign === 'in' ? 'text-accent' : ''}
+          />
+        )}
       </div>
 
       {transfer && (
@@ -232,7 +241,7 @@ export function EditTransaction({ transaction: t, names, edits, onClose }: EditT
                 >
                   <span className={FORM_ROW_LABEL}>Category</span>
                   <span className="flex min-w-0 flex-1 items-center gap-2 border border-transparent px-4 text-field">
-                    {category && <CategoryIcon icon={iconOf(category)} kind={category.kind === 'Income' ? 'income' : 'expense'} size="menu" />}
+                    {category && <CategoryIcon icon={iconOf(category)} kind={iconKind(category)} size="menu" />}
                     <span className={'min-w-0 flex-1 truncate ' + (category ? '' : 'text-text-muted')}>{category?.name ?? 'Pick a category'}</span>
                     <Icon name="chevronDown" size={18} className={'text-chevron transition-transform ' + (picking ? 'rotate-180' : '')} />
                   </span>
@@ -280,16 +289,20 @@ export function EditTransaction({ transaction: t, names, edits, onClose }: EditT
         )}
         <div className={FORM_ROW}>
           <span className={FORM_ROW_LABEL}>Date</span>
-          <span className="min-w-0 flex-1">
-            <DatePicker title="Date" value={date} today={today} onChange={setDate}>
-              {(trigger) => (
-                <button type="button" aria-label={`Date: ${entryDate(date, today)}`} {...trigger} className={DROPDOWN_BUTTON_QUIET}>
-                  <span className="min-w-0 flex-1 truncate">{entryDate(date, today)}</span>
-                  {dropdownEnd}
-                </button>
-              )}
-            </DatePicker>
-          </span>
+          {locked ? (
+            <span className="px-4 text-field">{entryDate(date, today)}</span>
+          ) : (
+            <span className="min-w-0 flex-1">
+              <DatePicker title="Date" value={date} today={today} onChange={setDate}>
+                {(trigger) => (
+                  <button type="button" aria-label={`Date: ${entryDate(date, today)}`} {...trigger} className={DROPDOWN_BUTTON_QUIET}>
+                    <span className="min-w-0 flex-1 truncate">{entryDate(date, today)}</span>
+                    {dropdownEnd}
+                  </button>
+                )}
+              </DatePicker>
+            </span>
+          )}
         </div>
         <label className={FORM_ROW}>
           <span className={FORM_ROW_LABEL}>Notes</span>

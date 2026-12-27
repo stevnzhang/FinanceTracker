@@ -10,9 +10,9 @@ public sealed record InboxPayee(
     Guid Id, string Name, Guid? UsualCategoryId, IReadOnlyList<string> BankNames, Guid? UsualTransferAccountId = null);
 
 /// <summary>An active income or spending category</summary>
-public sealed record InboxCategory(Guid Id, string Name, bool IsIncome);
+public sealed record InboxCategory(Guid Id, string Name, bool IsIncome, bool IsTransfer = false);
 
-/// <summary>An import waiting for review</summary>
+/// <summary>An import waiting for review, or a synced charge without a category</summary>
 public sealed record WaitingTransaction(Guid Id, Guid AccountId, string AccountName, DateOnly Date, decimal Amount, int DayOrder, string? Notes);
 
 /// <summary>A few words about a transaction, to show next to one waiting</summary>
@@ -41,7 +41,7 @@ public sealed record ConfirmReceipt(
 /// </summary>
 public sealed partial class LedgerInbox(AppDbContext db)
 {
-    private const int TransferWindowDays = 5;
+    public const int TransferWindowDays = 5;
 
     public async Task<IReadOnlyList<InboxPayee>> PayeesAsync(CancellationToken ct)
     {
@@ -58,12 +58,20 @@ public sealed partial class LedgerInbox(AppDbContext db)
 
     public async Task<IReadOnlyList<InboxCategory>> CategoriesAsync(CancellationToken ct) =>
         (await db.Set<Category>().Where(c => c.ArchivedAt == null && c.Role == null).OrderBy(c => c.Name).ToListAsync(ct))
-        .Select(c => new InboxCategory(c.Id, c.Name, c.Kind == CategoryKind.Income))
+        .Select(c => new InboxCategory(c.Id, c.Name, c.Kind == CategoryKind.Income, c.Kind == CategoryKind.Transfer))
         .ToList();
 
     public async Task<IReadOnlyList<WaitingTransaction>> WaitingAsync(CancellationToken ct)
     {
-        var waiting = await db.Set<Transaction>().Where(t => t.IsWaiting)
+        return await ListedAsync(LedgerQueries.NeedingReview(db), ct);
+    }
+
+    /// <summary>Synced charges filed as a transfer or card payment whose other side hasn't been found</summary>
+    public Task<IReadOnlyList<WaitingTransaction>> OneSidedTransfersAsync(CancellationToken ct) => ListedAsync(LedgerQueries.OneSidedTransfers(db), ct);
+
+    private async Task<IReadOnlyList<WaitingTransaction>> ListedAsync(IQueryable<Transaction> transactions, CancellationToken ct)
+    {
+        var waiting = await transactions
             .OrderByDescending(t => t.Date).ThenBy(t => t.DayOrder).ThenBy(t => t.CreatedAt)
             .ToListAsync(ct);
         var accounts = await LedgerQueries.AccountLabelsAsync(db, ct);
@@ -71,7 +79,7 @@ public sealed partial class LedgerInbox(AppDbContext db)
     }
 
     public Task<int> WaitingCountAsync(DateOnly? from, DateOnly? to, CancellationToken ct) =>
-        db.Set<Transaction>().CountAsync(t => t.IsWaiting && (from == null || t.Date >= from) && (to == null || t.Date <= to), ct);
+        LedgerQueries.NeedingReview(db).CountAsync(t => (from == null || t.Date >= from) && (to == null || t.Date <= to), ct);
 
     public async Task<IReadOnlyList<TransactionSummary>> DescribeAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct)
     {
@@ -83,7 +91,7 @@ public sealed partial class LedgerInbox(AppDbContext db)
             t.Id, t.Date, accounts.GetValueOrDefault(t.AccountId, ""),
             t.PayeeId is { } payee ? payees.GetValueOrDefault(payee) : null,
             t.Lines.FirstOrDefault()?.CategoryId is { } category ? categories.GetValueOrDefault(category) : null,
-            t.IsWaiting)).ToList();
+            t.NeedsReview)).ToList();
     }
 
     internal static string CleanBankName(string? name)

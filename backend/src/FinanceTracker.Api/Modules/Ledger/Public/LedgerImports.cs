@@ -8,8 +8,8 @@ namespace FinanceTracker.Api.Modules.Ledger.Public;
 /// <summary>An account a file can be imported into</summary>
 public sealed record ImportTarget(Guid Id, string Name, bool CanImport, bool IsArchived = false);
 
-/// <summary>One row of a bank file; the caller picks the id so it can keep a record of it</summary>
-public sealed record ImportedLine(Guid TransactionId, DateOnly Date, decimal Amount);
+/// <summary>One row of a bank file, or of a connected bank when it has a bank name; the caller picks the id so it can keep a record of it</summary>
+public sealed record ImportedLine(Guid TransactionId, DateOnly Date, decimal Amount, string? BankName = null);
 
 /// <summary>
 /// What the Ingestion module may ask of the ledger. Nothing here saves: the caller saves, so an import
@@ -47,7 +47,8 @@ public sealed class LedgerImports(AppDbContext db)
             if (!next.TryGetValue(line.Date, out var order))
                 order = await LedgerQueries.NextDayOrderWithPendingAsync(db, line.Date);
             next[line.Date] = order + 1;
-            db.Add(Transaction.CreateImported(line.TransactionId, account, line.Date, line.Amount, order));
+            db.Add(Transaction.CreateImported(line.TransactionId, account, line.Date, line.Amount, order,
+                line.BankName is null ? null : LedgerInbox.CleanBankName(line.BankName)));
         }
     }
 

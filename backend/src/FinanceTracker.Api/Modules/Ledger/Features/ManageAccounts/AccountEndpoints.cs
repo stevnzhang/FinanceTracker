@@ -6,15 +6,15 @@ using Microsoft.EntityFrameworkCore;
 
 namespace FinanceTracker.Api.Modules.Ledger.Features.ManageAccounts;
 
-/// <summary>An account; Label is its name, with the last 4 digits when another account has the same name; the opening balance and its date are set only when it is tracked by transactions; one with history can only be archived, not deleted</summary>
+/// <summary>An account; BankBalance is set while a bank is connected, and is then its balance; Label is its name, with the last 4 digits when another account has the same name; the opening balance and its date are set only when it is tracked by transactions; one with history can only be archived, not deleted</summary>
 public sealed record AccountResponse(
     Guid Id, string Name, string Label, AccountType Type, AccountClass Class, string? Institution, string Currency,
     bool CountsAsSaving, bool ManualOnly, TrackedBy TrackedBy, bool Archived, decimal? OpeningBalance, DateOnly? OpeningDate,
-    string? LastFour, bool HasHistory, DateOnly? OldestTransactionDate)
+    string? LastFour, bool HasHistory, DateOnly? OldestTransactionDate, decimal? BankBalance = null)
 {
     public static AccountResponse From(Account a, string label, Transaction? opening, bool hasHistory, DateOnly? oldest) =>
         new(a.Id, a.Name, label, a.Type, a.Class, a.Institution, a.Currency, a.CountsAsSaving, a.ManualOnly, a.TrackedBy, a.ArchivedAt is not null,
-            opening?.Amount, opening?.Date, a.LastFour, hasHistory, oldest);
+            opening?.Amount, opening?.Date, a.LastFour, hasHistory, oldest, a.BankBalance);
 }
 
 /// <summary>Id makes a retry safe; Balance is signed as stored, so what a card owes is negative</summary>
@@ -170,7 +170,7 @@ public static class AccountEndpoints
         var now = clock.GetUtcNow();
         var waiting = await db.Set<Transaction>().Where(t => t.AccountId == id && t.IsWaiting).Select(t => t.Id).ToListAsync(ct);
         await imports.RemoveImportedAsync(waiting, now, ct);
-        account.Archive(await db.Set<Transaction>().Where(t => t.AccountId == id && !t.IsWaiting).SumAsync(t => t.Amount, ct), now);
+        account.Archive(account.BankBalance ?? await db.Set<Transaction>().Where(t => t.AccountId == id && !t.IsWaiting).SumAsync(t => t.Amount, ct), now);
         await db.SaveChangesAsync();
         return TypedResults.Ok(await ResponseAsync(db, account));
     }
@@ -232,6 +232,8 @@ public static class AccountEndpoints
             return TypedResults.Ok(new AdjustmentResponse(existing.Id, existing.Amount));
         if (await db.Set<Account>().FindAsync(id) is not { } account)
             return TypedResults.NotFound();
+        if (account.BankBalance is not null)
+            throw new LedgerRuleException("balance", "Your bank sets this balance");
 
         var today = DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
         var balanceToday = await db.Set<Transaction>().Where(t => t.AccountId == id && !t.IsWaiting && t.Date <= today).SumAsync(t => t.Amount);

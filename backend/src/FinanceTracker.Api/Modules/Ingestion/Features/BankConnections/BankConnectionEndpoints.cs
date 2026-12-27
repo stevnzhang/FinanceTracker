@@ -7,21 +7,20 @@ using Microsoft.EntityFrameworkCore;
 
 namespace FinanceTracker.Api.Modules.Ingestion.Features.BankConnections;
 
-/// <summary>The bank's balance, what yours counts, what waits in the Inbox, and the gap that waiting doesn't explain</summary>
-public sealed record BalanceCheck(decimal Bank, decimal App, decimal Waiting, decimal Gap);
-public sealed record BankAccountResponse(Guid Id, string Name, string? Mask, Guid? AccountId, BalanceCheck? Balance);
+public sealed record BankAccountResponse(Guid Id, string Name, string? Mask, Guid? AccountId, decimal? Balance);
 public sealed record BankConnectionResponse(
-    Guid Id, string InstitutionName, DateTimeOffset? LastSyncedAt, bool NeedsSignIn, string? Problem, List<BankAccountResponse> Accounts);
+    Guid Id, string InstitutionName, DateTimeOffset? LastSyncedAt, bool NeedsSignIn, string? Problem, bool Live, List<BankAccountResponse> Accounts);
 public sealed record BankTarget(Guid Id, string Name);
-public sealed record BankConnectionsResponse(bool Configured, List<BankConnectionResponse> Connections, List<BankTarget> Targets);
+/// <summary>ConnectionsLeft is how many real banks the Plaid plan still lets you connect, counting only those connected from this database</summary>
+public sealed record BankConnectionsResponse(bool Configured, int ConnectionsLeft, List<BankConnectionResponse> Connections, List<BankTarget> Targets);
 public sealed record LinkTokenResponse(string LinkToken);
 public sealed record ConnectBankRequest(string PublicToken, string InstitutionName);
 public sealed record MatchBankAccountRequest(Guid? AccountId);
 
-public sealed record PendingCharge(Guid Id, DateOnly Date, decimal Amount, string Description, string AccountName);
+public sealed record PendingCharge(Guid Id, DateOnly Date, decimal Amount, string Description, Guid AccountId, string AccountName);
 
-/// <summary>A confirmed transaction the bank has since removed, or changed to an amount that couldn't be applied</summary>
-public sealed record BankNotice(Guid TransactionId, BankChange Change, DateOnly Date, decimal Amount, decimal? NewAmount, string Description, string AccountName);
+/// <summary>A split or transfer the bank has since changed to an amount that couldn't be applied</summary>
+public sealed record BankNotice(Guid TransactionId, DateOnly Date, decimal Amount, decimal? NewAmount, string Description, string AccountName);
 public sealed record BankInboxResponse(List<PendingCharge> Pending, List<BankNotice> Notices);
 public sealed record BankRemovalResponse(DateTimeOffset RemovedAt);
 public sealed record BankRestoreRequest(DateTimeOffset RemovedAt);
@@ -45,25 +44,16 @@ public static class BankConnectionEndpoints
     }
 
     private static async Task<Ok<BankConnectionsResponse>> List(
-        AppDbContext db, PlaidClient plaid, LedgerImports ledger, LedgerBankAccounts banks, TimeProvider clock, CancellationToken ct)
+        AppDbContext db, PlaidClient plaid, LedgerImports ledger, CancellationToken ct)
     {
-        var saved = await db.Set<BankAccount>().OrderBy(a => a.Name).ToListAsync(ct);
-        var accounts = saved.ToLookup(a => a.ConnectionId);
-        var totals = await banks.TotalsAsync(saved.Where(a => a.AccountId != null).Select(a => a.AccountId!.Value).ToList(),
-            DateOnly.FromDateTime(clock.GetLocalNow().DateTime), ct);
-        BalanceCheck? Check(BankAccount a)
-        {
-            if (a.AccountId is not { } id || a.BankBalance is not { } bank)
-                return null;
-            var (counted, waiting) = totals.GetValueOrDefault(id);
-            return new(bank, counted, waiting, bank - counted - waiting);
-        }
+        var accounts = (await db.Set<BankAccount>().OrderBy(a => a.Name).ToListAsync(ct)).ToLookup(a => a.ConnectionId);
         var connections = (await db.Set<BankConnection>().OrderBy(c => c.CreatedAt).ToListAsync(ct))
-            .Select(c => new BankConnectionResponse(c.Id, c.InstitutionName, c.LastSyncedAt, c.Problem == BankConnection.SignInNeeded, c.Problem,
-                accounts[c.Id].Select(a => new BankAccountResponse(a.Id, a.Name, a.Mask, a.AccountId, Check(a))).ToList()))
+            .Select(c => new BankConnectionResponse(c.Id, c.InstitutionName, c.LastSyncedAt, c.Problem == BankConnection.SignInNeeded, c.Problem, c.Live,
+                accounts[c.Id].Select(a => new BankAccountResponse(a.Id, a.Name, a.Mask, a.AccountId, a.AccountId is null ? null : a.BankBalance)).ToList()))
             .ToList();
+        var used = await db.Set<BankConnection>().IgnoreQueryFilters().CountAsync(c => c.Live, ct);
         var targets = (await ledger.ListTargetsAsync(ct)).Select(t => new BankTarget(t.Id, t.Name)).ToList();
-        return TypedResults.Ok(new BankConnectionsResponse(plaid.Configured, connections, targets));
+        return TypedResults.Ok(new BankConnectionsResponse(plaid.Configured, Math.Max(0, BankConnection.MaxLive - used), connections, targets));
     }
 
     private static async Task<Results<Ok<LinkTokenResponse>, ValidationProblem>> CreateLinkToken(PlaidClient plaid, CancellationToken ct)
@@ -108,6 +98,7 @@ public static class BankConnectionEndpoints
                 Id = Guid.CreateVersion7(),
                 PlaidItemId = item.ItemId,
                 InstitutionName = name,
+                Live = plaid.Live,
                 ProtectedAccessToken = BankSync.Protector(protection).Protect(item.AccessToken),
             };
             db.Add(connection);
@@ -153,6 +144,8 @@ public static class BankConnectionEndpoints
             if (await db.Set<BankAccount>().AnyAsync(a => a.AccountId == target && a.Id != id, ct))
                 return Problem("Another bank account already goes there");
         }
+        if (account.AccountId is { } before && before != request.AccountId)
+            await banks.SetBalanceAsync(before, null, ct);
         account.AccountId = request.AccountId;
         account.Decided = true;
         account.SyncAfter = request.AccountId is { } matched ? await banks.NewestDateAsync(matched, ct) : null;
@@ -179,14 +172,14 @@ public static class BankConnectionEndpoints
         {
             if (!names.TryGetValue(x.AccountId!.Value, out var name))
                 names[x.AccountId.Value] = name = (await ledger.FindTargetAsync(x.AccountId.Value, ct))?.Name ?? "";
-            pending.Add(new PendingCharge(x.p.Id, x.p.Date, x.p.Amount, x.p.Description, name));
+            pending.Add(new PendingCharge(x.p.Id, x.p.Date, x.p.Amount, x.p.Description, x.AccountId.Value, name));
         }
 
         var records = await Noticed(db).ToListAsync(ct);
         var live = (await inbox.DescribeAsync(records.Select(r => r.TransactionId!.Value).ToList(), ct)).ToDictionary(s => s.Id);
         var notices = records.Where(r => live.ContainsKey(r.TransactionId!.Value))
             .Select(r => (r, s: live[r.TransactionId!.Value]))
-            .Select(x => new BankNotice(x.r.TransactionId!.Value, x.r.BankChange!.Value, x.s.Date, x.r.Amount, x.r.BankNewAmount, x.r.Description, x.s.AccountName))
+            .Select(x => new BankNotice(x.r.TransactionId!.Value, x.s.Date, x.r.Amount, x.r.BankNewAmount, x.r.Description, x.s.AccountName))
             .OrderByDescending(n => n.Date).ToList();
         return TypedResults.Ok(new BankInboxResponse(pending, notices));
     }

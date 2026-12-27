@@ -1216,6 +1216,8 @@ export interface components {
             hasHistory: boolean;
             /** Format: date */
             oldestTransactionDate: null | string;
+            /** Format: double */
+            bankBalance?: null | number;
         };
         /** @enum {unknown} */
         AccountType: "Checking" | "Savings" | "CreditCard" | "Cash" | "PaymentApp" | "Brokerage" | "Retirement" | "Loan" | "Other";
@@ -1238,16 +1240,6 @@ export interface components {
             /** Format: int64 */
             sizeBytes: null | number;
         };
-        BalanceCheck: {
-            /** Format: double */
-            bank: number;
-            /** Format: double */
-            app: number;
-            /** Format: double */
-            waiting: number;
-            /** Format: double */
-            gap: number;
-        };
         BankAccountResponse: {
             /** Format: uuid */
             id: string;
@@ -1255,10 +1247,9 @@ export interface components {
             mask: null | string;
             /** Format: uuid */
             accountId: null | string;
-            balance: null | components["schemas"]["BalanceCheck"];
+            /** Format: double */
+            balance: null | number;
         };
-        /** @enum {unknown} */
-        BankChange: "Removed" | "Amount";
         BankConnectionResponse: {
             /** Format: uuid */
             id: string;
@@ -1267,10 +1258,13 @@ export interface components {
             lastSyncedAt: null | string;
             needsSignIn: boolean;
             problem: null | string;
+            live: boolean;
             accounts: components["schemas"]["BankAccountResponse"][];
         };
         BankConnectionsResponse: {
             configured: boolean;
+            /** Format: int32 */
+            connectionsLeft: number;
             connections: components["schemas"]["BankConnectionResponse"][];
             targets: components["schemas"]["BankTarget"][];
         };
@@ -1288,7 +1282,6 @@ export interface components {
         BankNotice: {
             /** Format: uuid */
             transactionId: string;
-            change: components["schemas"]["BankChange"];
             /** Format: date */
             date: string;
             /** Format: double */
@@ -1640,7 +1633,7 @@ export interface components {
         };
         LineInput: {
             /** Format: uuid */
-            categoryId: string;
+            categoryId: null | string;
             /** Format: double */
             amount: number;
         };
@@ -1731,6 +1724,8 @@ export interface components {
             /** Format: double */
             amount: number;
             description: string;
+            /** Format: uuid */
+            accountId: string;
             accountName: string;
         };
         PeriodSummaryResponse: {
@@ -1848,6 +1843,7 @@ export interface components {
             /** Format: uuid */
             transferAccountId: null | string;
             lines: components["schemas"]["LineResponse"][];
+            bankName?: null | string;
         };
         /** @enum {unknown} */
         TransactionSort: "Newest" | "Oldest" | "AmountHighToLow" | "AmountLowToHigh";

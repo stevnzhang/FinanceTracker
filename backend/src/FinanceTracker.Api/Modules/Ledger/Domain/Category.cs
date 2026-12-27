@@ -25,7 +25,7 @@ public sealed partial class Category : Record
 
     private Category() { }
 
-    /// <summary>Only Income and Expense categories can be added; Transfer and Equity ones are built in</summary>
+    /// <summary>Only Income and Expense categories can be added; Transfer and Equity ones come with the app</summary>
     public static Category Create(Guid id, string name, string icon, CategoryKind kind, bool isFixed)
     {
         var category = new Category { Id = id };

@@ -20,6 +20,7 @@ internal sealed class AccountTable : IEntityTypeConfiguration<Account>
         account.Property(a => a.Name).HasMaxLength(Names.MaxLength);
         account.Property(a => a.Institution).HasMaxLength(Names.MaxLength);
         account.Property(a => a.LastFour).HasMaxLength(4);
+        account.Property(a => a.BankBalance).HasPrecision(19, 4);
         account.Property(a => a.Currency).HasMaxLength(3).IsFixedLength();
         account.StoreAsName(a => a.Type, nameof(Account.Type));
         account.StoreAsName(a => a.Class, nameof(Account.Class));
@@ -34,7 +35,7 @@ internal sealed class CategoryTable : IEntityTypeConfiguration<Category>
         category.ToTable("Categories", table =>
         {
             table.HasCheckConstraint("CK_Categories_FixedIsExpense", "NOT \"IsFixed\" OR \"Kind\" = 'Expense'");
-            table.HasCheckConstraint("CK_Categories_BuiltInKinds", "(\"Role\" IS NULL) = (\"Kind\" IN ('Income', 'Expense'))");
+            table.HasCheckConstraint("CK_Categories_BuiltInKinds", "CASE WHEN \"Role\" IS NULL THEN \"Kind\" <> 'Equity' ELSE \"Kind\" IN ('Transfer', 'Equity') END");
         });
         category.ConfigureRecord();
         category.Property(c => c.Name).HasMaxLength(Names.MaxLength);
@@ -91,6 +92,7 @@ internal sealed class TransactionTable : IEntityTypeConfiguration<Transaction>
         transaction.Property(t => t.Amount).HasPrecision(19, 4);
         transaction.Property(t => t.IsWaiting).HasDefaultValue(false);
         transaction.Property(t => t.FromBank).HasDefaultValue(false);
+        transaction.Property(t => t.BankName).HasMaxLength(PayeeBankName.MaxLength);
         transaction.Property(t => t.OriginalAmount).HasPrecision(19, 4);
         transaction.Property(t => t.OriginalCurrency).HasMaxLength(3).IsFixedLength();
         transaction.Property(t => t.Notes).HasMaxLength(Transaction.MaxNotesLength);
@@ -104,6 +106,8 @@ internal sealed class TransactionTable : IEntityTypeConfiguration<Transaction>
         transaction.HasIndex(t => t.TransferGroupId);
         transaction.Ignore(t => t.Lines);
         transaction.Ignore(t => t.IsTransfer);
+        transaction.Ignore(t => t.IsSynced);
+        transaction.Ignore(t => t.NeedsReview);
     }
 }
 

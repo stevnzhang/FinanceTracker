@@ -247,7 +247,7 @@ export function StartFixRow({ account: a, run }: Props) {
   const toast = useToast()
   const today = useToday()
   const oldest = a.oldestTransactionDate
-  if (a.archived || !tracked(a) || !oldest || !a.openingDate || oldest >= a.openingDate) return null
+  if (a.archived || !tracked(a) || a.bankBalance != null || !oldest || !a.openingDate || oldest >= a.openingDate) return null
 
   const fix = async () => {
     let started: Account | undefined
@@ -403,7 +403,7 @@ export function AdjustRow({ account: a, balance, run, desktop }: Props & { balan
   const actions = useAccountActions()
   const toast = useToast()
   const [draft, setDraft] = useState<string | null>(null)
-  if (a.archived || !tracked(a)) return null
+  if (a.archived || !tracked(a) || a.bankBalance != null) return null
 
   const shown = shownOf(a, balance)
   const typed = draft === null ? null : typedBalance(draft)

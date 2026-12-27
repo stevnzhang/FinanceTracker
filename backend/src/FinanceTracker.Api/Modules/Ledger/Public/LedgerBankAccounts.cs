@@ -20,6 +20,12 @@ public sealed class LedgerBankAccounts(AppDbContext db)
             .Select(a => a.Id).ToListAsync(ct);
     }
 
+    /// <summary>Your open credit cards tracked by transactions</summary>
+    public async Task<HashSet<Guid>> CardIdsAsync(CancellationToken ct) =>
+        (await db.Set<Account>()
+            .Where(a => a.ArchivedAt == null && a.TrackedBy == TrackedBy.Transactions && a.Type == AccountType.CreditCard)
+            .Select(a => a.Id).ToListAsync(ct)).ToHashSet();
+
     /// <summary>The date of the account's newest transaction, its opening balance aside</summary>
     public async Task<DateOnly?> NewestDateAsync(Guid accountId, CancellationToken ct)
     {
@@ -30,14 +36,12 @@ public sealed class LedgerBankAccounts(AppDbContext db)
             .MaxAsync(t => (DateOnly?)t.Date, ct);
     }
 
-    /// <summary>For each account, what its transactions up to a date add to: those that count, and those still waiting for review</summary>
-    public async Task<Dictionary<Guid, (decimal Counted, decimal Waiting)>> TotalsAsync(IReadOnlyCollection<Guid> accountIds, DateOnly asOf, CancellationToken ct) =>
-        (await db.Set<Transaction>()
-            .Where(t => accountIds.Contains(t.AccountId) && t.Date <= asOf)
-            .GroupBy(t => t.AccountId)
-            .Select(g => new { g.Key, Counted = g.Sum(t => t.IsWaiting ? 0 : t.Amount), Waiting = g.Sum(t => t.IsWaiting ? t.Amount : 0) })
-            .ToListAsync(ct))
-        .ToDictionary(x => x.Key, x => (x.Counted, x.Waiting));
+    /// <summary>Keeps the bank's number as the account's balance, or with none goes back to what its transactions add up to</summary>
+    public async Task SetBalanceAsync(Guid accountId, decimal? balance, CancellationToken ct)
+    {
+        if (await db.Set<Account>().SingleOrDefaultAsync(a => a.Id == accountId, ct) is { } account)
+            account.SetBankBalance(balance);
+    }
 
     /// <summary>A new account tracked by transactions, last in your order, with its starting balance</summary>
     public async Task<Guid> CreateAsync(

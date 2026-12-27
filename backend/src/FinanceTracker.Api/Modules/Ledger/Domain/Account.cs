@@ -33,6 +33,9 @@ public sealed class Account : Record
     public TrackedBy TrackedBy { get; private set; }
     public DateTimeOffset? ArchivedAt { get; private set; }
 
+    /// <summary>What a connected bank said the account holds at the last sync, signed as stored; none when no bank is connected</summary>
+    public decimal? BankBalance { get; private set; }
+
     /// <summary>Its place among the accounts, lowest first, the same on every screen</summary>
     public int SortOrder { get; private set; }
 
@@ -82,6 +85,9 @@ public sealed class Account : Record
     }
 
     public void MoveTo(int sortOrder) => SortOrder = sortOrder;
+
+    /// <summary>The bank's number is the account's balance while it is connected, whatever its transactions add up to</summary>
+    public void SetBankBalance(decimal? balance) => BankBalance = balance;
 
     /// <summary>Hidden from pickers; only an account with nothing left in it can be closed</summary>
     public void Archive(decimal balance, DateTimeOffset now)

@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using FinanceTracker.Api.Platform.Database;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -46,6 +47,19 @@ public static class AuthSetup
             .SetFallbackPolicy(new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder()
                 .RequireAuthenticatedUser()
                 .Build());
+    }
+
+    /// <summary>Signs everyone in when the test copy is told to skip the password; never in the everyday app or once real banks are connected</summary>
+    public static void UseSkippedPassword(this WebApplication app)
+    {
+        if (!app.Environment.IsDevelopment() || app.Configuration["Auth:SkipPassword"] != "true" || app.Configuration["Plaid:Environment"] == "production")
+            return;
+        app.Use((http, next) =>
+        {
+            if (http.User.Identity?.IsAuthenticated != true)
+                http.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, "owner")], "SkippedPassword"));
+            return next(http);
+        });
     }
 
     /// <summary>Rejects cookies from before a sign-out-everywhere or password reset</summary>

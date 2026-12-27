@@ -59,8 +59,8 @@ export function splitProblem(lines: SplitLine[], total: number): string | null {
 /** The lines as the update takes them; one line is an ordinary transaction with the full amount */
 export function requestLines(lines: SplitLine[], total: number, direction: 1 | -1) {
   const cents = lines.length === 1 ? [total] : resolve(lines, total).cents
-  return lines.map((l, i) => ({ categoryId: l.categoryId ?? '', amount: (direction * cents[i]) / 100 }))
+  return lines.map((l, i) => ({ categoryId: l.categoryId, amount: (direction * cents[i]) / 100 }))
 }
 
-export const sameLines = (t: Transaction, lines: { categoryId: string; amount: number }[]) =>
+export const sameLines = (t: Transaction, lines: { categoryId: string | null; amount: number }[]) =>
   t.lines.length === lines.length && lines.every((l, i) => l.categoryId === t.lines[i].categoryId && l.amount === t.lines[i].amount)

@@ -1,3 +1,4 @@
+import { iconKind } from '../ledger/iconKind'
 import { useEffect, useId, useState, type FormEvent } from 'react'
 import { AmountInput } from '../../design/AmountInput'
 import { Button } from '../../design/Button'
@@ -139,7 +140,7 @@ export function DetailsPanel({ transaction: t, names, edits, onClose, startSplit
         <CloseButton onClick={cancel} />
       </header>
       <form id={formId} onSubmit={save} className="flex min-h-0 flex-auto flex-col gap-3.5 overflow-y-auto px-5 pb-5">
-        {split || text.split ? (
+        {!text.locked && (split || text.split) ? (
           <Field label="Amount">
             <AmountInput
               size="field"
@@ -161,7 +162,7 @@ export function DetailsPanel({ transaction: t, names, edits, onClose, startSplit
               <SplitEditor transaction={t} lines={lines} total={total} direction={direction} onChange={setDraft} />
             ) : (
               <span className="flex items-center gap-2 text-body text-text">
-                {category && <CategoryIcon icon={iconOf(category)} kind={category.kind === 'Income' ? 'income' : 'expense'} size="menu" />}
+                {category && <CategoryIcon icon={iconOf(category)} kind={iconKind(category)} size="menu" />}
                 <span className="min-w-0 flex-1 truncate">{category?.name ?? 'Uncategorized'}</span>
                 <Button variant="quiet" size="small" onClick={() => setDraft(startSplit(lines[0].categoryId, amount))}>
                   Split
@@ -170,18 +171,25 @@ export function DetailsPanel({ transaction: t, names, edits, onClose, startSplit
             )}
           </div>
         )}
-        <Field label="Date">
-          <DatePicker title="Date" value={shown.date} today={today} onChange={setDate}>
-            {(trigger) => (
-              <button type="button" {...trigger} className={DROPDOWN_BUTTON}>
-                <span className="min-w-0 flex-1 truncate">{entryDate(shown.date, today)}</span>
-                <span aria-hidden="true" className="text-caption text-text-faint">
-                  ▾
-                </span>
-              </button>
-            )}
-          </DatePicker>
-        </Field>
+        {text.locked ? (
+          <div className="flex flex-col gap-1.5 text-label text-text-muted">
+            <span className="font-medium">Date</span>
+            <span className="text-body text-text">{entryDate(t.date, today)}</span>
+          </div>
+        ) : (
+          <Field label="Date">
+            <DatePicker title="Date" value={shown.date} today={today} onChange={setDate}>
+              {(trigger) => (
+                <button type="button" {...trigger} className={DROPDOWN_BUTTON}>
+                  <span className="min-w-0 flex-1 truncate">{entryDate(shown.date, today)}</span>
+                  <span aria-hidden="true" className="text-caption text-text-faint">
+                    ▾
+                  </span>
+                </button>
+              )}
+            </DatePicker>
+          </Field>
+        )}
         {sides ? (
           <TransferFields
             options={options}

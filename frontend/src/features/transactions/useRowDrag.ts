@@ -4,7 +4,7 @@ import { rowKey } from './useTransactions'
 
 export type MoveBody = components['schemas']['MoveTransactionRequest']
 /** What can be dragged: a transaction, or an account in a list of a single "day" */
-export type Movable = { id: string; date: string; transferGroupId?: string | null }
+export type Movable = { id: string; date: string; transferGroupId?: string | null; bankName?: string | null }
 export type DragDay<T extends Movable> = { date: string; items: T[] }
 
 /** Where a dragged row would land: on a day, just before a shown row, or after the day's last shown row */
@@ -31,6 +31,9 @@ function originOf<T extends Movable>(days: DragDay<T>[], t: T): DropTarget {
   const next = items[items.findIndex((x) => rowKey(x) === rowKey(t)) + 1]
   return { date: t.date, before: next ? rowKey(next) : null }
 }
+
+/** A connected bank's charge keeps its date, so it moves only within its day */
+const canLand = (t: Movable, target: DropTarget) => t.bankName == null || target.date === t.date
 
 /** Every place a row can go, top to bottom */
 function places<T extends Movable>(days: DragDay<T>[], key: string): DropTarget[] {
@@ -121,7 +124,11 @@ export function useRowDrag<T extends Movable>({ days, onDrop, bottomInset = 0 }:
     root.classList.add('select-none')
     window.getSelection()?.removeAllRanges()
     const follow = () =>
-      setDrag((d) => (d?.pointer ? { ...d, pointer: { ...d.pointer, y }, target: targetAt(y) ?? d.target } : d))
+      setDrag((d) => {
+        if (!d?.pointer) return d
+        const at = targetAt(y)
+        return { ...d, pointer: { ...d.pointer, y }, target: at && canLand(d.t, at) ? at : d.target }
+      })
     const move = (e: PointerEvent) => {
       y = e.clientY
       follow()
@@ -165,7 +172,7 @@ export function useRowDrag<T extends Movable>({ days, onDrop, bottomInset = 0 }:
       if (!current) return
       if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
         e.preventDefault()
-        const all = places(latest.current.days, current.key)
+        const all = places(latest.current.days, current.key).filter((p) => canLand(current.t, p))
         const next = all[all.findIndex((p) => same(p, current.target)) + (e.key === 'ArrowUp' ? -1 : 1)]
         if (next) setDrag({ ...current, target: next })
       } else if (e.key === ' ' || e.key === 'Enter') {

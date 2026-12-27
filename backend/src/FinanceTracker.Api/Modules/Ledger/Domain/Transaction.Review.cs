@@ -3,10 +3,10 @@ namespace FinanceTracker.Api.Modules.Ledger.Domain;
 public sealed partial class Transaction
 {
     /// <summary>A line from a bank file: waiting for review, with one line that has no category and no payee</summary>
-    public static Transaction CreateImported(Guid id, Account account, DateOnly date, decimal amount, int nextDayOrder)
+    public static Transaction CreateImported(Guid id, Account account, DateOnly date, decimal amount, int nextDayOrder, string? bankName = null)
     {
         var cents = Money.Cents(amount, "amount");
-        var transaction = new Transaction { Id = id, IsWaiting = true, FromBank = true };
+        var transaction = new Transaction { Id = id, IsWaiting = true, FromBank = true, BankName = bankName };
         transaction.Place(account, date, nextDayOrder);
         transaction.Amount = cents;
         transaction.AddLine().Set(null, cents);
@@ -16,7 +16,7 @@ public sealed partial class Transaction
     /// <summary>Reviewing an import: it gets its payee and category and counts from now on, keeping its date, amount and place in the day</summary>
     public void Confirm(Payee payee, Category category)
     {
-        if (!IsWaiting)
+        if (!NeedsReview)
             throw new LedgerRuleException("id", "That transaction isn't waiting for review");
         if (payee.IsArchived)
             throw new LedgerRuleException("payeeName", "Pick an active payee");
@@ -28,13 +28,20 @@ public sealed partial class Transaction
         IsWaiting = false;
     }
 
+    /// <summary>A synced charge whose category isn't known counts as Uncategorized and stays in the Inbox</summary>
+    public void CountUncategorized(Payee payee)
+    {
+        PayeeId = payee.Id;
+        IsWaiting = false;
+    }
+
     /// <summary>The note typed while reviewing; undoing the review leaves it on the waiting import, whose row shows it</summary>
     public void SetReviewNotes(string? notes) => Notes = CleanNotes(notes);
 
-    /// <summary>Undoes a review: back to waiting with no payee and no category, unless it was split or made a transfer since</summary>
+    /// <summary>Undoes a review: back to the Inbox with no payee and no category, unless it was split or made a transfer since; a synced charge still counts</summary>
     public void Unconfirm()
     {
-        if (IsWaiting)
+        if (NeedsReview)
             return;
         if (IsTransfer)
             throw new LedgerRuleException("id", "That transaction was turned into a transfer");
@@ -43,14 +50,22 @@ public sealed partial class Transaction
 
         PayeeId = null;
         Lines.Single().Set(null, Amount);
-        IsWaiting = true;
+        IsWaiting = !IsSynced;
     }
 
     /// <summary>Reviewing an import as one side of a transfer with another of your accounts: no payee, the Transfer category, its date, amount and place in the day kept</summary>
     public void ConfirmAsTransfer(Account own, Account other, Guid groupId, Category transfer)
     {
-        if (!IsWaiting)
+        if (!NeedsReview)
             throw new LedgerRuleException("id", "That transaction isn't waiting for review");
+        JoinTransfer(own, other, groupId, transfer);
+    }
+
+    /// <summary>The same for a side that was found rather than reviewed, which may already count as a one-sided transfer</summary>
+    internal void JoinTransfer(Account own, Account other, Guid groupId, Category transfer)
+    {
+        if (IsTransfer || (!NeedsReview && !IsSynced))
+            throw new LedgerRuleException("id", "That transaction can't be part of this transfer");
         CheckCurrentAccount(own);
         if (transfer.Role != CategoryRole.Transfer)
             throw new InvalidOperationException("A transfer uses the built-in Transfer category");
@@ -108,10 +123,10 @@ public sealed partial class Transaction
 
     /// <summary>
     /// A bank record merges into the entry: the bank's date and amount win, except that a transfer keeps its date;
-    /// everything else stays as you entered it. Returns the date and amount it had
+    /// everything else stays as you entered it. A synced record brings its bank name. Returns the date and amount it had
     /// </summary>
     public (DateOnly Date, decimal Amount) MergeBankRecord(
-        Account account, IReadOnlyDictionary<Guid, Category> categories, DateOnly date, decimal amount, int nextDayOrder)
+        Account account, IReadOnlyDictionary<Guid, Category> categories, DateOnly date, decimal amount, int nextDayOrder, string? bankName = null)
     {
         CheckCurrentAccount(account);
         var cents = Money.Cents(amount, "amount");
@@ -121,6 +136,7 @@ public sealed partial class Transaction
         var previous = (Date, Amount);
         TakeBankValues(account, IsTransfer ? Date : date, cents, nextDayOrder);
         FromBank = true;
+        BankName = bankName;
         return previous;
     }
 
@@ -132,6 +148,7 @@ public sealed partial class Transaction
             return;
         TakeBankValues(account, IsTransfer ? Date : date, !IsTransfer && Lines.Count() == 1 ? amount : Amount, nextDayOrder);
         FromBank = false;
+        BankName = null;
     }
 
     /// <summary>The bank changed a posted record: its date and amount win, but a transfer keeps its date; false when the amount can't change because it is split or a transfer</summary>

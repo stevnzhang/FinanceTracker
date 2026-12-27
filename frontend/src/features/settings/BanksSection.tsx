@@ -61,31 +61,6 @@ const openPlaid = async (token: string) => {
   })
 }
 
-/** The bank's balance, and under it whether yours agrees: what still waits, and any gap waiting doesn't explain */
-function Balance({ bank, app, waiting, gap }: { bank: number; app: number; waiting: number; gap: number }) {
-  return (
-    <span className="flex shrink-0 flex-col items-end gap-0.5">
-      <Money amount={bank} className="text-heading font-semibold" />
-      {gap !== 0 && (
-        <>
-          <span className="text-caption text-text-muted">
-            App <Money amount={app} />
-          </span>
-          <span className="text-caption font-medium text-warning">
-            Off by <Money amount={Math.abs(gap)} />
-          </span>
-        </>
-      )}
-      {waiting !== 0 && (
-        <span className="text-caption text-text-muted">
-          <Money amount={waiting} signed /> to confirm
-        </span>
-      )}
-      {gap === 0 && waiting === 0 && <span className="text-caption font-medium text-accent">Matches</span>}
-    </span>
-  )
-}
-
 export function BanksSection() {
   const queryClient = useQueryClient()
   const desktop = useIsDesktop()
@@ -94,7 +69,7 @@ export function BanksSection() {
   const banks = useQuery({ queryKey: ['bank-connections'], queryFn: async () => checked(await api.GET('/api/bank-connections')) })
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
-  const [leaving, setLeaving] = useState<{ id: string; institutionName: string } | null>(null)
+  const [leaving, setLeaving] = useState<{ id: string; institutionName: string; live: boolean } | null>(null)
 
   // A sync can change the Inbox, balances and reports, so everything reloads
   const run = async (save: () => Promise<void>) => {
@@ -135,7 +110,7 @@ export function BanksSection() {
     })
 
   if (!banks.data) return null
-  const { configured, connections, targets } = banks.data
+  const { configured, connections, connectionsLeft, targets } = banks.data
   const options = [{ value: NOT_SYNCED, label: 'Not synced' }, ...targets.map((t) => ({ value: t.id, label: t.name }))]
 
   return (
@@ -176,7 +151,7 @@ export function BanksSection() {
                         <span className="truncate">{a.mask ? `${a.name} ••${a.mask}` : a.name}</span>
                         {note && <span className="truncate text-caption text-text-muted">{note}</span>}
                       </span>
-                      {a.balance && <Balance {...a.balance} />}
+                      {a.balance !== null && <Money amount={a.balance} className="shrink-0 text-heading font-semibold" />}
                       <span aria-hidden="true" className="text-title text-chevron">
                         ›
                       </span>
@@ -221,8 +196,11 @@ export function BanksSection() {
       </div>
       <Dialog open={leaving !== null} onClose={() => setLeaving(null)} title={`Disconnect ${leaving?.institutionName ?? 'bank'}?`}>
         <div className="flex flex-col gap-4">
-          <p className="text-body">
-            Syncing stops. Your accounts and transactions stay. Connecting it again uses up another of your 10 Plaid connections.
+          <p className="text-body">Syncing stops. Your accounts and transactions stay.</p>
+          <p className="rounded-lg bg-surface-subtle px-3.5 py-3 text-label text-text-secondary">
+            <span className="font-semibold">{connectionsLeft} of 10 Plaid connections left.</span>{' '}
+            {leaving?.live &&
+              (connectionsLeft > 0 ? 'Disconnecting gives none back, and connecting again uses one.' : "You won't be able to connect it again.")}
           </p>
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={() => setLeaving(null)}>

@@ -153,13 +153,13 @@ A flat list: no groups (D44). Categories can be added, renamed, archived or merg
 
 | Kind | Categories |
 |---|---|
-| **Expense** | Rent · Groceries · Restaurants · Shopping · Leisure · Travel · Gifts · Transportation · Subscriptions · Health · Fees & interest · Cash spending · Misc · Paybacks |
+| **Expense** | Rent · Groceries · Restaurants · Shopping · Leisure · Travel · Gifts · Transportation · Subscriptions · Health · Fees & interest · Cash spending · Misc · Paybacks · Utilities · Home · Donations (archived: Personal care · Education · Taxes, D298) |
 | **Income** | Paycheck · Rewards · Interest · Other income |
-| **Transfer** | Transfer (card payments, moves between accounts) |
+| **Transfer** | Transfer (both accounts known) · Credit card payment · Internal transfer (other account not known, R57) |
 | **Equity** *(hidden, app use only)* | Opening balance · Balance adjustment |
 
 Notes:
 - *Investments* from the old sheet is not an expense. It becomes a transfer once investment accounts are tracked (R08).
 - *Leisure* combines the sheet's *Entertainment* and *Recreation* (D46).
 - *Paybacks* collects money friends send back (Zelle, Venmo cash-outs, cash deposits). It reduces total spending (R06).
-- **Fixed** by default: Rent, Subscriptions. Every other Expense category starts as flexible (R05); you can change it in Settings.
+- **Fixed** by default: Rent, Subscriptions, Utilities. Every other Expense category starts as flexible (R05); you can change it in Settings.

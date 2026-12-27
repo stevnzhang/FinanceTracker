@@ -113,10 +113,12 @@ Migrations are forward-only and applied when the app starts.
 | Replace its data with a fresh copy of the app's database | `.\scripts\copy-to-test-db.ps1` |
 | Stop it (data is kept) | `docker compose --profile test stop testdb` |
 | Run the backend against it | `dotnet run --project backend/src/FinanceTracker.Api` |
+| The same without a password (test data only) | `$env:Auth__SkipPassword='true'; dotnet run --project backend/src/FinanceTracker.Api` |
 | Screenshot pages at iPhone and desktop size (a throwaway copy filled with the test ledger; password `secret123`) | `node scripts/ui-check.mjs inbox transactions` (add `--phone` or `--desktop` for one size; `--empty` for an app with no data; `--click "Settings"`, repeatable, clicks before each screenshot, only inside an open dialog while one is open; `--key n` presses a key and `--swipe "Edit Groceries"` swipes a phone row left, in order with the clicks) |
 
 - Copying wipes the test database first, so anything you tried there is gone. It's safe to run anytime.
 - New migrations are applied to the test database when `dotnet run` starts, before they ever reach the app's database.
+- `Auth__SkipPassword` lasts until you close that terminal. The everyday app ignores it, and so does the test copy when `Plaid:Environment` is `production`. Don't use it with a copy of real data: anyone who can open the page is in.
 - It's reachable only from this PC (port 5433), never from the network or Tailscale.
 - Once the app holds real money, so does a copy. It stays on this PC like the app's database; never use it in automated tests or examples.
 

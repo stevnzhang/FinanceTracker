@@ -272,7 +272,7 @@ function EmptyMonth({ month, onLatest }: { month: string; onLatest: () => void }
   )
 }
 
-/** Imports from the month on show that still wait, since they are in none of its figures */
+/** What the Inbox holds from the month on show: imports not counted yet and bank charges without a category */
 function WaitingNote({ count }: { count: number }) {
   return (
     <Link
@@ -281,7 +281,7 @@ function WaitingNote({ count }: { count: number }) {
     >
       <Icon name="inbox" size={18} className="shrink-0 text-text-muted" />
       <span className="flex-1">
-        {count} {count === 1 ? 'transaction' : 'transactions'} not counted yet
+        {count} {count === 1 ? 'transaction' : 'transactions'} to review
       </span>
       <span className="shrink-0 font-medium text-accent">
         Review in Inbox <span aria-hidden="true">›</span>

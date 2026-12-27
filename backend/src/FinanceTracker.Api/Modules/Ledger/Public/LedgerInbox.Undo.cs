@@ -15,7 +15,7 @@ public sealed partial class LedgerInbox
         var wanted = receipt.TransactionIds.Concat(receipt.Transfers.Where(t => t.OtherTransactionId != null).Select(t => t.OtherTransactionId!.Value)).ToList();
         var transactions = (await db.Set<Transaction>().Include(t => t.AllLines).Where(t => wanted.Contains(t.Id)).ToListAsync(ct))
             .ToDictionary(t => t.Id);
-        var reviewed = receipt.TransactionIds.Select(transactions.GetValueOrDefault).OfType<Transaction>().Where(t => !t.IsWaiting).ToList();
+        var reviewed = receipt.TransactionIds.Select(transactions.GetValueOrDefault).OfType<Transaction>().Where(t => !t.NeedsReview).ToList();
         if (reviewed.Count == 0)
             return [];
 
@@ -56,7 +56,7 @@ public sealed partial class LedgerInbox
                     takenBack.Add(other.Id);
             }
         }
-        foreach (var transaction in reviewed.Where(t => !t.IsWaiting))
+        foreach (var transaction in reviewed.Where(t => !t.NeedsReview))
             transaction.Unconfirm();
 
         var payeeIds = receipt.UsualChanges.Select(c => c.PayeeId).Concat(receipt.CreatedPayeeIds).ToList();

@@ -9,6 +9,7 @@ Open only the sections a task needs: Grep the heading or sentence; doc lines are
 - **Money behavior:** the R## rules in `docs/ledger-rules.md`.
 - **Screens:** that screen's entry in `docs/design.md` Patterns, plus its spec in `docs/product.md` §4.
 - **Scope, feature IDs, milestones:** `docs/product.md` §2–3.
+- **How Rocket Money does it, and where we differ:** that topic in `docs/rocket-money.md` (D288).
 - **Commands and setup:** `README.md`, my manual.
 
 ## How to work

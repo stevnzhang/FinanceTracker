@@ -78,7 +78,7 @@ function asQuery(f: Filters): SearchQuery {
     from: f.month ? `${f.month}-01` : undefined,
     to: f.month ? `${f.month}-${daysInMonth(f.month)}` : undefined,
     accountId: f.account ?? undefined,
-    categoryId: f.type === 'transfers' ? undefined : (f.category ?? undefined),
+    categoryId: f.category ?? undefined,
     type: f.type ? TYPES[f.type] : undefined,
     isFixed: f.type === 'fixed' ? true : f.type === 'flexible' ? false : undefined,
     q: f.q.trim() || undefined,

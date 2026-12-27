@@ -17,18 +17,24 @@ public static class AccountBalancesEndpoint
     public static void MapAccountBalancesEndpoint(this IEndpointRouteBuilder reports) =>
         reports.MapGet("/balances", GetAccountBalances).WithName("GetAccountBalances");
 
-    /// <summary>Every account with a transaction on or before asOf, opening balance included</summary>
-    private static async Task<Ok<AccountBalancesResponse>> GetAccountBalances(DateOnly asOf, AppDbContext db)
+    /// <summary>
+    /// Every account with a transaction on or before asOf, opening balance included. A connected account has the bank's number,
+    /// less what was dated after asOf when asOf is in the past
+    /// </summary>
+    private static async Task<Ok<AccountBalancesResponse>> GetAccountBalances(DateOnly asOf, AppDbContext db, TimeProvider clock)
     {
         var rows = await db.Database.SqlQueryRaw<BalanceRow>($$"""
-            SELECT "AccountId", sum("Amount") AS "Balance",
-                   sum(CASE WHEN "AccountClass" = 'Asset' THEN sum("Amount") ELSE 0 END) OVER () AS "AssetTotal",
-                   -sum(CASE WHEN "AccountClass" = 'Liability' THEN sum("Amount") ELSE 0 END) OVER () AS "Owed",
-                   sum(sum("Amount")) OVER () AS "NetWorth"
-              FROM {{LedgerReportLines.View}}
-             WHERE "Date" <= @asOf
-             GROUP BY "AccountId", "AccountClass"
-            """, new NpgsqlParameter("asOf", asOf)).ToListAsync();
+            SELECT "AccountId", "Balance",
+                   sum(CASE WHEN "AccountClass" = 'Asset' THEN "Balance" ELSE 0 END) OVER () AS "AssetTotal",
+                   -sum(CASE WHEN "AccountClass" = 'Liability' THEN "Balance" ELSE 0 END) OVER () AS "Owed",
+                   sum("Balance") OVER () AS "NetWorth"
+              FROM (SELECT "AccountId", "AccountClass",
+                           coalesce("AccountBankBalance" - coalesce(sum("Amount") FILTER (WHERE "Date" > @asOf AND "Date" <= @today), 0),
+                                    sum("Amount") FILTER (WHERE "Date" <= @asOf)) AS "Balance"
+                      FROM {{LedgerReportLines.View}}
+                     GROUP BY "AccountId", "AccountClass", "AccountBankBalance"
+                    HAVING bool_or("Date" <= @asOf)) accounts
+            """, new NpgsqlParameter("asOf", asOf), new NpgsqlParameter("today", DateOnly.FromDateTime(clock.GetLocalNow().DateTime))).ToListAsync();
 
         var totals = rows.FirstOrDefault();
         return TypedResults.Ok(new AccountBalancesResponse(asOf, rows.Select(r => new AccountBalance(r.AccountId, r.Balance)).ToList(),

@@ -108,22 +108,16 @@ function FilterSheet({ open, onClose, filters, set, chosen }: FilterSheetProps) 
             </FilterPill>
           ))}
         </Section>
-        {filters.type === 'transfers' ? (
-          <div className="flex flex-col gap-2">
-            <span className="text-label font-medium text-text-muted">Category</span>
-            <span className="text-text-muted">Transfers have no category.</span>
-          </div>
-        ) : (
-          <CategoryGrid
-            groups={[
-              { categories: [ALL] },
-              ...(choices.spending.length ? [{ label: 'Spending', categories: choices.spending }] : []),
-              ...(choices.income.length ? [{ label: 'Income', income: true, categories: choices.income }] : []),
-            ]}
-            value={filters.category ?? ''}
-            onChange={(id) => set({ category: id || null })}
-          />
-        )}
+        <CategoryGrid
+          groups={[
+            { categories: [ALL] },
+            ...(choices.spending.length ? [{ label: 'Spending', categories: choices.spending }] : []),
+            ...(choices.income.length ? [{ label: 'Income', income: true, categories: choices.income }] : []),
+            ...(choices.neither.length ? [{ label: 'Not spending', categories: choices.neither }] : []),
+          ]}
+          value={filters.category ?? ''}
+          onChange={(id) => set({ category: id || null })}
+        />
       </div>
       <div className={SHEET_FOOTER}>
         <Button size="large" onClick={onClose}>

@@ -143,22 +143,25 @@ export function reasonText(item: InboxItem, categoryName: string | undefined): s
 
 const OUT = 'Spending'
 const REFUNDS = 'Refunds and paybacks'
+const NEITHER = 'Not spending'
 
-/** The desktop category list: Spending then Income, and Income first for money in */
+/** The desktop category list: Spending then Income, Income first for money in, and what is neither last */
 export function categoryGroups(usable: Category[], moneyIn: boolean): OptionGroup<string>[] {
   const option = (c: Category) => ({ value: c.id, label: c.name, icon: iconOf(c), income: c.kind === 'Income' })
   const spending = { label: moneyIn ? `${OUT} · ${REFUNDS}` : OUT, options: usable.filter((c) => c.kind === 'Expense').map(option) }
   const income = { label: 'Income', income: true, options: usable.filter((c) => c.kind === 'Income').map(option) }
-  return moneyIn ? [income, spending] : [spending, income]
+  const neither = { label: NEITHER, options: usable.filter((c) => c.kind === 'Transfer').map(option) }
+  return moneyIn ? [income, spending, neither] : [spending, income, neither]
 }
 
 /** The phone category grid's groups, in the same order */
 export function gridGroups(usable: Category[], moneyIn: boolean, chosen?: string | null) {
   const spending = { label: OUT, hint: moneyIn ? REFUNDS : undefined, categories: usable.filter((c) => c.kind === 'Expense') }
   const income = { label: 'Income', income: true, categories: usable.filter((c) => c.kind === 'Income') }
-  if (moneyIn) return [income, spending]
+  const neither = { label: NEITHER, categories: usable.filter((c) => c.kind === 'Transfer') }
+  if (moneyIn) return [income, spending, neither]
   // Money out offers income only when the row already has an income category
-  return income.categories.some((c) => c.id === chosen) ? [spending, income] : [spending]
+  return income.categories.some((c) => c.id === chosen) ? [spending, income, neither] : [spending, neither]
 }
 
 /** The transaction a possible duplicate may repeat; one still waiting shows its suggested payee and In Inbox */

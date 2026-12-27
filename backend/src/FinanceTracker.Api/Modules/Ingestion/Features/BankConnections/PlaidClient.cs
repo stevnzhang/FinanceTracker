@@ -14,7 +14,8 @@ public sealed record PlaidAccount(string AccountId, string Name, string? Mask, s
 /// <summary>Plaid's amounts are positive for money out</summary>
 public sealed record PlaidTransaction(
     string TransactionId, string AccountId, decimal Amount, DateOnly Date, DateOnly? AuthorizedDate,
-    string Name, string? OriginalDescription, bool Pending, string? MerchantName = null);
+    string Name, string? OriginalDescription, bool Pending, string? MerchantName = null, PlaidCategory? PersonalFinanceCategory = null);
+public sealed record PlaidCategory(string? Detailed);
 
 public sealed record PlaidRemoved(string TransactionId);
 
@@ -32,6 +33,8 @@ public sealed class PlaidClient(HttpClient http, IConfiguration configuration)
         "production" => "https://production.plaid.com",
         _ => throw new PlaidException("PLAID_ENV must be sandbox or production"),
     };
+
+    public bool Live => Host == "https://production.plaid.com";
 
     private static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
 

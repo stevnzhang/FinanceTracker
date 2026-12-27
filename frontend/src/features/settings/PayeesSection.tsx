@@ -16,7 +16,8 @@ import { payeeNamed } from '../quick-add/useQuickAddData'
 import type { Run } from './CategoryParts'
 import { MergePayeeDialog } from './MergePayeeDialog'
 import { PayeeEditScreen } from './PayeeEditScreen'
-import { isManaged, type Category } from './useCategorySettings'
+import { iconKind } from '../ledger/iconKind'
+import type { Category } from './useCategorySettings'
 import { usePayeeActions, type Payee } from './usePayeeSettings'
 
 type Pick = (p: Payee, category: Category) => void
@@ -58,7 +59,7 @@ export function PayeesSection() {
     )
   if (!payees.data || !categories.data) return <SkeletonRow />
 
-  const choices = categories.data.filter(isManaged)
+  const choices = categories.data.filter((c) => c.role === null)
   const q = query.trim().toLowerCase()
   // Payees that stand for your own accounts are transfers, which have no category
   const managed = payees.data.filter((p) => !p.archived && p.transferAccountId === null)
@@ -193,7 +194,7 @@ function DesktopPayeeRow({ payee: p, category, choices, onPick, onRename, onMerg
             key={c.id}
             label={c.name}
             icon={iconOf(c)}
-            iconKind={kind === 'Income' ? 'income' : 'expense'}
+            iconKind={iconKind(c)}
             selected={c.id === p.defaultCategoryId}
             onSelect={() => {
               setOpen(null)
@@ -230,6 +231,7 @@ function DesktopPayeeRow({ payee: p, category, choices, onPick, onRename, onMerg
           <Popover role="listbox" label={`Usual category for ${p.name}`} align="start" width="w-60 max-h-75 overflow-y-auto" onClose={() => setOpen(null)}>
             {group('Expense', 'Spending')}
             {group('Income', 'Income')}
+            {group('Transfer', 'Not spending')}
           </Popover>
         )}
       </span>
@@ -276,7 +278,7 @@ function DesktopPayeeRow({ payee: p, category, choices, onPick, onRename, onMerg
 function PhonePayeeRow({ payee: p, category, onOpen, onRemove }: { payee: Payee; category: Category | undefined; onOpen: () => void; onRemove: Remove }) {
   return (
     <SwipeRow label={`Edit ${p.name}`} action="Delete" tone="danger" height="min-h-15" onOpen={onOpen} onSwipe={() => onRemove(p)}>
-      <CategoryIcon icon={category ? iconOf(category) : 'unknown'} kind={!category ? 'unknown' : category.kind === 'Income' ? 'income' : 'expense'} />
+      <CategoryIcon icon={category ? iconOf(category) : 'unknown'} kind={category ? iconKind(category) : 'unknown'} />
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="truncate text-body font-medium">{p.name}</span>
         <span className="truncate text-caption text-text-muted">{category?.name ?? 'No usual category'}</span>

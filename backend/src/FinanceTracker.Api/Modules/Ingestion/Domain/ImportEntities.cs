@@ -5,8 +5,8 @@ namespace FinanceTracker.Api.Modules.Ingestion.Domain;
 /// <summary>What happened to one row of a file</summary>
 public enum ImportOutcome { Added, PossibleDuplicate, AlreadyImported, Merged }
 
-/// <summary>What the bank did to a record after you confirmed it, until you decide</summary>
-public enum BankChange { Removed, Amount }
+/// <summary>What the bank changed that couldn't be applied by itself, until you decide</summary>
+public enum BankChange { Amount }
 
 /// <summary>The columns of one account's file layout, remembered so the next file with the same header needs no questions</summary>
 public sealed class ImportFormat : Record

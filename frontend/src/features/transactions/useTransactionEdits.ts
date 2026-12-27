@@ -40,7 +40,7 @@ function entryBody(t: Transaction): EntryBody {
     notes: t.notes,
     originalAmount: t.originalAmount,
     originalCurrency: t.originalCurrency,
-    lines: t.lines.map((l) => ({ categoryId: l.categoryId ?? '', amount: l.amount })),
+    lines: t.lines.map((l) => ({ categoryId: l.categoryId, amount: l.amount })),
   }
 }
 
@@ -104,7 +104,8 @@ export function useTransactionEdits() {
   const [problem, setProblem] = useState<EditProblem | null>(null)
 
   const refresh = () => {
-    for (const queryKey of [['transactions'], ['reports']]) void queryClient.invalidateQueries({ queryKey })
+    // Categorizing a bank's charge takes it out of the Inbox and is remembered on its payee
+    for (const queryKey of [['transactions'], ['reports'], ['inbox'], ledgerKeys.payees]) void queryClient.invalidateQueries({ queryKey })
   }
   // Changes the rows in every loaded list before the server answers, keeping each page its size
   const showIn = async (change: (items: Transaction[]) => Transaction[] | null) => {

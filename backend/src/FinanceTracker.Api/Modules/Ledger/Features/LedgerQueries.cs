@@ -50,6 +50,18 @@ internal static class LedgerQueries
     public static Task<Transaction?> FindTransactionAsync(AppDbContext db, Guid id) =>
         db.Set<Transaction>().Include(t => t.AllLines).SingleOrDefaultAsync(t => t.Id == id && !t.IsWaiting);
 
+    /// <summary>What the Inbox lists: imports not reviewed yet, and synced charges that count but have no category</summary>
+    public static IQueryable<Transaction> NeedingReview(AppDbContext db) =>
+        db.Set<Transaction>().Where(t => t.IsWaiting || t.AllLines.Any(l => l.CategoryId == null));
+
+    /// <summary>Synced charges filed under a transfer category without saying which account the other side is in</summary>
+    public static IQueryable<Transaction> OneSidedTransfers(AppDbContext db)
+    {
+        var filed = db.Set<Category>().Where(c => c.Kind == CategoryKind.Transfer && c.Role == null).Select(c => (Guid?)c.Id);
+        return db.Set<Transaction>().Where(t => !t.IsWaiting && t.BankName != null && t.TransferGroupId == null
+            && t.AllLines.Count() == 1 && t.AllLines.All(l => filed.Contains(l.CategoryId)));
+    }
+
     /// <summary>Transactions including deleted ones but not imports waiting for review, with every line, for undoing a delete</summary>
     public static Task<List<Transaction>> WithDeletedAsync(AppDbContext db, System.Linq.Expressions.Expression<Func<Transaction, bool>> where) =>
         db.Set<Transaction>().IgnoreQueryFilters().Include(t => t.AllLines).Where(t => !t.IsWaiting).Where(where).ToListAsync();

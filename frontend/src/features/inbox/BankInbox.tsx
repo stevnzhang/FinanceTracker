@@ -12,7 +12,7 @@ import { useBankInbox } from './useBankInbox'
 
 const ROW = 'flex min-h-15 flex-wrap items-center justify-end gap-x-3 gap-y-1 border-b border-divider px-3.5 py-2 last:border-0'
 
-/** Below the Inbox: what a connected bank still has pending, and what it took back or changed after you confirmed it */
+/** Below the Inbox: splits and transfers whose amount a connected bank has changed since */
 export function BankInbox() {
   const queryClient = useQueryClient()
   const toast = useToast()
@@ -43,7 +43,7 @@ export function BankInbox() {
       })
     })
 
-  const { pending = [], notices = [] } = bank.data ?? {}
+  const notices = bank.data?.notices ?? []
   return (
     <div className="flex flex-col gap-3 pb-4 md:gap-4">
       {problem && (
@@ -60,8 +60,7 @@ export function BankInbox() {
                 <span className="flex min-w-0 flex-1 flex-col max-md:basis-full gap-0.5">
                   <span className="truncate text-body">{n.description}</span>
                   <span className="text-caption text-warning">
-                    {n.change === 'Removed' ? 'Removed by your bank' : 'Now '}
-                    {n.change === 'Amount' && <Money amount={n.newAmount ?? 0} />} · {shortDay(n.date, today)} · {n.accountName}
+                    Now <Money amount={n.newAmount ?? 0} /> · {shortDay(n.date, today)} · {n.accountName}
                   </span>
                 </span>
                 <Money amount={n.amount} signed />
@@ -73,24 +72,6 @@ export function BankInbox() {
                     Delete
                   </Button>
                 </span>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-      {pending.length > 0 && (
-        <section aria-label="Pending" className="flex flex-col gap-2">
-          <h2 className="text-caption font-semibold text-text-muted">Pending</h2>
-          <div className={LIST_CARD}>
-            {pending.map((p) => (
-              <div key={p.id} className={ROW + ' text-text-muted'}>
-                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="truncate text-body">{p.description}</span>
-                  <span className="text-caption">
-                    {shortDay(p.date, today)} · {p.accountName}
-                  </span>
-                </span>
-                <Money amount={p.amount} />
               </div>
             ))}
           </div>

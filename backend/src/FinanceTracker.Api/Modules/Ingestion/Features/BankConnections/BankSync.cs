@@ -16,7 +16,7 @@ public sealed class BankSyncGate : SemaphoreSlim
     public BankSyncGate() : base(1, 1) { }
 }
 
-/// <summary>Brings a bank's posted charges into the Inbox as an import, and keeps its pending ones aside</summary>
+/// <summary>Brings in a bank's balances and posted charges, which count at once, and keeps its pending ones aside</summary>
 internal sealed partial class BankSync(
     AppDbContext db, PlaidClient plaid, IDataProtectionProvider protection, LedgerImports ledger, LedgerInbox inbox,
     LedgerMerges merges, LedgerBankAccounts banks, MergeFinder finder, BankSyncGate gate, TimeProvider clock, ILogger<BankSync> logger)
@@ -82,7 +82,11 @@ internal sealed partial class BankSync(
             var accounts = await db.Set<BankAccount>().Where(a => a.ConnectionId == connectionId).ToListAsync(ct);
             var ids = accounts.Select(a => a.Id).ToList();
             foreach (var account in accounts)
+            {
                 account.DeletedAt = now;
+                if (account.AccountId is { } mine)
+                    await banks.SetBalanceAsync(mine, null, ct);
+            }
             foreach (var pending in await db.Set<BankPending>().Where(p => ids.Contains(p.BankAccountId)).ToListAsync(ct))
                 pending.DeletedAt = now;
             // Plaid's side is done, so a closed page must not stop this from being saved
@@ -132,6 +136,8 @@ internal sealed partial class BankSync(
             if (await ledger.FindTargetAsync(account.AccountId!.Value, ct) is { CanImport: true } target)
                 targets[account.PlaidAccountId] = (account.Id, target);
         db.ChangeSource = "Sync";
+        foreach (var account in accounts.Where(a => a.AccountId != null))
+            await banks.SetBalanceAsync(account.AccountId!.Value, account.BankBalance, ct);
 
         await RemoveAsync(pages.SelectMany(p => p.Removed).Select(r => r.TransactionId).ToList(), ct);
         var after = accounts.ToDictionary(a => a.PlaidAccountId, a => a.SyncAfter);
@@ -142,6 +148,7 @@ internal sealed partial class BankSync(
         await SavePostedAsync(connection, changed.Where(t => !t.Pending).ToList(), targets, ct);
 
         db.ChangeSource = "Sync";
+        await SettleAsync(targets.Values.Select(t => t.Account.Id).ToHashSet(), ct);
         connection.Cursor = cursor;
         connection.Problem = null;
         if (complete)
@@ -181,7 +188,7 @@ internal sealed partial class BankSync(
     private static string? MerchantOf(PlaidTransaction t) =>
         t.MerchantName?.Trim() is { Length: > 0 } name ? name[..Math.Min(name.Length, Matching.MaxPayeeNameLength)].TrimEnd() : null;
 
-    /// <summary>A pending charge that is gone just goes; a posted one goes too if still waiting, and is asked about if you confirmed it</summary>
+    /// <summary>What the bank removed goes, reviewed or not, with the other side the app made for a transfer; an archived account keeps its own</summary>
     private async Task RemoveAsync(List<string> externalIds, CancellationToken ct)
     {
         if (externalIds.Count == 0)
@@ -190,14 +197,79 @@ internal sealed partial class BankSync(
             pending.DeletedAt = clock.GetUtcNow();
 
         var records = await LiveAsync(externalIds, ct);
-        var states = (await inbox.DescribeAsync(records.Where(r => r.TransactionId != null).Select(r => r.TransactionId!.Value).ToList(), ct))
-            .ToDictionary(s => s.Id, s => s.IsWaiting);
-        var waiting = states.Where(s => s.Value).Select(s => s.Key).ToList();
-        if (waiting.Count > 0)
-            await ledger.RemoveImportedAsync(waiting, clock.GetUtcNow(), ct);
-        foreach (var record in records.Where(r => r.TransactionId != null && states.TryGetValue(r.TransactionId.Value, out var w) && !w))
-            record.BankChange = BankChange.Removed;
+        var batches = records.Select(r => r.BatchId).ToList();
+        var accounts = await db.Set<ImportBatch>().Where(b => batches.Contains(b.Id)).ToDictionaryAsync(b => b.Id, b => b.AccountId, ct);
+        var open = await inbox.ActiveAccountIdsAsync(ct);
+        var gone = records.Where(r => r.TransactionId != null && open.Contains(accounts[r.BatchId])).Select(r => r.TransactionId!.Value).ToList();
+        var now = clock.GetUtcNow();
+        await WaitingAgain.PutBackRecordsAsync(db, inbox, await inbox.ReleaseTransfersAsync(gone, now, ct), ct);
+        await ledger.RemoveImportedAsync(gone, now, ct);
         await db.SaveChangesAsync(ct);
+    }
+
+    /// <summary>
+    /// Gives each synced charge its payee and category, yours first and then the bank's, so it counts. Left waiting: what may repeat
+    /// an entry of yours, an unclear transfer you haven't named yet, and money in with no category. A payment from one account that
+    /// arrives on a card becomes a transfer without being named, even when the two are at different banks
+    /// </summary>
+    private async Task SettleAsync(IReadOnlySet<Guid> accountIds, CancellationToken ct)
+    {
+        var waiting = await inbox.WaitingAsync(ct);
+        var ids = waiting.Select(w => w.Id).ToList();
+        var records = await db.Set<ImportRecord>()
+            .Where(r => r.ExternalId != null && r.TransactionId != null && ids.Contains(r.TransactionId.Value) && r.Outcome == ImportOutcome.Added)
+            .Where(r => db.Set<ImportBatch>().Any(b => b.Id == r.BatchId && b.UndoneAt == null))
+            .ToDictionaryAsync(r => r.TransactionId!.Value, ct);
+        var payees = await inbox.PayeesAsync(ct);
+        var categories = await inbox.CategoriesAsync(ct);
+        var open = await inbox.ActiveAccountIdsAsync(ct);
+
+        var charges = waiting.Where(w => records.ContainsKey(w.Id)).Select(w => (Charge: w, Record: records[w.Id]))
+            .Select(x => (x.Charge, x.Record, Guess: Matching.Suggest(
+                x.Record.CleanedDescription, x.Record.BankCategory, payees, categories, x.Charge.AccountId, open, x.Record.MerchantName)))
+            .Where(x => x.Guess.PayeeName.Length > 0 && open.Contains(x.Charge.AccountId))
+            .ToList();
+        var transfers = categories.Where(c => c.IsTransfer).Select(c => c.Id).ToHashSet();
+        bool IsTransfer(Suggestion guess) => guess.CategoryId is { } id && transfers.Contains(id);
+
+        // A card payment's two sides, either of which may have been filed by an earlier sync
+        var cards = await banks.CardIdsAsync(ct);
+        var filed = (await inbox.OneSidedTransfersAsync(ct)).Where(w => open.Contains(w.AccountId)).ToList();
+        var unnamed = charges
+            .Where(x => x.Guess.TransferAccountId == null)
+            .Where(x => IsTransfer(x.Guess) || (x.Guess.CategoryId == null && x.Record.BankCategory is null or PlaidCategories.Transfer))
+            .Select(x => x.Charge.Id).Concat(filed.Select(f => f.Id)).ToHashSet();
+        var payments = charges
+            .Where(x => x.Record.BankCategory == PlaidCategories.Transfer || IsTransfer(x.Guess) || x.Guess.TransferAccountId != null)
+            .Select(x => x.Charge).Concat(filed).Where(c => c.Amount < 0 && !cards.Contains(c.AccountId)).ToList();
+        var arrivals = waiting.Concat(filed).Where(w => w.Amount > 0 && cards.Contains(w.AccountId)).ToList();
+        var otherSide = CardPayments.Pair(payments, arrivals)
+            .Where(p => unnamed.Contains(p.Payment.Id) && unnamed.Contains(p.Arrival.Id))
+            .SelectMany(p => new[] { (p.Payment.Id, Other: p.Arrival), (p.Arrival.Id, Other: p.Payment) }).ToDictionary(x => x.Id, x => x.Other);
+
+        var rows = charges.Where(x => otherSide.ContainsKey(x.Charge.Id) || accountIds.Contains(x.Charge.AccountId))
+            .Select(x => otherSide.TryGetValue(x.Charge.Id, out var other)
+                ? x with { Guess = x.Guess with { CategoryId = null, TransferAccountId = other.AccountId } } : x)
+            .Where(x => x.Guess.CategoryId != null || x.Guess.TransferAccountId != null
+                || (x.Charge.Amount < 0 && x.Record.BankCategory != PlaidCategories.Transfer))
+            .ToList();
+        var yours = await finder.FindAsync(rows.Where(x => !x.Record.KeptSeparate)
+            .Select(x => new RowToMatch(x.Charge.Id, x.Charge.AccountId, x.Charge.Date, x.Charge.Amount, x.Guess.PayeeId)).ToList(), ct);
+        bool MayBeYours(Guid id) => yours.TryGetValue(id, out var entries) && entries.Count > 0;
+        var settled = rows.Where(x => !MayBeYours(x.Charge.Id) && !(otherSide.TryGetValue(x.Charge.Id, out var other) && MayBeYours(other.Id))).ToList();
+
+        // Spending and income first, so a refund is never taken as a transfer's other side; one-sided transfers last, so a named one can take them
+        var joined = new HashSet<Guid>();
+        foreach (var step in settled.GroupBy(x => IsTransfer(x.Guess) ? 2 : x.Guess.TransferAccountId != null ? 1 : 0).OrderBy(g => g.Key))
+        {
+            var lines = step.Where(x => !joined.Contains(x.Charge.Id))
+                .Select(x => new ConfirmLine(x.Charge.Id, x.Guess.PayeeName, x.Guess.CategoryId,
+                    Descriptions.LearnedName(x.Record.CleanedDescription), x.Guess.TransferAccountId, Notes: x.Charge.Notes))
+                .ToList();
+            var receipt = await inbox.ConfirmAsync(lines, clock.GetUtcNow(), ct, automatic: true);
+            joined.UnionWith(receipt.Transfers.Select(t => t.OtherTransactionId).OfType<Guid>());
+            await db.SaveChangesAsync(ct);
+        }
     }
 
     private async Task SavePendingAsync(
@@ -242,7 +314,8 @@ internal sealed partial class BankSync(
         {
             var account = targets[group.Key].Account;
             var rows = group.OrderByDescending(DateOf)
-                .Select((t, i) => (t.TransactionId, Merchant: MerchantOf(t), Row: new ParsedRow(i + 1, DateOf(t), -t.Amount, DescriptionOf(t), System.Text.Json.JsonSerializer.Serialize(t))))
+                .Select((t, i) => (t.TransactionId, Merchant: MerchantOf(t), Row: new ParsedRow(i + 1, DateOf(t), -t.Amount, DescriptionOf(t), System.Text.Json.JsonSerializer.Serialize(t),
+                    PlaidCategories.NameFor(t.PersonalFinanceCategory?.Detailed, $"{DescriptionOf(t)} {t.Name} {t.MerchantName}"))))
                 .ToList();
             // Only file imports are compared by text; synced rows have the bank's own ids, so two identical coffees both count
             var earlier = await db.Set<ImportRecord>()

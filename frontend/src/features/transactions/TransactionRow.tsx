@@ -103,7 +103,7 @@ export function TransactionTableRow({ transaction: t, names, accountChosen, date
             <Icon name="note" size={16} />
           </span>
         )}
-        {edit && <DateCell transaction={t} editor={edit} label={text.payee} />}
+        {edit && !text.locked && <DateCell transaction={t} editor={edit} label={text.payee} />}
       </span>
       {edit && text.split ? (
         <CellButton aria-label={`Category: Split, ${text.parts}`} data-tooltip={text.parts} onClick={() => edit.openDetails(t)}>
@@ -130,7 +130,7 @@ export function TransactionTableRow({ transaction: t, names, accountChosen, date
         <CellButton align="end" aria-label={`Amount: ${moneyText(t.amount, { signed: true })}, split`} onClick={() => edit.openDetails(t)}>
           {amount}
         </CellButton>
-      ) : edit ? (
+      ) : edit && !text.locked ? (
         <AmountCell transaction={t} editor={edit}>
           {amount}
         </AmountCell>

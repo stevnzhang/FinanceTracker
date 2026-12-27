@@ -3731,6 +3731,13 @@
               "string"
             ],
             "format": "date"
+          },
+          "bankBalance": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
           }
         }
       },
@@ -3808,33 +3815,6 @@
           }
         }
       },
-      "BalanceCheck": {
-        "required": [
-          "bank",
-          "app",
-          "waiting",
-          "gap"
-        ],
-        "type": "object",
-        "properties": {
-          "bank": {
-            "type": "number",
-            "format": "double"
-          },
-          "app": {
-            "type": "number",
-            "format": "double"
-          },
-          "waiting": {
-            "type": "number",
-            "format": "double"
-          },
-          "gap": {
-            "type": "number",
-            "format": "double"
-          }
-        }
-      },
       "BankAccountResponse": {
         "required": [
           "id",
@@ -3866,22 +3846,13 @@
             "format": "uuid"
           },
           "balance": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/BalanceCheck"
-              }
-            ]
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
           }
         }
-      },
-      "BankChange": {
-        "enum": [
-          "Removed",
-          "Amount"
-        ]
       },
       "BankConnectionResponse": {
         "required": [
@@ -3890,6 +3861,7 @@
           "lastSyncedAt",
           "needsSignIn",
           "problem",
+          "live",
           "accounts"
         ],
         "type": "object",
@@ -3917,6 +3889,9 @@
               "string"
             ]
           },
+          "live": {
+            "type": "boolean"
+          },
           "accounts": {
             "type": "array",
             "items": {
@@ -3928,6 +3903,7 @@
       "BankConnectionsResponse": {
         "required": [
           "configured",
+          "connectionsLeft",
           "connections",
           "targets"
         ],
@@ -3935,6 +3911,10 @@
         "properties": {
           "configured": {
             "type": "boolean"
+          },
+          "connectionsLeft": {
+            "type": "integer",
+            "format": "int32"
           },
           "connections": {
             "type": "array",
@@ -3998,7 +3978,6 @@
       "BankNotice": {
         "required": [
           "transactionId",
-          "change",
           "date",
           "amount",
           "newAmount",
@@ -4010,9 +3989,6 @@
           "transactionId": {
             "type": "string",
             "format": "uuid"
-          },
-          "change": {
-            "$ref": "#/components/schemas/BankChange"
           },
           "date": {
             "type": "string",
@@ -5311,7 +5287,10 @@
         "type": "object",
         "properties": {
           "categoryId": {
-            "type": "string",
+            "type": [
+              "null",
+              "string"
+            ],
             "format": "uuid"
           },
           "amount": {
@@ -5615,6 +5594,7 @@
           "date",
           "amount",
           "description",
+          "accountId",
           "accountName"
         ],
         "type": "object",
@@ -5633,6 +5613,10 @@
           },
           "description": {
             "type": "string"
+          },
+          "accountId": {
+            "type": "string",
+            "format": "uuid"
           },
           "accountName": {
             "type": "string"
@@ -6088,6 +6072,12 @@
             "items": {
               "$ref": "#/components/schemas/LineResponse"
             }
+          },
+          "bankName": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

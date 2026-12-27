@@ -140,6 +140,9 @@ namespace FinanceTracker.Api.Platform.Database.Migrations
                     b.Property<DateTimeOffset?>("LastSyncedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<bool>("Live")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("PlaidItemId")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -389,7 +392,7 @@ namespace FinanceTracker.Api.Platform.Database.Migrations
                         {
                             t.HasCheckConstraint("CK_ImportRecords_AmountInCents", "\"Amount\" = round(\"Amount\", 2)");
 
-                            t.HasCheckConstraint("CK_ImportRecords_BankChange", "\"BankChange\" IS NULL OR \"BankChange\" IN ('Removed', 'Amount')");
+                            t.HasCheckConstraint("CK_ImportRecords_BankChange", "\"BankChange\" IS NULL OR \"BankChange\" IN ('Amount')");
 
                             t.HasCheckConstraint("CK_ImportRecords_Outcome", "\"Outcome\" IN ('Added', 'PossibleDuplicate', 'AlreadyImported', 'Merged')");
                         });
@@ -402,6 +405,10 @@ namespace FinanceTracker.Api.Platform.Database.Migrations
 
                     b.Property<DateTimeOffset?>("ArchivedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal?>("BankBalance")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)");
 
                     b.Property<string>("Class")
                         .IsRequired()
@@ -523,7 +530,7 @@ namespace FinanceTracker.Api.Platform.Database.Migrations
 
                     b.ToTable("Categories", null, t =>
                         {
-                            t.HasCheckConstraint("CK_Categories_BuiltInKinds", "(\"Role\" IS NULL) = (\"Kind\" IN ('Income', 'Expense'))");
+                            t.HasCheckConstraint("CK_Categories_BuiltInKinds", "CASE WHEN \"Role\" IS NULL THEN \"Kind\" <> 'Equity' ELSE \"Kind\" IN ('Transfer', 'Equity') END");
 
                             t.HasCheckConstraint("CK_Categories_FixedIsExpense", "NOT \"IsFixed\" OR \"Kind\" = 'Expense'");
 
@@ -619,6 +626,10 @@ namespace FinanceTracker.Api.Platform.Database.Migrations
                     b.Property<decimal>("Amount")
                         .HasPrecision(19, 4)
                         .HasColumnType("numeric(19,4)");
+
+                    b.Property<string>("BankName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");

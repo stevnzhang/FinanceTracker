@@ -30,6 +30,7 @@ import {
 } from './useTransactions'
 import { iconOf } from '../../design/icons'
 import { FilterBar } from './FilterBar'
+import { PendingCharges } from './PendingCharges'
 import { ListSkeleton, MoreRows, ProblemLine, Summary } from './TransactionListParts'
 import { PhoneHeader, SearchBox } from './TransactionSearch'
 
@@ -49,6 +50,7 @@ function categoryGroups(categories: Category[]): OptionGroup<string>[] {
   return [
     { label: 'Spending', options: usable.filter((c) => c.kind === 'Expense').map(option) },
     { label: 'Income', income: true, options: usable.filter((c) => c.kind === 'Income').map(option) },
+    { label: 'Not spending', options: usable.filter((c) => c.kind === 'Transfer').map(option) },
   ]
 }
 
@@ -207,6 +209,7 @@ export function TransactionsPage() {
           aria-busy={list.isFetching}
           className={'flex flex-col gap-1.5 transition-opacity select-none [-webkit-touch-callout:none] ' + dimmed}
         >
+          {ready && !amountSort && <PendingCharges filters={filters} />}
           {rows}
           {more && <div className={LIST_CARD}>{more}</div>}
           {ready && !amountSort && items.some((t) => canChange(t, names)) && (
@@ -298,6 +301,7 @@ export function TransactionsPage() {
           className={'min-w-0 flex-1 rounded-lg border border-border bg-surface transition-opacity ' + dimmed}
         >
           <TransactionTableHeader amountSort={amountSort} onSortAmount={() => set({ sort: NEXT_SORT[sort] })} narrow={narrow} />
+          {ready && !amountSort && <PendingCharges filters={filters} narrow={narrow} />}
           {body}
           {more}
         </section>

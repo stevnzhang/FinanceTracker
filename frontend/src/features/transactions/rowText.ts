@@ -1,3 +1,4 @@
+import { iconKind } from '../ledger/iconKind'
 import { iconOf, type IconName } from '../../design/icons'
 import { formatMoney, moneyText } from '../../design/moneyText'
 import type { Account } from '../accounts/accountTypes'
@@ -24,6 +25,8 @@ export type RowText = {
   neutral: boolean
   /** Opening balances, adjustments and anything in an archived account can't be changed here */
   editable: boolean
+  /** A connected bank's own charge: its amount and date can't be changed */
+  locked: boolean
   /** Divided across categories, so its category and amount aren't changed in the list */
   split: boolean
   /** A split's parts, such as "Groceries $50.00, Shopping $30.00" */
@@ -33,6 +36,7 @@ export type RowText = {
 /** What a row says: a transfer reads From → To, whichever of its two sides is shown */
 export function describe(t: Transaction, names: RowNames): RowText {
   const accountName = (id: string | null) => (id && names.accounts.get(id)?.label) || 'Another account'
+  const locked = t.bankName != null
   const open = (id: string | null) => !id || !names.accounts.get(id)?.archived
   if (t.transferGroupId) {
     const [from, to] = t.amount < 0 ? [t.accountId, t.transferAccountId] : [t.transferAccountId, t.accountId]
@@ -46,6 +50,7 @@ export function describe(t: Transaction, names: RowNames): RowText {
       transfer: true,
       neutral: true,
       editable: open(from) && open(to),
+      locked,
       split: false,
     }
   }
@@ -53,17 +58,18 @@ export function describe(t: Transaction, names: RowNames): RowText {
   const category = split ? undefined : names.categories.get(t.lines[0]?.categoryId ?? '')
   const payee = t.payeeId ? names.payees.get(t.payeeId)?.name : undefined
   // Opening balances and adjustments have no payee, so they show what they are instead
-  const fallback = category?.role ? category.name : 'No payee'
+  const fallback = category?.role ? category.name : t.bankName || 'No payee'
   return {
     payee: payee ?? fallback,
     payeeQuiet: !payee,
     category: split ? 'Split' : (category?.name ?? 'Uncategorized'),
     icon: iconOf(category),
-    kind: category?.kind === 'Income' ? 'income' : 'expense',
+    kind: category?.role ? 'expense' : iconKind(category),
     account: accountName(t.accountId),
     transfer: false,
-    neutral: !!category?.role,
+    neutral: !!category?.role || category?.kind === 'Transfer',
     editable: !category?.role && open(t.accountId),
+    locked,
     split,
     parts: split
       ? t.lines

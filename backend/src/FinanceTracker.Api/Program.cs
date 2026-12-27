@@ -55,6 +55,7 @@ if (args is [PasswordReset.CommandName, ..])
 
 app.UseFrontendFiles();
 app.UseAuthentication();
+app.UseSkippedPassword();
 app.UseAuthorization();
 app.UseLiveUpdates();
 

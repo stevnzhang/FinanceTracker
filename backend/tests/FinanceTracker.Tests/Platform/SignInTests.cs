@@ -3,6 +3,8 @@ using System.Net.Http.Json;
 using System.Text.RegularExpressions;
 using FinanceTracker.Api.Platform.Auth;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -34,6 +36,27 @@ public class SignInTests(ApiFixture fixture) : IAsyncLifetime
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
         Assert.True((await SessionAsync(browser)).SignedIn);
+    }
+
+    [Theory]
+    [InlineData("Development", "true", "sandbox", true)]
+    [InlineData("Development", "", "sandbox", false)]
+    [InlineData("Development", "true", "production", false)]
+    [InlineData("Production", "true", "sandbox", false)]
+    public async Task Only_the_test_copy_without_a_real_bank_can_skip_the_password(string environment, string skip, string plaid, bool signedIn)
+    {
+        var database = await fixture.CreateDatabaseAsync();
+        await using var app = new WebApplicationFactory<Program>().WithWebHostBuilder(host =>
+        {
+            host.UseEnvironment(environment);
+            host.UseSetting("ConnectionStrings:Default", database);
+            host.UseSetting("Auth:SkipPassword", skip);
+            host.UseSetting("Plaid:Environment", plaid);
+        });
+        using var browser = app.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
+
+        Assert.Equal(signedIn, (await SessionAsync(browser)).SignedIn);
+        Assert.Equal(signedIn ? HttpStatusCode.OK : HttpStatusCode.Unauthorized, (await browser.GetAsync("/api/accounts")).StatusCode);
     }
 
     [Fact]

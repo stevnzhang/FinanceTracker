@@ -65,6 +65,7 @@ export function PayeeEditScreen({ payee: p, choices, onSave, onMerge, onRemove, 
           groups={[
             { label: 'Spending', categories: live('Expense') },
             { label: 'Income', income: true, categories: live('Income') },
+            { label: 'Not spending', categories: live('Transfer') },
           ]}
           value={categoryId}
           onChange={setCategoryId}

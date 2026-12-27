@@ -113,7 +113,7 @@ public static class ImportEndpoints
             MergeReceipt? receipt = null;
             if (intoEntries.TryGetValue(row.RecordId, out var entryId))
             {
-                receipt = await merges.MergeAsync(entryId, row.Row.Date, row.Row.Amount, Descriptions.LearnedName(row.Cleaned), ct);
+                receipt = await merges.MergeAsync(entryId, row.Row.Date, row.Row.Amount, Descriptions.LearnedName(row.Cleaned), ct, row.ExternalId is not null);
                 merged++;
             }
             db.Add(ToRecord(batch.Id, row, receipt));
@@ -122,7 +122,8 @@ public static class ImportEndpoints
         // Oldest day first; banks list newest first, so rows of one day go in reverse file order
         var lines = plan.Rows.Where(r => r.TransactionId is not null && !intoEntries.ContainsKey(r.RecordId))
             .OrderBy(r => r.Row.Date).ThenByDescending(r => r.Row.Line)
-            .Select(r => new ImportedLine(r.TransactionId!.Value, r.Row.Date, r.Row.Amount))
+            .Select(r => new ImportedLine(r.TransactionId!.Value, r.Row.Date, r.Row.Amount,
+                r.ExternalId is null ? null : Descriptions.LearnedName(r.Cleaned)))
             .ToList();
         await ledger.AddWaitingAsync(plan.Account!.Id, lines, ct);
         return (lines.Count, merged);

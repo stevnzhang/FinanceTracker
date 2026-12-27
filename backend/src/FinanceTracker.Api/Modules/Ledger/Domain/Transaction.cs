@@ -3,8 +3,8 @@ using FinanceTracker.Api.Platform.Database;
 
 namespace FinanceTracker.Api.Modules.Ledger.Domain;
 
-/// <summary>One line as entered; a transaction you enter always has a category, only imports waiting for review may have none</summary>
-public sealed record LineInput(Guid CategoryId, decimal Amount);
+/// <summary>One line as entered; a transaction you enter always has a category, only a bank's own charge may have none</summary>
+public sealed record LineInput(Guid? CategoryId, decimal Amount);
 
 /// <summary>A foreign purchase's amount in its own currency, kept for reference only</summary>
 public sealed record OriginalAmount(decimal Amount, string Currency)
@@ -73,6 +73,13 @@ public sealed partial class Transaction : Record
     /// <summary>True once a bank record is part of it, whether it came from a file or merged with an entry you made</summary>
     public bool FromBank { get; private set; }
 
+    /// <summary>What a connected bank calls the payee, set only on a synced charge, whose amount and date are the bank's</summary>
+    public string? BankName { get; private set; }
+    public bool IsSynced => BankName is not null;
+
+    /// <summary>In the Inbox: an import not reviewed yet, or a synced charge that counts but has no category</summary>
+    public bool NeedsReview => IsWaiting || Lines.Any(l => l.CategoryId is null);
+
     public Guid? TransferGroupId { get; private set; }
 
     /// <summary>For a transfer, the account on the other side</summary>
@@ -107,7 +114,17 @@ public sealed partial class Transaction : Record
         if (IsOpeningBalance(categories))
             throw new LedgerRuleException("id", "This is the account's opening balance; change it from the account");
 
+        RefuseBankChange(details.Date, details.Amount);
         ApplyCategorized(details, categories, nextDayOrder, now);
+    }
+
+    /// <summary>A synced charge always matches the bank, so its amount and date can't be changed by hand</summary>
+    private void RefuseBankChange(DateOnly date, decimal amount)
+    {
+        if (IsSynced && amount != Amount)
+            throw new LedgerRuleException("amount", "Your bank sets this amount");
+        if (IsSynced && date != Date)
+            throw new LedgerRuleException("date", "Your bank sets this date");
     }
 
     internal static Transaction NewTransferLeg(Guid groupId) => new() { Id = Guid.CreateVersion7(), TransferGroupId = groupId };
@@ -117,6 +134,7 @@ public sealed partial class Transaction : Record
         if (transfer.Role != CategoryRole.Transfer)
             throw new InvalidOperationException("A transfer uses the built-in Transfer category");
 
+        RefuseBankChange(date, amount);
         Place(account, date, nextDayOrder);
         TransferAccountId = other.Id;
         Amount = amount;
@@ -168,7 +186,9 @@ public sealed partial class Transaction : Record
         foreach (var line in lines)
         {
             Money.Cents(line.Amount, "lines");
-            if (!categories.TryGetValue(line.CategoryId, out var category))
+            if (line.CategoryId is null && IsSynced)
+                continue;
+            if (line.CategoryId is not { } id || !categories.TryGetValue(id, out var category))
                 throw new LedgerRuleException("lines", "Pick a category for every line");
             if (category.IsBuiltIn)
                 throw new LedgerRuleException("lines", "Transfers and opening balances are made their own way, not picked as a category");

@@ -62,6 +62,7 @@ public sealed partial class Transaction
         CheckCurrentAccount(account);
         if (IsBalanceEntry(categories))
             throw new LedgerRuleException("id", "Opening balances and adjustments keep their date");
+        RefuseBankChange(date, Amount);
         Date = date;
     }
 

@@ -1,4 +1,5 @@
 using FinanceTracker.Api.Modules.Ledger.Domain;
+using FinanceTracker.Api.Modules.Ledger.Public;
 using FinanceTracker.Api.Platform.Database;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
@@ -7,13 +8,14 @@ namespace FinanceTracker.Api.Modules.Ledger.Features.ManageTransactions;
 
 public sealed record LineResponse(Guid Id, Guid? CategoryId, decimal Amount);
 
+/// <summary>BankName is set on a connected bank's own charge, whose amount and date can't be changed</summary>
 public sealed record TransactionResponse(
     Guid Id, Guid AccountId, DateOnly Date, decimal Amount, Guid? PayeeId, string? Notes, decimal? OriginalAmount, string? OriginalCurrency,
-    int DayOrder, Guid? TransferGroupId, Guid? TransferAccountId, List<LineResponse> Lines)
+    int DayOrder, Guid? TransferGroupId, Guid? TransferAccountId, List<LineResponse> Lines, string? BankName = null)
 {
     public static TransactionResponse From(Transaction t) =>
         new(t.Id, t.AccountId, t.Date, t.Amount, t.PayeeId, t.Notes, t.OriginalAmount, t.OriginalCurrency,
-            t.DayOrder, t.TransferGroupId, t.TransferAccountId, t.Lines.Select(l => new LineResponse(l.Id, l.CategoryId, l.Amount)).ToList());
+            t.DayOrder, t.TransferGroupId, t.TransferAccountId, t.Lines.Select(l => new LineResponse(l.Id, l.CategoryId, l.Amount)).ToList(), t.BankName);
 }
 
 public sealed record CreateTransactionRequest(
@@ -84,8 +86,9 @@ public static class TransactionEndpoints
         return TypedResults.Created($"/api/transactions/{transaction.Id}", TransactionResponse.From(transaction));
     }
 
+    /// <summary>A payee or category changed on a connected bank's charge is remembered for its next ones</summary>
     private static async Task<Results<Ok<TransactionResponse>, NotFound>> UpdateTransaction(
-        Guid id, UpdateTransactionRequest request, AppDbContext db, TimeProvider clock)
+        Guid id, UpdateTransactionRequest request, AppDbContext db, LedgerMerges merges, TimeProvider clock, CancellationToken ct)
     {
         if (await LedgerQueries.FindTransactionAsync(db, id) is not { } transaction)
             return TypedResults.NotFound();
@@ -93,8 +96,12 @@ public static class TransactionEndpoints
         var details = await DetailsAsync(db, request.AccountId, request.Date, request.Amount, request.PayeeId, request.Notes,
             request.OriginalAmount, request.OriginalCurrency, request.Lines);
         var currentAccount = await db.Set<Account>().SingleAsync(a => a.Id == transaction.AccountId);
-        transaction.UpdateCategorized(currentAccount, details, await LedgerQueries.CategoriesAsync(db),
+        var categories = await LedgerQueries.CategoriesAsync(db);
+        var (payeeBefore, categoryBefore) = (transaction.PayeeId, transaction.Lines.Count() == 1 ? transaction.Lines.Single().CategoryId : null);
+        transaction.UpdateCategorized(currentAccount, details, categories,
             await LedgerQueries.NextDayOrderAsync(db, request.Date), clock.GetUtcNow());
+        if (transaction.IsSynced)
+            await merges.RememberAsync(transaction, payeeBefore, categoryBefore, categories, ct);
         await db.SaveChangesAsync();
         return TypedResults.Ok(TransactionResponse.From(transaction));
     }
