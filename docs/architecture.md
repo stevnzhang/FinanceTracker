@@ -60,6 +60,7 @@ Code is grouped by **what the user does**, not by layer: one feature = one folde
 | Sign-in | `Platform/Auth` | `features/auth` | `Platform/SignInTests` |
 | Backups, restore | `Platform/Backups` | `features/settings/DataSection` | `Platform/BackupTests` |
 | Export | `Platform/Export` | `features/settings/DataSection` | `Platform/ExportTests` |
+| Bank sync (Plaid, Sandbox only so far) | `Modules/Ingestion/Features/BankConnections` (`PlaidClient`) | `features/settings/BanksSection` | `Ingestion/BankConnectionTests` |
 | Live updates between devices | `Platform/Live` | `app/useLiveUpdates` | `Platform/LiveUpdateTests` |
 | Database, migrations | `Platform/Database` (`AppDbContext`, `Migrations/`), `Modules/*/Persistence` | — | — |
 | Module boundaries | — | — | `Architecture/ModuleBoundaryTests` |

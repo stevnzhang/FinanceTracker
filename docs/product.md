@@ -97,7 +97,7 @@ MoSCoW applies to the **budgeting release**. Every feature has a stable ID; test
 ### Future backlog (outside the current goal; kept so no idea is lost)
 | ID | Idea | Notes |
 |---|---|---|
-| X-SYNC | Bank sync (Plaid or SimpleFIN), near-real-time | Becomes one more ingestion adapter feeding the Review inbox. Compare providers' terms against my banks first. |
+| X-SYNC | Bank sync (Plaid, Chase first; in progress, D277) | Becomes one more ingestion adapter feeding the Review inbox. Compare providers' terms against my banks first. |
 | X-NW | Net worth tracking | Accounts already have Asset/Liability classes; adds balance snapshots and a report. Net worth already adds up every account (R35); snapshots let balance-tracked accounts (401k, savings before it's tracked) count, entered by hand or from bank sync. |
 | X-ASSET | Assets such as a house or a car | Owned things with a value, with appreciation or depreciation over time. Part of net worth. |
 | X-CC | Credit card tracking | Statement balance, due date, utilization. |

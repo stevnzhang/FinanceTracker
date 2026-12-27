@@ -14,10 +14,10 @@ Everything the owner has decided, so no session asks twice. **Search it (Grep fo
 
 ## 1. Product and business
 
-- **D18** The current goal is **budgeting only**; net worth, credit cards, investments and bank sync are Future backlog. *Ship something usable first; the architecture leaves room.*
+- **D18** The current goal is **budgeting only**; net worth, credit cards, investments and bank sync are Future backlog. *Ship something usable first; the architecture leaves room.* Bank sync has since moved ahead (D277).
 - **D19** The old Google Sheet is reference only; don't design around it or copy its quirks. *The app should be better, not a copy.*
 - **D20** Every feature idea the owner mentions is recorded in `product.md` (MoSCoW or Future backlog). *No idea is lost.*
-- **D21** Bank sync (Plaid or SimpleFIN) is the long-term main data source; until then, CSV import + manual entry. *Automatic updates matter more than manual entry on the phone.*
+- **D21** Bank sync (Plaid or SimpleFIN) is the long-term main data source; until then, CSV import + manual entry. *Automatic updates matter more than manual entry on the phone.* Bank sync is being built now, with Plaid (D275).
 - **D22** Income = net pay, the deposit amount (R10). *Matches bank data; a gross breakdown can come later.*
 - **D24** Contributions to investment/retirement accounts are transfers and count as saved (R08). *Not spending.*
 - **D26** Cashback and rewards → *Rewards* (Income) (R24). *Shows what cards earn.*
@@ -33,7 +33,7 @@ Everything the owner has decided, so no session asks twice. **Search it (Grep fo
 - **D45** v1 tracks **one credit card + one checking account**; savings and investments come later. *Checking brings payroll income (income, net, savings rate), rent and real card-payment transfers.*
 - **D46** *Entertainment* and *Recreation* combine into *Leisure*.
 - **D47** The split screen (F-TXN-02) and reconciliation (F-REC-01) are **Should**. *Smaller v1; the data model supports both from day one.*
-- **D48** Should build order: budgets → recurring → comparisons → the rest. *Budgets are the core, and v1 gives real data to set limits from.*
+- **D48** Should build order: budgets → recurring → comparisons → the rest. *Budgets are the core, and v1 gives real data to set limits from.* Bank sync now comes before recurring (D277).
 - **D49** **Could:** shared expenses (F-SHR-01, what friends owe me) and IOUs (F-SHR-02, what I owe others). *The owner often splits meals and gets covered.*
 - **D51** `product.md` reviewed and marked v1.0.
 
@@ -263,6 +263,10 @@ Everything the owner has decided, so no session asks twice. **Search it (Grep fo
 - **D103** Frontend runtime: **React**, **React Router**, **TanStack Query**, **openapi-fetch**, **@fontsource-variable/inter** (self-hosted font). Build-time: **Vite**, **TypeScript 5.9** (the generator needs 5.x), **Tailwind CSS 4** (default palette removed so only tokens exist), **openapi-typescript**, **oxlint**. Icons are the mockups' own SVG paths. *Each replaces code we'd maintain; every request stays on the tailnet.*
 - **D120** No frontend libraries for drag, sheets or tests: drag (mouse, press-and-hold, keyboard) and phone sheets are our own small code, not @dnd-kit or vaul; no Vitest; frontend tests use Node's own runner (D232). *Most logic is covered by backend tests; money logic stays on the server.*
 - **D122** Base UI components (dialog, sheet, popover menus, toast) are our own on the browser's `<dialog>` and `popover`; no shadcn/ui or Radix (pickers: D128). *Zero packages; can switch later if they fall short.*
+- **D275** Bank sync is **Plaid**, Trial plan, **Chase only** (checking and card) first; no paid Refresh add-on; syncs once a day plus a button. Robinhood, Vanguard, Fidelity and direct bank connections are backlog; Marcus stays by hand. CSV import stays as a fallback. *Importing and confirming CSVs is the main effort left; Plaid holding the data is accepted.*
+- **D276** Plaid rules, each to get an R## with its test when built: a posted charge from a payee confirmed before, with a usual category, counts automatically; new payees, transfers, Zelle, Venmo, checks and "always ask" payees wait in the Inbox. Pending charges show greyed and count nowhere until posted, keeping edits. The bank's new amount or date wins, payee, category and notes stay; a removed posted charge goes to the Inbox. The date is the purchase date when given. Plaid replaces imported history only for the dates it covers, carrying payee, category, notes and splits; older imports and hand entries stay.
+- **D277** Build order: Plaid, then Rocket Money's phone screens (Dashboard, Recurring, Spending, Net Worth) in this app's own style, ahead of recurring budgets work.
+- **D278** Plaid is called with plain `HttpClient` (no server SDK or NuGet package); Plaid Link is a script loaded from `cdn.plaid.com` only when connecting, from the PC. Access tokens are encrypted with Data Protection and left out of exports, the change log and logs. *Plaid requires Link to be loaded from its server.*
 
 ### Platform as built
 - **D101** Backups daily at 1:00 PM, and at app start if the last is over 24 hours old; encrypted, kept 30 days, local folder only (off-PC copy: D179). *The PC is often off at night.*
@@ -301,7 +305,6 @@ Each has the event that forces a decision. When answered, add a `D###` entry and
 
 | Question | Decide when |
 |---|---|
-| Plaid vs SimpleFIN for bank sync | Starting X-SYNC; compare terms and coverage of my banks first |
 | Exchange-rate source | The first non-USD account or manual foreign entry |
 | Dedupe and merge date window (±5 days) | After the first few real CSV imports |
 | Adding 2FA (TOTP or passkey) | Before any exposure beyond the tailnet, or if a second person ever gets access |

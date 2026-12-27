@@ -15,6 +15,9 @@ services:
       # Encrypted backups go to the backups folder next to this file
       Backups__Folder: /backups
       Backups__Passphrase: ${BACKUP_PASSPHRASE:?Set BACKUP_PASSPHRASE in .env}
+      # Bank sync, optional; Sandbox keys only for now
+      Plaid__ClientId: ${PLAID_CLIENT_ID:-}
+      Plaid__Secret: ${PLAID_SECRET:-}
       # The daily 1:00 PM backup uses this time zone
       TZ: ${TZ:?Set TZ in .env}
     # Only this PC can reach the app; Tailscale serve gives your devices HTTPS

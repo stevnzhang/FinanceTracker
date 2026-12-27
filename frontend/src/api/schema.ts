@@ -932,6 +932,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/bank-connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListBankConnections"];
+        put?: never;
+        post: operations["ConnectBank"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bank-connections/link-token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CreateBankLinkToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/reports/summary": {
         parameters: {
             query?: never;
@@ -1078,6 +1110,17 @@ export interface components {
             /** Format: int64 */
             sizeBytes: null | number;
         };
+        BankConnectionResponse: {
+            /** Format: uuid */
+            id: string;
+            institutionName: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        BankConnectionsResponse: {
+            configured: boolean;
+            connections: components["schemas"]["BankConnectionResponse"][];
+        };
         BankNameChangeDto: {
             name: string;
             /** Format: uuid */
@@ -1154,6 +1197,10 @@ export interface components {
             usualChanges: components["schemas"]["UsualChangeDto"][];
             bankNameChanges: components["schemas"]["BankNameChangeDto"][];
             transfers: components["schemas"]["ConfirmedTransferDto"][];
+        };
+        ConnectBankRequest: {
+            publicToken: string;
+            institutionName: string;
         };
         CreateAccountRequest: {
             /** Format: uuid */
@@ -1421,6 +1468,9 @@ export interface components {
             categoryId: null | string;
             /** Format: double */
             amount: number;
+        };
+        LinkTokenResponse: {
+            linkToken: string;
         };
         MergeCategoryRequest: {
             /** Format: uuid */
@@ -4142,6 +4192,95 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    ListBankConnections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankConnectionsResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    ConnectBank: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectBankRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateBankLinkToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkTokenResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
             };
         };
     };

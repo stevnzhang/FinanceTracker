@@ -8,7 +8,7 @@ namespace FinanceTracker.Api.Platform.ChangeLog;
 /// <summary>Turns pending record changes into change log entries, one per changed field, and stamps their times</summary>
 internal static class ChangeLogWriter
 {
-    private static readonly HashSet<string> NotLogged = [nameof(Record.Id), nameof(Record.CreatedAt), nameof(Record.UpdatedAt)];
+    private static readonly HashSet<string> NotLogged = [nameof(Record.Id), nameof(Record.CreatedAt), nameof(Record.UpdatedAt), "ProtectedAccessToken"];
 
     public static List<ChangeLogEntry> Collect(ChangeTracker tracker, string source, DateTimeOffset now)
     {

@@ -5,6 +5,7 @@ import { Icon } from '../../design/Icon'
 import type { IconName } from '../../design/icons'
 import { LIST_CARD } from '../../design/patterns'
 import { useIsDesktop } from '../../design/useIsDesktop'
+import { BanksSection } from './BanksSection'
 import { CategoriesSection } from './CategoriesSection'
 import { DataSection } from './DataSection'
 import { GeneralSection } from './GeneralSection'
@@ -32,6 +33,14 @@ const SECTIONS: Section[] = [
     description:
       'When a bank description matches, the payee and its usual category are filled in for you. Fixing a category in the Inbox updates this list.',
     Body: PayeesSection,
+  },
+  {
+    id: 'banks',
+    title: 'Bank connections',
+    hint: 'Sync through Plaid',
+    icon: 'bank',
+    Body: BanksSection,
+    desktopOnly: true,
   },
   {
     id: 'data',
@@ -67,7 +76,7 @@ const SECTIONS: Section[] = [
   },
 ]
 
-// Phones have no keyboard shortcuts
+// Banks are connected from the PC, and phones have no keyboard shortcuts
 const PHONE_SECTIONS = SECTIONS.filter((s) => !s.desktopOnly)
 
 /** Desktop: the section list beside the open section, Categories at first; phone: the list, then one section on its own screen */

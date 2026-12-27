@@ -1,3 +1,4 @@
+using FinanceTracker.Api.Modules.Ingestion.Features.BankConnections;
 using FinanceTracker.Api.Modules.Ingestion.Features.ImportFiles;
 using FinanceTracker.Api.Modules.Ingestion.Features.ImportFormats;
 using FinanceTracker.Api.Modules.Ingestion.Features.Inbox;
@@ -12,6 +13,7 @@ public static class IngestionModule
     {
         services.AddScoped<ImportPlanner>();
         services.AddScoped<MergeFinder>();
+        services.AddHttpClient<PlaidClient>();
     }
 
     public static void MapIngestionEndpoints(this IEndpointRouteBuilder app)
@@ -21,5 +23,6 @@ public static class IngestionModule
         api.MapManageImportsEndpoints();
         api.MapImportFormatEndpoints();
         api.MapInboxEndpoints();
+        api.MapBankConnectionEndpoints();
     }
 }

@@ -2910,6 +2910,97 @@
         }
       }
     },
+    "/api/bank-connections": {
+      "get": {
+        "tags": [
+          "Banks"
+        ],
+        "operationId": "ListBankConnections",
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankConnectionsResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Banks"
+        ],
+        "operationId": "ConnectBank",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectBankRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/bank-connections/link-token": {
+      "post": {
+        "tags": [
+          "Banks"
+        ],
+        "operationId": "CreateBankLinkToken",
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkTokenResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/reports/summary": {
       "get": {
         "tags": [
@@ -3411,6 +3502,45 @@
           }
         }
       },
+      "BankConnectionResponse": {
+        "required": [
+          "id",
+          "institutionName",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "institutionName": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "BankConnectionsResponse": {
+        "required": [
+          "configured",
+          "connections"
+        ],
+        "type": "object",
+        "properties": {
+          "configured": {
+            "type": "boolean"
+          },
+          "connections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BankConnectionResponse"
+            }
+          }
+        }
+      },
       "BankNameChangeDto": {
         "required": [
           "name",
@@ -3717,6 +3847,21 @@
             "items": {
               "$ref": "#/components/schemas/ConfirmedTransferDto"
             }
+          }
+        }
+      },
+      "ConnectBankRequest": {
+        "required": [
+          "publicToken",
+          "institutionName"
+        ],
+        "type": "object",
+        "properties": {
+          "publicToken": {
+            "type": "string"
+          },
+          "institutionName": {
+            "type": "string"
           }
         }
       },
@@ -4685,6 +4830,17 @@
           "amount": {
             "type": "number",
             "format": "double"
+          }
+        }
+      },
+      "LinkTokenResponse": {
+        "required": [
+          "linkToken"
+        ],
+        "type": "object",
+        "properties": {
+          "linkToken": {
+            "type": "string"
           }
         }
       },
@@ -5934,6 +6090,9 @@
     },
     {
       "name": "Inbox"
+    },
+    {
+      "name": "Banks"
     },
     {
       "name": "Reports"

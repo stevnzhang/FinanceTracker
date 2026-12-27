@@ -56,10 +56,10 @@ public static class ExportEndpoints
         return TypedResults.File(Encoding.UTF8.GetBytes(json.ToString()), "application/json", FileName(clock, "json"));
     }
 
-    /// <summary>Every table except the sign-in one, which holds the password hash</summary>
+    /// <summary>Every table except the ones holding the password hash and the bank access tokens</summary>
     private static List<string> Tables(AppDbContext db) =>
         db.Model.GetEntityTypes()
-            .Where(e => e.ClrType != typeof(Owner))
+            .Where(e => e.ClrType != typeof(Owner) && e.GetTableName() != "BankConnections")
             .Select(e => e.GetTableName())
             .OfType<string>()
             .Distinct()

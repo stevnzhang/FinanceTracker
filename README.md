@@ -78,8 +78,14 @@ Run these from the repo folder:
    ```powershell
    dotnet user-secrets set "ConnectionStrings:Default" "Host=localhost;Port=5433;Database=financetracker;Username=financetracker;Password=<POSTGRES_PASSWORD>" --project backend/src/FinanceTracker.Api
    ```
-6. **HTTPS for my devices:** `tailscale serve --bg http://127.0.0.1:8080` (once; it survives restarts). Check with `tailscale serve status`; stop with `tailscale serve --https=443 off`.
-7. **iPhone:** install Tailscale, turn on VPN On Demand, open the app's Tailscale address in Safari, sign in, then Share › Add to Home Screen. Open it from the new icon and sign in once more, since it keeps its own sign-in.
+6. **Bank sync (optional, Sandbox only so far):** put the client id and Sandbox secret from https://dashboard.plaid.com/developers/keys into `.env` as `PLAID_CLIENT_ID` and `PLAID_SECRET`, then run step 3 again. For `dotnet run`, set them once:
+   ```powershell
+   dotnet user-secrets set "Plaid:ClientId" "<client id>" --project backend/src/FinanceTracker.Api
+   dotnet user-secrets set "Plaid:Secret" "<sandbox secret>" --project backend/src/FinanceTracker.Api
+   ```
+   In Settings › Bank connections, pick **First Platypus Bank**, user `user_transactions_dynamic`, any password.
+7. **HTTPS for my devices:** `tailscale serve --bg http://127.0.0.1:8080` (once; it survives restarts). Check with `tailscale serve status`; stop with `tailscale serve --https=443 off`.
+8. **iPhone:** install Tailscale, turn on VPN On Demand, open the app's Tailscale address in Safari, sign in, then Share › Add to Home Screen. Open it from the new icon and sign in once more, since it keeps its own sign-in.
 
 ---
 
