@@ -1222,6 +1222,16 @@ export interface components {
             /** Format: int64 */
             sizeBytes: null | number;
         };
+        BalanceCheck: {
+            /** Format: double */
+            bank: number;
+            /** Format: double */
+            app: number;
+            /** Format: double */
+            waiting: number;
+            /** Format: double */
+            gap: number;
+        };
         BankAccountResponse: {
             /** Format: uuid */
             id: string;
@@ -1229,6 +1239,7 @@ export interface components {
             mask: null | string;
             /** Format: uuid */
             accountId: null | string;
+            balance: null | components["schemas"]["BalanceCheck"];
         };
         /** @enum {unknown} */
         BankChange: "Removed" | "Amount";

@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { api } from '../../app/apiClient'
 import { Button } from '../../design/Button'
 import { changedAt } from '../../design/dates'
-import { DROPDOWN_BUTTON } from '../../design/Menu'
+import { Money } from '../../design/Money'
 import { SETTINGS_ROW } from '../../design/patterns'
 import { Picker } from '../../design/Picker'
 import { useIsDesktop } from '../../design/useIsDesktop'
@@ -57,6 +57,31 @@ const openPlaid = async (token: string) => {
     })
     link.open()
   })
+}
+
+/** The bank's balance, and under it whether yours agrees: what still waits, and any gap waiting doesn't explain */
+function Balance({ bank, app, waiting, gap }: { bank: number; app: number; waiting: number; gap: number }) {
+  return (
+    <span className="flex shrink-0 flex-col items-end gap-0.5">
+      <Money amount={bank} className="text-heading font-semibold" />
+      {gap !== 0 && (
+        <>
+          <span className="text-caption text-text-muted">
+            App <Money amount={app} />
+          </span>
+          <span className="text-caption font-medium text-warning">
+            Off by <Money amount={Math.abs(gap)} />
+          </span>
+        </>
+      )}
+      {waiting !== 0 && (
+        <span className="text-caption text-text-muted">
+          <Money amount={waiting} signed /> to confirm
+        </span>
+      )}
+      {gap === 0 && waiting === 0 && <span className="text-caption font-medium text-accent">Matches</span>}
+    </span>
+  )
 }
 
 export function BanksSection() {
@@ -122,18 +147,30 @@ export function BanksSection() {
               </Button>
             )}
           </div>
-          {bank.accounts.map((a) => (
-            <div key={a.id} className={SETTINGS_ROW}>
-              <span className="text-text-muted">{a.mask ? `${a.name} ••${a.mask}` : a.name}</span>
-              <Picker title="Goes to" options={options} value={a.accountId ?? NOT_SYNCED} onChange={(v) => void match(a.id, v)} align="end">
-                {(trigger) => (
-                  <button type="button" {...trigger} disabled={busy} className={DROPDOWN_BUTTON + ' max-w-48'}>
-                    <span className="truncate">{options.find((o) => o.value === (a.accountId ?? NOT_SYNCED))?.label}</span>
-                  </button>
-                )}
-              </Picker>
-            </div>
-          ))}
+          {bank.accounts.map((a) => {
+            const value = a.accountId ?? NOT_SYNCED
+            const target = targets.find((t) => t.id === a.accountId)?.name
+            // Where it goes is said only when your account is called something else
+            const note = !target ? 'Not synced' : target === a.name || target === `${a.name} ••${a.mask}` ? null : `Shows as ${target}`
+            return (
+              <div key={a.id} className="border-b border-divider last:border-0">
+                <Picker title="Goes to" options={options} value={value} onChange={(v) => void match(a.id, v)} align="end">
+                  {(trigger) => (
+                    <button type="button" {...trigger} disabled={busy} className={SETTINGS_ROW + ' w-full cursor-pointer border-b-0! text-left'}>
+                      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                        <span className="truncate">{a.mask ? `${a.name} ••${a.mask}` : a.name}</span>
+                        {note && <span className="truncate text-caption text-text-muted">{note}</span>}
+                      </span>
+                      {a.balance && <Balance {...a.balance} />}
+                      <span aria-hidden="true" className="text-title text-chevron">
+                        ›
+                      </span>
+                    </button>
+                  )}
+                </Picker>
+              </div>
+            )
+          })}
         </div>
       ))}
       <div className={SETTINGS_ROW}>

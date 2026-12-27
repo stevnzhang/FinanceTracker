@@ -7,7 +7,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace FinanceTracker.Api.Modules.Ingestion.Features.BankConnections;
 
-public sealed record BankAccountResponse(Guid Id, string Name, string? Mask, Guid? AccountId);
+/// <summary>The bank's balance, what yours counts, what waits in the Inbox, and the gap that waiting doesn't explain</summary>
+public sealed record BalanceCheck(decimal Bank, decimal App, decimal Waiting, decimal Gap);
+public sealed record BankAccountResponse(Guid Id, string Name, string? Mask, Guid? AccountId, BalanceCheck? Balance);
 public sealed record BankConnectionResponse(
     Guid Id, string InstitutionName, DateTimeOffset? LastSyncedAt, bool NeedsSignIn, string? Problem, List<BankAccountResponse> Accounts);
 public sealed record BankTarget(Guid Id, string Name);
@@ -20,7 +22,6 @@ public sealed record PendingCharge(Guid Id, DateOnly Date, decimal Amount, strin
 
 /// <summary>A confirmed transaction the bank has since removed, or changed to an amount that couldn't be applied</summary>
 public sealed record BankNotice(Guid TransactionId, BankChange Change, DateOnly Date, decimal Amount, decimal? NewAmount, string Description, string AccountName);
-/// <summary>A synced transaction that counts already and hasn't been looked at</summary>
 public sealed record BankInboxResponse(List<PendingCharge> Pending, List<BankNotice> Notices);
 public sealed record BankRemovalResponse(DateTimeOffset RemovedAt);
 public sealed record BankRestoreRequest(DateTimeOffset RemovedAt);
@@ -42,12 +43,23 @@ public static class BankConnectionEndpoints
         banks.MapPost("/notices/{transactionId:guid}/delete/undo", UndoDelete).WithName("UndoDeleteBankNotice");
     }
 
-    private static async Task<Ok<BankConnectionsResponse>> List(AppDbContext db, PlaidClient plaid, LedgerImports ledger, CancellationToken ct)
+    private static async Task<Ok<BankConnectionsResponse>> List(
+        AppDbContext db, PlaidClient plaid, LedgerImports ledger, LedgerBankAccounts banks, TimeProvider clock, CancellationToken ct)
     {
-        var accounts = (await db.Set<BankAccount>().OrderBy(a => a.Name).ToListAsync(ct)).ToLookup(a => a.ConnectionId);
+        var saved = await db.Set<BankAccount>().OrderBy(a => a.Name).ToListAsync(ct);
+        var accounts = saved.ToLookup(a => a.ConnectionId);
+        var totals = await banks.TotalsAsync(saved.Where(a => a.AccountId != null).Select(a => a.AccountId!.Value).ToList(),
+            DateOnly.FromDateTime(clock.GetLocalNow().DateTime), ct);
+        BalanceCheck? Check(BankAccount a)
+        {
+            if (a.AccountId is not { } id || a.BankBalance is not { } bank)
+                return null;
+            var (counted, waiting) = totals.GetValueOrDefault(id);
+            return new(bank, counted, waiting, bank - counted - waiting);
+        }
         var connections = (await db.Set<BankConnection>().OrderBy(c => c.CreatedAt).ToListAsync(ct))
             .Select(c => new BankConnectionResponse(c.Id, c.InstitutionName, c.LastSyncedAt, c.Problem == BankConnection.SignInNeeded, c.Problem,
-                accounts[c.Id].Select(a => new BankAccountResponse(a.Id, a.Name, a.Mask, a.AccountId)).ToList()))
+                accounts[c.Id].Select(a => new BankAccountResponse(a.Id, a.Name, a.Mask, a.AccountId, Check(a))).ToList()))
             .ToList();
         var targets = (await ledger.ListTargetsAsync(ct)).Select(t => new BankTarget(t.Id, t.Name)).ToList();
         return TypedResults.Ok(new BankConnectionsResponse(plaid.Configured, connections, targets));

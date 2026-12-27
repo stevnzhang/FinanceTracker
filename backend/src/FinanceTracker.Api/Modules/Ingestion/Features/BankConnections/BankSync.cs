@@ -128,6 +128,8 @@ internal sealed partial class BankSync(
             }
             row.Name = account.Name;
             row.Mask = account.Mask;
+            if (KindOf(account) is { } kind && account.Balances?.Current is { } current)
+                row.BankBalance = decimal.Round(kind == BankAccountKind.CreditCard ? -current : current, 2, MidpointRounding.AwayFromZero);
         }
         await db.SaveChangesAsync(ct);
         return saved;

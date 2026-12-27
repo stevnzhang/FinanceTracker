@@ -258,6 +258,43 @@ public class BankConnectionTests(ApiFixture fixture)
     }
 
     [Fact]
+    public async Task R52_the_banks_balance_sits_beside_yours_with_what_waiting_does_not_explain()
+    {
+        var today = DateOnly.FromDateTime(TimeProvider.System.GetLocalNow().DateTime).ToString("yyyy-MM-dd");
+        var plaid = new FakePlaid { Account = Checking(100m) };
+        plaid.Next([FakePlaid.Charge("coffee-1", 6.50m, date: today)]);
+        var (app, browser, _) = await StartAsync(plaid);
+        await using var __ = app;
+        (await browser.PostAsJsonAsync("/api/bank-connections", new ConnectBankRequest("public-1", "Chase"))).EnsureSuccessStatusCode();
+        async Task<BalanceCheck?> CheckAsync() => (await ListAsync(browser)).Connections.Single().Accounts.Single().Balance;
+
+        Assert.Equal(new BalanceCheck(100m, 106.50m, -6.50m, 0m), await CheckAsync());
+
+        var waiting = (await browser.GetFromJsonAsync<InboxResponse>("/api/inbox", LedgerApi.Json))!;
+        await ConfirmAsync(browser, Assert.Single(waiting.NeedsYou), (await browser.CategoryAsync("Misc")).Id);
+        plaid.Account = Checking(90m);
+        plaid.Next();
+        (await browser.PostAsync("/api/bank-connections/sync", null)).EnsureSuccessStatusCode();
+
+        Assert.Equal(new BalanceCheck(90m, 100m, 0m, -10m), await CheckAsync());
+    }
+
+    [Fact]
+    public async Task R52_what_a_card_owes_is_negative_on_both_sides()
+    {
+        var plaid = new FakePlaid
+        {
+            Account = new { account_id = "plaid-checking", name = "Card", mask = "5500", type = "credit", subtype = "credit card", balances = new { current = 40m } },
+        };
+        var (app, browser, _) = await StartAsync(plaid);
+        await using var __ = app;
+
+        (await browser.PostAsJsonAsync("/api/bank-connections", new ConnectBankRequest("public-1", "Chase"))).EnsureSuccessStatusCode();
+
+        Assert.Equal(new BalanceCheck(-40m, -40m, 0m, 0m), (await ListAsync(browser)).Connections.Single().Accounts.Single().Balance);
+    }
+
+    [Fact]
     public async Task R47_a_pending_charge_waits_aside_and_its_posted_one_replaces_it()
     {
         var s = await MatchedAsync(FakePlaid.Charge("pending-1", 6.50m, pending: true));

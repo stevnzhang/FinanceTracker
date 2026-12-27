@@ -34,6 +34,9 @@ public sealed class BankAccount : Record
 
     /// <summary>Rows dated on or before this were already in your account when it was matched</summary>
     public DateOnly? SyncAfter { get; set; }
+
+    /// <summary>What the bank said the account holds at the last sync, signed as yours are, so what a card owes is negative</summary>
+    public decimal? BankBalance { get; set; }
 }
 
 /// <summary>A charge the bank hasn't posted yet; it is shown and counts nowhere</summary>

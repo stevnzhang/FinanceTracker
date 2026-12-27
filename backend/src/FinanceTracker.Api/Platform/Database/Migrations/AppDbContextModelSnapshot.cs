@@ -68,6 +68,9 @@ namespace FinanceTracker.Api.Platform.Database.Migrations
                     b.Property<Guid?>("AccountId")
                         .HasColumnType("uuid");
 
+                    b.Property<decimal?>("BankBalance")
+                        .HasColumnType("numeric");
+
                     b.Property<Guid>("ConnectionId")
                         .HasColumnType("uuid");
 

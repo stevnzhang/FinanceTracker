@@ -3771,12 +3771,40 @@
           }
         }
       },
+      "BalanceCheck": {
+        "required": [
+          "bank",
+          "app",
+          "waiting",
+          "gap"
+        ],
+        "type": "object",
+        "properties": {
+          "bank": {
+            "type": "number",
+            "format": "double"
+          },
+          "app": {
+            "type": "number",
+            "format": "double"
+          },
+          "waiting": {
+            "type": "number",
+            "format": "double"
+          },
+          "gap": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
       "BankAccountResponse": {
         "required": [
           "id",
           "name",
           "mask",
-          "accountId"
+          "accountId",
+          "balance"
         ],
         "type": "object",
         "properties": {
@@ -3799,6 +3827,16 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "balance": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BalanceCheck"
+              }
+            ]
           }
         }
       },
