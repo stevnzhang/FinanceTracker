@@ -34,10 +34,12 @@ type EditTransactionProps = {
   names: RowNames
   edits: TransactionEdits
   onClose: () => void
+  /** Called when Save was pressed and nothing failed, with or without a change */
+  onSaved?: () => void
 }
 
 /** Phone: the whole screen to change a transaction; nothing is focused until you tap what to change, and Save sends only what changed */
-export function EditTransaction({ transaction: t, names, edits, onClose }: EditTransactionProps) {
+export function EditTransaction({ transaction: t, names, edits, onClose, onSaved }: EditTransactionProps) {
   const formId = useId()
   const today = useToday()
   const choices = useAccountChoices(today)
@@ -125,11 +127,15 @@ export function EditTransaction({ transaction: t, names, edits, onClose }: EditT
       if (notes !== t.notes) change.notes = notes
       if (Object.keys(change).length) saving = edits.changeEntry(t, change, `Saved ${name} ${moneyText(signed, { signed: true })}`)
     }
-    if (!saving) return onClose()
+    const done = () => {
+      onSaved?.()
+      onClose()
+    }
+    if (!saving) return done()
     setBusy(true)
     const saved = await saving
     setBusy(false)
-    if (saved) onClose()
+    if (saved) done()
   }
 
   const remove = async () => {

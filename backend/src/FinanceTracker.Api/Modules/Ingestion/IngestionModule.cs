@@ -14,6 +14,9 @@ public static class IngestionModule
         services.AddScoped<ImportPlanner>();
         services.AddScoped<MergeFinder>();
         services.AddHttpClient<PlaidClient>();
+        services.AddScoped<BankSync>();
+        services.AddSingleton<BankSyncGate>();
+        services.AddHostedService<BankSyncJob>();
     }
 
     public static void MapIngestionEndpoints(this IEndpointRouteBuilder app)

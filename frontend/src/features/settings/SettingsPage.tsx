@@ -40,7 +40,6 @@ const SECTIONS: Section[] = [
     hint: 'Sync through Plaid',
     icon: 'bank',
     Body: BanksSection,
-    desktopOnly: true,
   },
   {
     id: 'data',
@@ -76,7 +75,7 @@ const SECTIONS: Section[] = [
   },
 ]
 
-// Banks are connected from the PC, and phones have no keyboard shortcuts
+// Phones have no keyboard shortcuts
 const PHONE_SECTIONS = SECTIONS.filter((s) => !s.desktopOnly)
 
 /** Desktop: the section list beside the open section, Categories at first; phone: the list, then one section on its own screen */

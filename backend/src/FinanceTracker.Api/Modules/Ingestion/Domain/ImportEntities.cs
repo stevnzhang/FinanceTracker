@@ -5,6 +5,9 @@ namespace FinanceTracker.Api.Modules.Ingestion.Domain;
 /// <summary>What happened to one row of a file</summary>
 public enum ImportOutcome { Added, PossibleDuplicate, AlreadyImported, Merged }
 
+/// <summary>What the bank did to a record after you confirmed it, until you decide</summary>
+public enum BankChange { Removed, Amount }
+
 /// <summary>The columns of one account's file layout, remembered so the next file with the same header needs no questions</summary>
 public sealed class ImportFormat : Record
 {
@@ -65,4 +68,12 @@ public sealed class ImportRecord : Record
 
     /// <summary>The earlier record this one may repeat</summary>
     public Guid? DuplicateOfRecordId { get; set; }
+
+    /// <summary>The bank's own id for a synced row</summary>
+    public string? ExternalId { get; set; }
+    public BankChange? BankChange { get; set; }
+    public decimal? BankNewAmount { get; set; }
+
+    /// <summary>It counts already, and you haven't looked at it yet</summary>
+    public bool NeedsReview { get; set; }
 }

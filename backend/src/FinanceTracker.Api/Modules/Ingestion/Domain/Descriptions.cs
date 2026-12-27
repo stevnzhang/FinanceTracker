@@ -27,6 +27,7 @@ public static partial class Descriptions
     public static string BankName(string cleaned)
     {
         var text = cleaned ?? "";
+        text = CardUse().Replace(text, "").Trim();
         var star = text.IndexOf('*');
         if (star >= 0)
             text = text[..star].Trim().Length > 0 ? text[..star] : text[(star + 1)..];
@@ -72,6 +73,10 @@ public static partial class Descriptions
 
     [GeneratedRegex(@"\bPAYMENT (TO|FROM)$")]
     private static partial Regex PaymentToNobody();
+
+    // How the card was used, such as Sig Pur or Pin Purchase
+    [GeneratedRegex(@"(?<!\S)((SIG|PIN|POS) PUR(CHASE)?|PURCHASE-(SIG|PIN))(?!\S)")]
+    private static partial Regex CardUse();
 
     [GeneratedRegex(@"\s+")]
     private static partial Regex Spaces();

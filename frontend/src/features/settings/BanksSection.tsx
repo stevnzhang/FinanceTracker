@@ -3,12 +3,15 @@ import { useState } from 'react'
 import { api } from '../../app/apiClient'
 import { Button } from '../../design/Button'
 import { changedAt } from '../../design/dates'
+import { DROPDOWN_BUTTON } from '../../design/Menu'
 import { SETTINGS_ROW } from '../../design/patterns'
+import { Picker } from '../../design/Picker'
+import { useIsDesktop } from '../../design/useIsDesktop'
 import { checked } from '../ledger/apiResult'
 import { useTimeZone, useToday } from '../ledger/useLedger'
 
-const BANKS = ['bank-connections'] as const
 const LINK_SCRIPT = 'https://cdn.plaid.com/link/v2/stable/link-initialize.js'
+const NOT_SYNCED = 'none'
 
 type Link = { open: () => void; destroy: () => void }
 declare global {
@@ -37,74 +40,126 @@ const loadPlaid = () =>
     document.head.append(script)
   })
 
+/** Opens Plaid's window; null when you close it */
+const openPlaid = async (token: string) => {
+  await loadPlaid()
+  return new Promise<{ publicToken: string; institutionName: string } | null>((resolve) => {
+    const link = window.Plaid!.create({
+      token,
+      onSuccess: (publicToken, metadata) => {
+        link.destroy()
+        resolve({ publicToken, institutionName: metadata.institution?.name ?? 'Bank' })
+      },
+      onExit: () => {
+        link.destroy()
+        resolve(null)
+      },
+    })
+    link.open()
+  })
+}
+
 export function BanksSection() {
   const queryClient = useQueryClient()
+  const desktop = useIsDesktop()
   const zone = useTimeZone()
   const today = useToday()
-  const banks = useQuery({ queryKey: BANKS, queryFn: async () => checked(await api.GET('/api/bank-connections')) })
+  const banks = useQuery({ queryKey: ['bank-connections'], queryFn: async () => checked(await api.GET('/api/bank-connections')) })
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
 
-  const connect = async () => {
+  // A sync can change the Inbox, balances and reports, so everything reloads
+  const run = async (save: () => Promise<void>) => {
     setBusy(true)
     setProblem(null)
-    const failed = (error: unknown) => {
-      setProblem((error as Error).message)
-      setBusy(false)
-    }
     try {
-      const { linkToken } = checked(await api.POST('/api/bank-connections/link-token'))
-      await loadPlaid()
-      const link = window.Plaid!.create({
-        token: linkToken,
-        onSuccess: (publicToken, metadata) => {
-          link.destroy()
-          const body = { publicToken, institutionName: metadata.institution?.name ?? 'Bank' }
-          void api
-            .POST('/api/bank-connections', { body })
-            .then((result) => {
-              checked(result, true)
-              setBusy(false)
-              return queryClient.invalidateQueries({ queryKey: BANKS })
-            })
-            .catch(failed)
-        },
-        onExit: () => {
-          link.destroy()
-          setBusy(false)
-        },
-      })
-      link.open()
+      await save()
     } catch (error) {
-      failed(error)
+      setProblem((error as Error).message)
     }
+    await queryClient.invalidateQueries()
+    setBusy(false)
   }
+  const sync = async () => {
+    checked(await api.POST('/api/bank-connections/sync'), true)
+  }
+  const connect = () =>
+    run(async () => {
+      const { linkToken } = checked(await api.POST('/api/bank-connections/link-token'))
+      const body = await openPlaid(linkToken)
+      if (body) checked(await api.POST('/api/bank-connections', { body }), true)
+    })
+  const reconnect = (id: string) =>
+    run(async () => {
+      const { linkToken } = checked(await api.POST('/api/bank-connections/{id}/link-token', { params: { path: { id } } }))
+      if (await openPlaid(linkToken)) await sync()
+    })
+  const match = (id: string, accountId: string) =>
+    run(async () => {
+      const body = { accountId: accountId === NOT_SYNCED ? null : accountId }
+      checked(await api.PUT('/api/bank-connections/accounts/{id}', { params: { path: { id } }, body }), true)
+    })
+
+  if (!banks.data) return null
+  const { configured, connections, targets } = banks.data
+  const options = [{ value: NOT_SYNCED, label: 'Not synced' }, ...targets.map((t) => ({ value: t.id, label: t.name }))]
 
   return (
     <>
-      {banks.data?.connections.map((bank) => (
-        <div key={bank.id} className={SETTINGS_ROW}>
-          <span>{bank.institutionName}</span>
-          <span className="text-label text-text-muted">{changedAt(bank.createdAt, zone, today)}</span>
+      {connections.map((bank) => (
+        <div key={bank.id} className="flex flex-col border-b border-divider">
+          <div className={SETTINGS_ROW}>
+            <span className="flex flex-col gap-0.5">
+              <span className="font-medium">{bank.institutionName}</span>
+              {bank.problem && (
+                <span className="text-caption text-warning">{bank.needsSignIn ? 'Sign in again to keep syncing' : bank.problem}</span>
+              )}
+              {bank.lastSyncedAt && <span className="text-caption text-text-muted">Synced {changedAt(bank.lastSyncedAt, zone, today)}</span>}
+            </span>
+            {bank.needsSignIn && desktop && (
+              <Button variant="secondary" size="small" className="shrink-0" disabled={busy} onClick={() => void reconnect(bank.id)}>
+                Reconnect
+              </Button>
+            )}
+          </div>
+          {bank.accounts.map((a) => (
+            <div key={a.id} className={SETTINGS_ROW}>
+              <span className="text-text-muted">{a.mask ? `${a.name} ••${a.mask}` : a.name}</span>
+              <Picker title="Goes to" options={options} value={a.accountId ?? NOT_SYNCED} onChange={(v) => void match(a.id, v)} align="end">
+                {(trigger) => (
+                  <button type="button" {...trigger} disabled={busy} className={DROPDOWN_BUTTON + ' max-w-48'}>
+                    <span className="truncate">{options.find((o) => o.value === (a.accountId ?? NOT_SYNCED))?.label}</span>
+                  </button>
+                )}
+              </Picker>
+            </div>
+          ))}
         </div>
       ))}
-      {banks.data && (
-        <div className={SETTINGS_ROW}>
-          <span className="flex flex-col gap-0.5">
-            <span className="text-text-muted">{banks.data.configured ? 'Plaid' : 'Plaid keys are not set'}</span>
-            {problem && (
-              <span role="alert" className="text-caption text-warning">
-                {problem}
-              </span>
+      <div className={SETTINGS_ROW}>
+        <span className="flex flex-col gap-0.5">
+          <span className="text-text-muted">{!configured ? 'Plaid keys are not set' : desktop || connections.length > 0 ? 'Plaid' : 'Connect a bank from your PC'}</span>
+          {problem && (
+            <span role="alert" className="text-caption text-warning">
+              {problem}
+            </span>
+          )}
+        </span>
+        {configured && (
+          <span className="flex shrink-0 gap-2">
+            {connections.length > 0 && (
+              <Button variant="secondary" size="small" disabled={busy} onClick={() => void run(sync)}>
+                {busy ? 'Working…' : 'Sync now'}
+              </Button>
+            )}
+            {desktop && (
+              <Button variant="secondary" size="small" disabled={busy} onClick={() => void connect()}>
+                Connect a bank
+              </Button>
             )}
           </span>
-          {banks.data.configured && (
-            <Button variant="secondary" size="small" className="shrink-0" disabled={busy} onClick={() => void connect()}>
-              Connect a bank
-            </Button>
-          )}
-        </div>
-      )}
+        )}
+      </div>
     </>
   )
 }

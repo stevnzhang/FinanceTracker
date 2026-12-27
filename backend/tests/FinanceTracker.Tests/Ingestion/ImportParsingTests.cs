@@ -313,6 +313,13 @@ public class ImportParsingTests
     public void R40_A_payment_naming_nobody_teaches_no_bank_name(string cleaned) =>
         Assert.Equal("", Descriptions.LearnedName(cleaned));
 
+    [Theory]
+    [InlineData("Blaze Pizza #31 Sig Pur 9906", "BLAZE PIZZA")]
+    [InlineData("5 PURCHASE-SIG DENNY'S 366992", "DENNY'S")]
+    [InlineData("SHELL OIL PIN PURCHASE", "SHELL OIL")]
+    public void R40_How_the_card_was_used_is_not_part_of_the_name(string description, string name) =>
+        Assert.Equal(name, Descriptions.BankName(Descriptions.Clean(description)));
+
     [Fact]
     public void R40_Extra_spaces_collapse_and_short_numbers_stay()
     {

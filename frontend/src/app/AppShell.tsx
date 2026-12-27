@@ -4,6 +4,7 @@ import { Icon } from '../design/Icon'
 import type { IconName } from '../design/icons'
 import { NAV_BADGE } from '../design/patterns'
 import { ToastHost } from '../design/Toast'
+import { useBankInbox } from '../features/inbox/useBankInbox'
 import { useInboxCount } from '../features/inbox/useInbox'
 import { QuickAddProvider } from '../features/quick-add/QuickAddProvider'
 import { useQuickAdd } from '../features/quick-add/useQuickAdd'
@@ -48,7 +49,7 @@ function Sidebar() {
     localStorage.setItem(COLLAPSED_KEY, collapsed ? '0' : '1')
     setCollapsed(!collapsed)
   }
-  const waiting = useInboxCount().data ?? 0
+  const waiting = (useInboxCount().data ?? 0) + (useBankInbox().data?.review.length ?? 0)
   const item = ({ isActive }: { isActive: boolean }) =>
     'relative flex h-10 items-center gap-3 rounded-md px-3 no-underline ' +
     (isActive ? 'bg-accent-tint font-semibold text-accent-strong' : 'text-text-secondary hover:bg-surface-hover')
@@ -134,7 +135,7 @@ function TabBar() {
     (isActive ? 'font-semibold text-accent' : 'text-text-muted')
   const [first, second, ...rest] = PLACES
   const quickAdd = useQuickAdd()
-  const waiting = useInboxCount().data ?? 0
+  const waiting = (useInboxCount().data ?? 0) + (useBankInbox().data?.review.length ?? 0)
 
   const link = (p: (typeof PLACES)[number]) => (
     <NavLink

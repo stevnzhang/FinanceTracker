@@ -3001,6 +3001,356 @@
         }
       }
     },
+    "/api/bank-connections/{id}/link-token": {
+      "post": {
+        "tags": [
+          "Banks"
+        ],
+        "operationId": "CreateBankRepairToken",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkTokenResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/bank-connections/sync": {
+      "post": {
+        "tags": [
+          "Banks"
+        ],
+        "operationId": "SyncBanks",
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/bank-connections/accounts/{id}": {
+      "put": {
+        "tags": [
+          "Banks"
+        ],
+        "operationId": "MatchBankAccount",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MatchBankAccountRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/bank-connections/inbox": {
+      "get": {
+        "tags": [
+          "Banks"
+        ],
+        "operationId": "GetBankInbox",
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankInboxResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/bank-connections/review/{transactionId}": {
+      "post": {
+        "tags": [
+          "Banks"
+        ],
+        "operationId": "ReviewBankTransaction",
+        "parameters": [
+          {
+            "name": "transactionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/bank-connections/review/{transactionId}/undo": {
+      "post": {
+        "tags": [
+          "Banks"
+        ],
+        "operationId": "UndoReviewBankTransaction",
+        "parameters": [
+          {
+            "name": "transactionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/bank-connections/notices/{transactionId}/keep": {
+      "post": {
+        "tags": [
+          "Banks"
+        ],
+        "operationId": "KeepBankNotice",
+        "parameters": [
+          {
+            "name": "transactionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/bank-connections/notices/{transactionId}/delete": {
+      "post": {
+        "tags": [
+          "Banks"
+        ],
+        "operationId": "DeleteBankNotice",
+        "parameters": [
+          {
+            "name": "transactionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankRemovalResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/bank-connections/notices/{transactionId}/delete/undo": {
+      "post": {
+        "tags": [
+          "Banks"
+        ],
+        "operationId": "UndoDeleteBankNotice",
+        "parameters": [
+          {
+            "name": "transactionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BankRestoreRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
     "/api/reports/summary": {
       "get": {
         "tags": [
@@ -3502,11 +3852,51 @@
           }
         }
       },
+      "BankAccountResponse": {
+        "required": [
+          "id",
+          "name",
+          "mask",
+          "accountId"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "mask": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "accountId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "BankChange": {
+        "enum": [
+          "Removed",
+          "Amount"
+        ]
+      },
       "BankConnectionResponse": {
         "required": [
           "id",
           "institutionName",
-          "createdAt"
+          "lastSyncedAt",
+          "needsSignIn",
+          "problem",
+          "accounts"
         ],
         "type": "object",
         "properties": {
@@ -3517,16 +3907,35 @@
           "institutionName": {
             "type": "string"
           },
-          "createdAt": {
-            "type": "string",
+          "lastSyncedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
             "format": "date-time"
+          },
+          "needsSignIn": {
+            "type": "boolean"
+          },
+          "problem": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "accounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BankAccountResponse"
+            }
           }
         }
       },
       "BankConnectionsResponse": {
         "required": [
           "configured",
-          "connections"
+          "connections",
+          "targets"
         ],
         "type": "object",
         "properties": {
@@ -3537,6 +3946,40 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/BankConnectionResponse"
+            }
+          },
+          "targets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BankTarget"
+            }
+          }
+        }
+      },
+      "BankInboxResponse": {
+        "required": [
+          "review",
+          "pending",
+          "notices"
+        ],
+        "type": "object",
+        "properties": {
+          "review": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ToReview"
+            }
+          },
+          "pending": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PendingCharge"
+            }
+          },
+          "notices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BankNotice"
             }
           }
         }
@@ -3562,6 +4005,48 @@
               "string"
             ],
             "format": "uuid"
+          }
+        }
+      },
+      "BankNotice": {
+        "required": [
+          "transactionId",
+          "change",
+          "date",
+          "amount",
+          "newAmount",
+          "description",
+          "accountName"
+        ],
+        "type": "object",
+        "properties": {
+          "transactionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "change": {
+            "$ref": "#/components/schemas/BankChange"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "amount": {
+            "type": "number",
+            "format": "double"
+          },
+          "newAmount": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "description": {
+            "type": "string"
+          },
+          "accountName": {
+            "type": "string"
           }
         }
       },
@@ -3596,6 +4081,46 @@
           "FromBank",
           "Waiting"
         ]
+      },
+      "BankRemovalResponse": {
+        "required": [
+          "removedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "removedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "BankRestoreRequest": {
+        "required": [
+          "removedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "removedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "BankTarget": {
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
       },
       "CategoryAmount": {
         "required": [
@@ -4844,6 +5369,21 @@
           }
         }
       },
+      "MatchBankAccountRequest": {
+        "required": [
+          "accountId"
+        ],
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
       "MergeCategoryRequest": {
         "required": [
           "intoId"
@@ -5079,6 +5619,36 @@
             "items": {
               "type": "string"
             }
+          }
+        }
+      },
+      "PendingCharge": {
+        "required": [
+          "id",
+          "date",
+          "amount",
+          "description",
+          "accountName"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "amount": {
+            "type": "number",
+            "format": "double"
+          },
+          "description": {
+            "type": "string"
+          },
+          "accountName": {
+            "type": "string"
           }
         }
       },
@@ -5339,6 +5909,21 @@
           }
         }
       },
+      "ReviewRequest": {
+        "required": [
+          "categoryId"
+        ],
+        "type": "object",
+        "properties": {
+          "categoryId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
       "SessionResponse": {
         "required": [
           "signedIn",
@@ -5420,6 +6005,55 @@
           "NewPayee",
           "None"
         ]
+      },
+      "ToReview": {
+        "required": [
+          "transactionId",
+          "date",
+          "amount",
+          "payeeName",
+          "categoryId",
+          "categoryName",
+          "description",
+          "accountName"
+        ],
+        "type": "object",
+        "properties": {
+          "transactionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "amount": {
+            "type": "number",
+            "format": "double"
+          },
+          "payeeName": {
+            "type": "string"
+          },
+          "categoryId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "categoryName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "description": {
+            "type": "string"
+          },
+          "accountName": {
+            "type": "string"
+          }
+        }
       },
       "TrackedBy": {
         "enum": [

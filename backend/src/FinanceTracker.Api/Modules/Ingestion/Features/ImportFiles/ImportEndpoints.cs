@@ -13,7 +13,7 @@ namespace FinanceTracker.Api.Modules.Ingestion.Features.ImportFiles;
 public static class ImportEndpoints
 {
     private const long MaxRequestBytes = 60 * 1024 * 1024;
-    private const long ImportLock = 1;
+    internal const long ImportLock = 1;
 
     private static readonly JsonSerializerOptions MappingJson = new(JsonSerializerDefaults.Web)
     {
@@ -87,26 +87,10 @@ public static class ImportEndpoints
                     continue;
                 }
 
-                db.Add(batch);
-                foreach (var row in plan.Rows)
-                {
-                    MergeReceipt? receipt = null;
-                    if (intoEntries.TryGetValue(row.RecordId, out var entryId))
-                    {
-                        receipt = await merges.MergeAsync(entryId, row.Row.Date, row.Row.Amount, Descriptions.LearnedName(row.Cleaned), ct);
-                        merged++;
-                    }
-                    db.Add(ToRecord(batch.Id, row, receipt));
-                }
-
-                // Oldest day first; banks list newest first, so rows of one day go in reverse file order
-                var lines = plan.Rows.Where(r => r.TransactionId is not null && !intoEntries.ContainsKey(r.RecordId))
-                    .OrderBy(r => r.Row.Date).ThenByDescending(r => r.Row.Line)
-                    .Select(r => new ImportedLine(r.TransactionId!.Value, r.Row.Date, r.Row.Amount))
-                    .ToList();
-                await ledger.AddWaitingAsync(plan.Account.Id, lines, ct);
+                var (lines, mergedHere) = await AddBatchAsync(plan, batch, intoEntries, ledger, merges, db, ct);
+                merged += mergedHere;
                 await db.SaveChangesAsync(ct);
-                batches.Add(new ImportedBatch(batch.Id, plan.Account.Id, plan.Account.Name, plan.FileName, lines.Count));
+                batches.Add(new ImportedBatch(batch.Id, plan.Account.Id, plan.Account.Name, plan.FileName, lines));
             }
             await transaction.CommitAsync(ct);
         }
@@ -118,11 +102,37 @@ public static class ImportEndpoints
         return TypedResults.Ok(new ImportResponse(batches, batches.Sum(b => b.Added), already, merged));
     }
 
+    /// <summary>Saves a file's or a sync's rows as one batch, merging the ones that are your entries; returns how many wait and how many merged</summary>
+    internal static async Task<(int Waiting, int Merged)> AddBatchAsync(
+        FilePlan plan, ImportBatch batch, Dictionary<Guid, Guid> intoEntries, LedgerImports ledger, LedgerMerges merges, AppDbContext db, CancellationToken ct)
+    {
+        var merged = 0;
+        db.Add(batch);
+        foreach (var row in plan.Rows)
+        {
+            MergeReceipt? receipt = null;
+            if (intoEntries.TryGetValue(row.RecordId, out var entryId))
+            {
+                receipt = await merges.MergeAsync(entryId, row.Row.Date, row.Row.Amount, Descriptions.LearnedName(row.Cleaned), ct);
+                merged++;
+            }
+            db.Add(ToRecord(batch.Id, row, receipt));
+        }
+
+        // Oldest day first; banks list newest first, so rows of one day go in reverse file order
+        var lines = plan.Rows.Where(r => r.TransactionId is not null && !intoEntries.ContainsKey(r.RecordId))
+            .OrderBy(r => r.Row.Date).ThenByDescending(r => r.Row.Line)
+            .Select(r => new ImportedLine(r.TransactionId!.Value, r.Row.Date, r.Row.Amount))
+            .ToList();
+        await ledger.AddWaitingAsync(plan.Account!.Id, lines, ct);
+        return (lines.Count, merged);
+    }
+
     /// <summary>
     /// Rows to add that match exactly one of your entries which no other row of this import matches; they merge instead of waiting.
     /// The key is the row's record id, the value your entry's id
     /// </summary>
-    private static async Task<Dictionary<Guid, Guid>> EntriesToMergeAsync(List<FilePlan> plans, MergeFinder finder, CancellationToken ct)
+    internal static async Task<Dictionary<Guid, Guid>> EntriesToMergeAsync(List<FilePlan> plans, MergeFinder finder, CancellationToken ct)
     {
         var rows = plans.SelectMany(p => p.Rows.Where(r => r.Outcome == ImportOutcome.Added)
                 .Select(r => new RowToMatch(r.RecordId, p.Account!.Id, r.Row.Date, r.Row.Amount, null)))
@@ -144,6 +154,7 @@ public static class ImportEndpoints
         CleanedDescription = row.Cleaned,
         BankCategory = row.Row.BankCategory is { Length: > ImportRecord.MaxBankCategoryLength } c
             ? c[..ImportRecord.MaxBankCategoryLength] : row.Row.BankCategory,
+        ExternalId = row.ExternalId,
         Outcome = merge is null ? row.Outcome : ImportOutcome.Merged,
         TransactionId = merge?.EntryId ?? row.TransactionId,
         PreviousDate = merge?.PreviousDate,

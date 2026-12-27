@@ -21,6 +21,7 @@ builder.Services.AddSingleton<LiveUpdates>();
 builder.Services.AddScoped<LedgerImports>();
 builder.Services.AddScoped<LedgerInbox>();
 builder.Services.AddScoped<LedgerMerges>();
+builder.Services.AddScoped<LedgerBankAccounts>();
 builder.Services.AddIngestion();
 // Numbers only as JSON numbers so the API types are exact; enums as their names
 builder.Services.ConfigureHttpJsonOptions(options =>

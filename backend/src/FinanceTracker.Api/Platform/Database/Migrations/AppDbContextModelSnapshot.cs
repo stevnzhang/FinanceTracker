@@ -60,6 +60,60 @@ namespace FinanceTracker.Api.Platform.Database.Migrations
                         });
                 });
 
+            modelBuilder.Entity("FinanceTracker.Api.Modules.Ingestion.Domain.BankAccount", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ConnectionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("Decided")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Mask")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("PlaidAccountId")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateOnly?>("SyncAfter")
+                        .HasColumnType("date");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId")
+                        .IsUnique()
+                        .HasFilter("\"DeletedAt\" IS NULL");
+
+                    b.HasIndex("ConnectionId");
+
+                    b.HasIndex("PlaidAccountId")
+                        .IsUnique();
+
+                    b.ToTable("BankAccounts", (string)null);
+                });
+
             modelBuilder.Entity("FinanceTracker.Api.Modules.Ingestion.Domain.BankConnection", b =>
                 {
                     b.Property<Guid>("Id")
@@ -67,6 +121,9 @@ namespace FinanceTracker.Api.Platform.Database.Migrations
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Cursor")
+                        .HasColumnType("text");
 
                     b.Property<DateTimeOffset?>("DeletedAt")
                         .HasColumnType("timestamp with time zone");
@@ -76,10 +133,16 @@ namespace FinanceTracker.Api.Platform.Database.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<DateTimeOffset?>("LastSyncedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("PlaidItemId")
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Problem")
+                        .HasColumnType("text");
 
                     b.Property<string>("ProtectedAccessToken")
                         .IsRequired()
@@ -94,6 +157,49 @@ namespace FinanceTracker.Api.Platform.Database.Migrations
                         .IsUnique();
 
                     b.ToTable("BankConnections", (string)null);
+                });
+
+            modelBuilder.Entity("FinanceTracker.Api.Modules.Ingestion.Domain.BankPending", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)");
+
+                    b.Property<Guid>("BankAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("ExternalId")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BankAccountId");
+
+                    b.HasIndex("ExternalId")
+                        .IsUnique();
+
+                    b.ToTable("BankPendings", (string)null);
                 });
 
             modelBuilder.Entity("FinanceTracker.Api.Modules.Ingestion.Domain.ImportBatch", b =>
@@ -190,6 +296,14 @@ namespace FinanceTracker.Api.Platform.Database.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<string>("BankChange")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<decimal?>("BankNewAmount")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)");
+
                     b.Property<Guid>("BatchId")
                         .HasColumnType("uuid");
 
@@ -213,6 +327,10 @@ namespace FinanceTracker.Api.Platform.Database.Migrations
                     b.Property<Guid?>("DuplicateOfRecordId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("ExternalId")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.Property<bool>("KeptSeparate")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
@@ -220,6 +338,11 @@ namespace FinanceTracker.Api.Platform.Database.Migrations
 
                     b.Property<int>("Line")
                         .HasColumnType("integer");
+
+                    b.Property<bool>("NeedsReview")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
 
                     b.Property<string>("Outcome")
                         .IsRequired()
@@ -252,6 +375,8 @@ namespace FinanceTracker.Api.Platform.Database.Migrations
 
                     b.HasIndex("DuplicateOfRecordId");
 
+                    b.HasIndex("ExternalId");
+
                     b.HasIndex("TransactionId");
 
                     b.HasIndex("Date", "Amount");
@@ -259,6 +384,8 @@ namespace FinanceTracker.Api.Platform.Database.Migrations
                     b.ToTable("ImportRecords", null, t =>
                         {
                             t.HasCheckConstraint("CK_ImportRecords_AmountInCents", "\"Amount\" = round(\"Amount\", 2)");
+
+                            t.HasCheckConstraint("CK_ImportRecords_BankChange", "\"BankChange\" IS NULL OR \"BankChange\" IN ('Removed', 'Amount')");
 
                             t.HasCheckConstraint("CK_ImportRecords_Outcome", "\"Outcome\" IN ('Added', 'PossibleDuplicate', 'AlreadyImported', 'Merged')");
                         });
@@ -670,6 +797,24 @@ namespace FinanceTracker.Api.Platform.Database.Migrations
                         {
                             t.HasCheckConstraint("CK_ChangeLog_Source", "\"Source\" IN ('Manual', 'Rule', 'Sync') OR \"Source\" LIKE 'Import:%'");
                         });
+                });
+
+            modelBuilder.Entity("FinanceTracker.Api.Modules.Ingestion.Domain.BankAccount", b =>
+                {
+                    b.HasOne("FinanceTracker.Api.Modules.Ingestion.Domain.BankConnection", null)
+                        .WithMany()
+                        .HasForeignKey("ConnectionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("FinanceTracker.Api.Modules.Ingestion.Domain.BankPending", b =>
+                {
+                    b.HasOne("FinanceTracker.Api.Modules.Ingestion.Domain.BankAccount", null)
+                        .WithMany()
+                        .HasForeignKey("BankAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("FinanceTracker.Api.Modules.Ingestion.Domain.ImportRecord", b =>

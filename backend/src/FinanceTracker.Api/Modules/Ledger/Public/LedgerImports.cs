@@ -78,6 +78,18 @@ public sealed class LedgerImports(AppDbContext db)
             await LedgerQueries.PutBackAsync(db, day.ToList());
     }
 
+    /// <summary>Applies the bank's new date and amount; false when the amount couldn't be applied. Gone or archived ones are left alone</summary>
+    public async Task<bool> TakeBankChangeAsync(Guid transactionId, DateOnly date, decimal amount, CancellationToken ct)
+    {
+        var transaction = await db.Set<Transaction>().Include(t => t.AllLines).SingleOrDefaultAsync(t => t.Id == transactionId, ct);
+        if (transaction is null)
+            return true;
+        var account = await db.Set<Account>().SingleAsync(a => a.Id == transaction.AccountId, ct);
+        if (account.ArchivedAt is not null)
+            return false;
+        return transaction.TakeBankChange(account, date, amount, await LedgerQueries.NextDayOrderWithPendingAsync(db, date));
+    }
+
     private static ImportTarget ToTarget(Account account, Dictionary<Guid, string> labels) =>
         new(account.Id, labels[account.Id], account.TrackedBy == TrackedBy.Transactions && account.ArchivedAt is null, account.ArchivedAt is not null);
 }

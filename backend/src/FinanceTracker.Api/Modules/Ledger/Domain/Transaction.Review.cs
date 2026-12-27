@@ -134,6 +134,15 @@ public sealed partial class Transaction
         FromBank = false;
     }
 
+    /// <summary>The bank changed a posted record: its date and amount win, but a transfer keeps its date; false when the amount can't change because it is split or a transfer</summary>
+    public bool TakeBankChange(Account account, DateOnly date, decimal amount, int nextDayOrder)
+    {
+        var cents = Money.Cents(amount, "amount");
+        var fits = cents == Amount || (!IsTransfer && Lines.Count() == 1);
+        TakeBankValues(account, IsTransfer ? Date : date, fits ? cents : Amount, nextDayOrder);
+        return fits;
+    }
+
     private void TakeBankValues(Account account, DateOnly date, decimal amount, int nextDayOrder)
     {
         if (date != Date)
