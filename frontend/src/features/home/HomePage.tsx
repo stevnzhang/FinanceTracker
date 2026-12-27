@@ -24,6 +24,8 @@ import { ImportDialog } from '../import/ImportDialog'
 import { useInboxCount } from '../inbox/useInbox'
 import { useAccounts, useCategories, useToday } from '../ledger/useLedger'
 import { useQuickAdd } from '../quick-add/useQuickAdd'
+import { ReviewLink } from '../review/ReviewLink'
+import { useNoteworthy } from '../review/useReview'
 import { useTransactionMonths } from '../transactions/useTransactions'
 import { CategorySpending } from './CategorySpending'
 import { MonthComparison } from './Comparison'
@@ -46,6 +48,9 @@ export function HomePage() {
   const accounts = useAccounts()
   const categories = useCategories()
   const waitingImports = useInboxCount({ from, to })
+  // The review card is for the phone, on this month only
+  const reviewing = !desktop && isCurrent
+  const review = useNoteworthy(today, reviewing)
   const [drill, setDrill] = useState<Drill | null>(null)
 
   const current = today.slice(0, 7)
@@ -56,13 +61,13 @@ export function HomePage() {
   ) : (
     <MonthPicker value={month} min={[months.at(-1) ?? current, month].sort()[0]} max={current} onChange={setMonth} />
   )
-  const queries = [summary, trend, balances, limits, accounts, categories, waitingImports]
+  const queries = [summary, trend, balances, limits, accounts, categories, waitingImports, ...(reviewing ? [review] : [])]
 
 
   let body: ReactNode
   if (queries.some((q) => q.isError && !q.data))
     body = <LoadError busy={queries.some((q) => q.isFetching)} onRetry={() => queries.forEach((q) => q.isError && void q.refetch())} />
-  else if (!summary.data || !trend.data || !balances.data || !limits.data || !accounts.data || !categories.data || waitingImports.data === undefined) body = <HomeSkeleton />
+  else if (!summary.data || !trend.data || !balances.data || !limits.data || !accounts.data || !categories.data || waitingImports.data === undefined || (reviewing && !review.data)) body = <HomeSkeleton />
   else if (!trend.data.latestMonth)
     body = <GettingStarted hasAccounts={accounts.data.length > 0} />
   else {
@@ -89,6 +94,7 @@ export function HomePage() {
           </section>
         ) : (
           <>
+            {reviewing && review.data && <ReviewLink noteworthy={review.data.items.length} unreviewed={review.data.unreviewed} />}
             <section className={CARD + ' p-4.5'}>{figures}</section>
             {chart && <section className={CARD + ' px-4.5 py-4'}>{chart}</section>}
           </>

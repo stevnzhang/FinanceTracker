@@ -1562,6 +1562,94 @@
         }
       }
     },
+    "/api/transactions/noteworthy": {
+      "get": {
+        "tags": [
+          "Transactions"
+        ],
+        "operationId": "GetNoteworthy",
+        "parameters": [
+          {
+            "name": "today",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoteworthyResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/transactions/{id}/history": {
+      "get": {
+        "tags": [
+          "Transactions"
+        ],
+        "operationId": "GetTransactionHistory",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/HistoryEntry"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
     "/api/transactions": {
       "get": {
         "tags": [
@@ -1928,53 +2016,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/MoveTransactionResponse"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found"
-          }
-        }
-      }
-    },
-    "/api/transactions/{id}/history": {
-      "get": {
-        "tags": [
-          "Transactions"
-        ],
-        "operationId": "GetTransactionHistory",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/HistoryEntry"
-                  }
                 }
               }
             }
@@ -5684,6 +5725,49 @@
           },
           "undo": {
             "$ref": "#/components/schemas/MoveTransactionRequest"
+          }
+        }
+      },
+      "NoteworthyItem": {
+        "required": [
+          "transaction",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "transaction": {
+            "$ref": "#/components/schemas/TransactionResponse"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/NoteworthyReason"
+          }
+        }
+      },
+      "NoteworthyReason": {
+        "enum": [
+          "NoCategory",
+          "Payday",
+          "Zelle",
+          "NewPayee",
+          "LargerThanUsual"
+        ]
+      },
+      "NoteworthyResponse": {
+        "required": [
+          "items",
+          "unreviewed"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NoteworthyItem"
+            }
+          },
+          "unreviewed": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },

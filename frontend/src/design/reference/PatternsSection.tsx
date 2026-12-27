@@ -3,6 +3,7 @@ import { GroupHeading, LinkLine } from '../../features/inbox/InboxParts'
 import { useToday } from '../../features/ledger/useLedger'
 import type { Category, Payee } from '../../features/quick-add/useQuickAddData'
 import { TransactionListRow, TransactionTableHeader, TransactionTableRow, type RowNames } from '../../features/transactions/TransactionRow'
+import { SwipeCard } from '../../features/review/SwipeCard'
 import type { Transaction } from '../../features/transactions/useTransactions'
 import { AmountInput } from '../AmountInput'
 import { Button } from '../Button'
@@ -21,6 +22,7 @@ import { useState } from 'react'
 
 export function PatternsSection() {
   const [saving, setSaving] = useState(true)
+  const [swiped, setSwiped] = useState(0)
 
   return (
     <Section id="patterns" title="Patterns" note="How the pieces combine on a screen.">
@@ -192,6 +194,13 @@ export function PatternsSection() {
                 {action}
               </SwipeRow>
             ))}
+          </div>
+        </Labelled>
+        <Labelled label="Swipe card (phone) · swipe right for Reviewed, left for Skip, or use the buttons; the next card waits under it" stretch>
+          <div className="flex flex-col gap-3 overflow-x-clip px-4">
+            <SwipeCard key={swiped} behind="Next card" onRight={() => setSwiped(swiped + 1)} onLeft={() => setSwiped(swiped + 1)}>
+              Card {swiped + 1}
+            </SwipeCard>
           </div>
         </Labelled>
         <Labelled label="Links to other screens · small text with ›" stretch>

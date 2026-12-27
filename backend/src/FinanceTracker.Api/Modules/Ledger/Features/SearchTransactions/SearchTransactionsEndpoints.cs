@@ -90,7 +90,7 @@ public static class SearchTransactionsEndpoints
             : null;
 
     // The transactions the list shows for these filters, in no particular order
-    private static async Task<IQueryable<Transaction>> ShownAsync(AppDbContext db, TransactionFilter filter)
+    internal static async Task<IQueryable<Transaction>> ShownAsync(AppDbContext db, TransactionFilter filter)
     {
         var all = db.Set<Transaction>();
         var shown = all.Where(t => !t.IsWaiting && (filter.From == null || t.Date >= filter.From) && (filter.To == null || t.Date <= filter.To));
@@ -153,7 +153,7 @@ public static class SearchTransactionsEndpoints
         return decimal.TryParse(digits, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var value) ? value : null;
     }
 
-    private static IQueryable<Transaction> Sorted(IQueryable<Transaction> shown, TransactionSort sort) => sort switch
+    internal static IQueryable<Transaction> Sorted(IQueryable<Transaction> shown, TransactionSort sort) => sort switch
     {
         TransactionSort.Oldest => shown.OrderBy(t => t.Date).ThenBy(t => t.DayOrder).ThenBy(t => t.CreatedAt).ThenBy(t => t.Id),
         TransactionSort.AmountHighToLow => shown.OrderByDescending(t => Math.Abs(t.Amount))

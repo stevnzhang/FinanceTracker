@@ -16,10 +16,12 @@ type PayeeFieldProps = {
   desktop: boolean
   /** As a row of a phone edit screen: the label on the left and a box with no border until touched */
   row?: boolean
+  /** The field to start in when its dialog opens */
+  autoFocus?: boolean
 }
 
 /** Type-ahead over your payees; empty, it offers your most frequent ones (a list on desktop, buttons on phone) */
-export function PayeeField({ value, onType, onPick, payees, frequent, categoryName, desktop, row = false }: PayeeFieldProps) {
+export function PayeeField({ value, onType, onPick, payees, frequent, categoryName, desktop, row = false, autoFocus = false }: PayeeFieldProps) {
   const listId = useId()
   const [focused, setFocused] = useState(false)
   const [dismissed, setDismissed] = useState(false)
@@ -60,6 +62,7 @@ export function PayeeField({ value, onType, onPick, payees, frequent, categoryNa
       <Wrap row={row}>
         <Input
           quiet={row}
+          data-autofocus={autoFocus || undefined}
           role="combobox"
           aria-expanded={showList}
           aria-controls={listId}

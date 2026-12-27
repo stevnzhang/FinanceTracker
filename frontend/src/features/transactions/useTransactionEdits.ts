@@ -176,7 +176,8 @@ export function useTransactionEdits() {
     return saved.id
   }
 
-  const changeEntry = (t: Transaction, change: EntryChange, message: string) => {
+  /** onUndo runs as soon as Undo is tapped, before it is saved */
+  const changeEntry = (t: Transaction, change: EntryChange, message: string, onUndo?: () => void) => {
     const before = entryBody(t)
     const newPayeeId = crypto.randomUUID()
     return attempt(async () => {
@@ -194,7 +195,14 @@ export function useTransactionEdits() {
       if (change.date) body.date = change.date
       if (change.notes !== undefined) body.notes = change.notes
       await putEntry(t, body)
-      toast(message, () => void attempt(() => putEntry(t, before)))
+      toast(message, () => {
+        onUndo?.()
+        // Changing a payee or category also marks it reviewed, so its old status goes back too
+        void attempt(async () => {
+          await putEntry(t, before)
+          if (t.review !== 'Reviewed') await postReview([t.id], t.review)
+        })
+      })
     })
   }
 
@@ -212,10 +220,14 @@ export function useTransactionEdits() {
     }
   }
   /** Marks transactions reviewed, unreviewed or skipped; with no message it goes along with another save */
-  const review = (ids: string[], status: ReviewStatus, message?: string) =>
+  const review = (ids: string[], status: ReviewStatus, message?: string, onUndo?: () => void) =>
     attempt(async () => {
       const previous = await postReview(ids, status)
-      if (message) toast(message, () => void attempt(async () => { for (const p of previous) await postReview(p.ids, p.status) }))
+      if (message)
+        toast(message, () => {
+          onUndo?.()
+          void attempt(async () => { for (const p of previous) await postReview(p.ids, p.status) })
+        })
     })
 
   /** A drag and drop; Undo puts it back where it was, on its old day */

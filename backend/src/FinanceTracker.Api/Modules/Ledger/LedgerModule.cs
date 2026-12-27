@@ -21,6 +21,7 @@ public static class LedgerModule
         ledger.MapCategoryEndpoints();
         ledger.MapPayeeEndpoints();
         ledger.MapSearchTransactionsEndpoints();
+        ledger.MapNoteworthyEndpoint();
         ledger.MapTransactionEndpoints();
         ledger.MapTransactionHistoryEndpoints();
         ledger.MapTransferEndpoints();

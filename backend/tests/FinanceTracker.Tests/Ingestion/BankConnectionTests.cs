@@ -561,6 +561,51 @@ public class BankConnectionTests(ApiFixture fixture)
         await api.SendRefusedAsync(HttpMethod.Post, "/api/transactions/review", new ReviewRequest([], ReviewStatus.Skipped), "ids");
     }
 
+    private static async Task<List<(decimal Amount, NoteworthyReason Reason)>> NoteworthyAsync(HttpClient browser, string today = "2027-01-20") =>
+        (await browser.SendOkAsync<NoteworthyResponse>(HttpMethod.Get, $"/api/transactions/noteworthy?today={today}"))
+            .Items.Select(i => (i.Transaction.Amount, i.Reason)).ToList();
+
+    [Fact]
+    public async Task R59_only_charges_out_of_the_ordinary_are_noteworthy()
+    {
+        const string coffee = "FOOD_AND_DRINK_COFFEE", shop = "GENERAL_MERCHANDISE_OTHER_GENERAL_MERCHANDISE";
+        var s = await MatchedAsync(
+            FakePlaid.Charge("old-1", 60m, "2026-11-10", text: "CORNER SHOP", category: shop),
+            FakePlaid.Charge("old-2", 80m, "2026-12-10", text: "CORNER SHOP", category: shop),
+            FakePlaid.Charge("rent-1", 900m, "2026-12-08", text: "BIRCH HOUSING", category: "RENT_AND_UTILITIES_RENT"),
+            FakePlaid.Charge("rent-2", 900m, "2027-01-08", text: "BIRCH HOUSING", category: "RENT_AND_UTILITIES_RENT"),
+            FakePlaid.Charge("double", 140m, "2027-01-09", text: "CORNER SHOP", category: shop),
+            FakePlaid.Charge("large", 160.01m, "2027-01-10", text: "CORNER SHOP", category: shop),
+            FakePlaid.Charge("small", 99.99m, "2027-01-11", text: "NEW CAFE", category: coffee),
+            FakePlaid.Charge("first", 100m, "2027-01-12", text: "ACME BIKES", category: shop),
+            FakePlaid.Charge("odd", 9m, "2027-01-13", text: "SQ *ODD THING"),
+            FakePlaid.Charge("card", 500m, "2027-01-14", text: "CARD AUTOPAY", category: "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT"),
+            FakePlaid.Charge("interest", -200m, "2027-01-15", text: "INTEREST PAID", category: "INCOME_INTEREST_EARNED"),
+            FakePlaid.Charge("pay", -3000m, "2027-01-16", text: "EMPLOYER PAYROLL", category: "INCOME_WAGES"),
+            FakePlaid.Charge("zelle", 20m, "2027-01-17", text: "ZELLE PAYMENT TO ALEX", category: coffee));
+        await using var _ = s.App;
+
+        Assert.Equal([(-20m, NoteworthyReason.Zelle), (3000m, NoteworthyReason.Payday), (-9m, NoteworthyReason.NoCategory),
+            (-100m, NoteworthyReason.NewPayee), (-160.01m, NoteworthyReason.LargerThanUsual)], await NoteworthyAsync(s.Browser));
+    }
+
+    [Fact]
+    public async Task R59_cards_look_back_14_days_and_leave_out_what_you_marked()
+    {
+        var s = await MatchedAsync(FakePlaid.Charge("old", 200m, "2027-01-06", text: "SHOP ONE", category: "FOOD_AND_DRINK_COFFEE"),
+            FakePlaid.Charge("edge", 201m, "2027-01-07", text: "SHOP TWO", category: "FOOD_AND_DRINK_COFFEE"),
+            FakePlaid.Charge("new", 202m, "2027-01-20", text: "SHOP THREE", category: "FOOD_AND_DRINK_COFFEE"));
+        await using var _ = s.App;
+        Assert.Equal([-202m, -201m], (await NoteworthyAsync(s.Browser)).Select(i => i.Amount));
+
+        var charges = (await s.Browser.TransactionsAsync(s.AccountId)).ToDictionary(t => t.Amount, t => t.Id);
+        await s.Browser.SendOkAsync<ReviewResponse>(HttpMethod.Post, "/api/transactions/review", new ReviewRequest([charges[-202m]], ReviewStatus.Skipped));
+
+        var left = await s.Browser.SendOkAsync<NoteworthyResponse>(HttpMethod.Get, "/api/transactions/noteworthy?today=2027-01-20");
+        Assert.Equal([-201m], left.Items.Select(i => i.Transaction.Amount));
+        Assert.Equal(2, left.Unreviewed);
+    }
+
     [Fact]
     public async Task R56_a_payment_that_could_go_two_ways_waits_for_you()
     {
