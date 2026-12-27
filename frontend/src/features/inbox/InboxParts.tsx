@@ -5,7 +5,7 @@ import { CategoryIcon } from '../../design/CategoryIcon'
 import { shortDay } from '../../design/dates'
 import { EmptyCard } from '../../design/EmptyCard'
 import { Icon } from '../../design/Icon'
-import { DAY_HEADER, LIST_CARD } from '../../design/patterns'
+import { DAY_HEADER, LIST_CARD, SELECTION_BAR } from '../../design/patterns'
 import { ImportDialog } from '../import/ImportDialog'
 import type { Category } from '../quick-add/useQuickAddData'
 import type { InboxView } from './InboxPage'
@@ -44,7 +44,7 @@ export function SelectionBar({ view, onClear, children }: { view: InboxView; onC
   return (
     <section
       aria-label="Selected transactions"
-      className="sticky bottom-[calc(var(--spacing-tabbar)+0.5rem)] z-10 flex items-center gap-2 rounded-lg border border-border-control bg-surface py-2.5 pr-2.5 pl-4 shadow-lifted md:bottom-4 md:pr-5 md:pl-5"
+      className={SELECTION_BAR}
     >
       <span className="flex-1 text-body font-semibold whitespace-nowrap">{view.ticked.length} selected</span>
       {onClear && (

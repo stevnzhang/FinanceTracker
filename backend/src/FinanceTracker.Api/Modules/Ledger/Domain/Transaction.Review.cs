@@ -6,12 +6,15 @@ public sealed partial class Transaction
     public static Transaction CreateImported(Guid id, Account account, DateOnly date, decimal amount, int nextDayOrder, string? bankName = null)
     {
         var cents = Money.Cents(amount, "amount");
-        var transaction = new Transaction { Id = id, IsWaiting = true, FromBank = true, BankName = bankName };
+        var transaction = new Transaction { Id = id, IsWaiting = true, FromBank = true, BankName = bankName, Review = ReviewStatus.Unreviewed };
         transaction.Place(account, date, nextDayOrder);
         transaction.Amount = cents;
         transaction.AddLine().Set(null, cents);
         return transaction;
     }
+
+    /// <summary>Notes whether you have looked at it; nothing else changes</summary>
+    public void Mark(ReviewStatus status) => Review = status;
 
     /// <summary>Reviewing an import: it gets its payee and category and counts from now on, keeping its date, amount and place in the day</summary>
     public void Confirm(Payee payee, Category category)
@@ -51,6 +54,7 @@ public sealed partial class Transaction
         PayeeId = null;
         Lines.Single().Set(null, Amount);
         IsWaiting = !IsSynced;
+        Review = ReviewStatus.Unreviewed;
     }
 
     /// <summary>Reviewing an import as one side of a transfer with another of your accounts: no payee, the Transfer category, its date, amount and place in the day kept</summary>
@@ -96,6 +100,7 @@ public sealed partial class Transaction
         PayeeId = null;
         Lines.Single().Set(null, Amount);
         IsWaiting = true;
+        Review = ReviewStatus.Unreviewed;
     }
 
     /// <summary>A waiting import takes another date, going to the end of that day</summary>

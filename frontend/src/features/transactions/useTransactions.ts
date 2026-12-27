@@ -11,6 +11,8 @@ type ServerType = NonNullable<components['schemas']['TransactionType']>
 
 /** Flexible and fixed are the two parts of spending */
 export type TypeFilter = 'spending' | 'flexible' | 'fixed' | 'income' | 'transfers'
+export type ReviewFilter = 'unreviewed' | 'reviewed' | 'skipped'
+export type ReviewStatus = components['schemas']['ReviewStatus']
 /** high and low sort by amount; oldest is offered on phones only */
 export type SortOrder = 'newest' | 'oldest' | 'high' | 'low'
 
@@ -20,6 +22,7 @@ export type Filters = {
   type: TypeFilter | null
   account: string | null
   category: string | null
+  review: ReviewFilter | null
   q: string
 }
 
@@ -30,6 +33,7 @@ const SORTS: Record<SortOrder, components['schemas']['TransactionSort']> = {
   high: 'AmountHighToLow',
   low: 'AmountLowToHigh',
 }
+const REVIEWS: Record<ReviewFilter, ReviewStatus> = { unreviewed: 'Unreviewed', reviewed: 'Reviewed', skipped: 'Skipped' }
 const PAGE = 100
 
 /** Filters, search and sort live in the address, so a link such as ?account= opens the list already narrowed */
@@ -50,6 +54,7 @@ export function useTransactionFilters() {
     type: pick('type', ['spending', 'flexible', 'fixed', 'income', 'transfers'] as const),
     account: id('account'),
     category: id('category'),
+    review: pick('review', ['unreviewed', 'reviewed', 'skipped'] as const),
     q: params.get('q') ?? '',
   }
   const sort: SortOrder = pick('sort', ['oldest', 'high', 'low'] as const) ?? 'newest'
@@ -67,7 +72,7 @@ export function useTransactionFilters() {
       { replace },
     )
   }
-  const narrowed = filters.month !== null || filters.type !== null || filters.account !== null || filters.category !== null
+  const narrowed = filters.month !== null || filters.type !== null || filters.account !== null || filters.category !== null || filters.review !== null
 
   return { filters, sort, set, narrowed }
 }
@@ -81,6 +86,7 @@ function asQuery(f: Filters): SearchQuery {
     categoryId: f.category ?? undefined,
     type: f.type ? TYPES[f.type] : undefined,
     isFixed: f.type === 'fixed' ? true : f.type === 'flexible' ? false : undefined,
+    review: f.review ? REVIEWS[f.review] : undefined,
     q: f.q.trim() || undefined,
   }
 }
@@ -97,6 +103,9 @@ export function useTransactionList(filters: Filters, sort: SortOrder) {
     placeholderData: keepPreviousData,
   })
 }
+
+/** The id of everything the filters show, loaded or not */
+export const fetchShownIds = async (filters: Filters) => checked(await api.GET('/api/transactions/search/ids', { params: { query: asQuery(filters) } }))
 
 /** Count, spent and income of everything the filters show, added up by the server */
 export function useTransactionTotals(filters: Filters) {

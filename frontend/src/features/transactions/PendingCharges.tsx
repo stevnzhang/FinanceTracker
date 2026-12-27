@@ -13,10 +13,10 @@ export function PendingCharges({ filters: f, narrow = false }: { filters: Filter
   const desktop = useIsDesktop()
   const today = useToday()
   const q = f.q.trim().toLowerCase()
-  // A pending charge has no type or category yet
+  // A pending charge has no type, category or review yet
   const pending = (useBankInbox().data?.pending ?? []).filter(
     (p) =>
-      !f.type && !f.category && (!f.month || p.date.startsWith(f.month)) && (!f.account || p.accountId === f.account) && p.description.toLowerCase().includes(q),
+      !f.type && !f.category && !f.review && (!f.month || p.date.startsWith(f.month)) && (!f.account || p.accountId === f.account) && p.description.toLowerCase().includes(q),
   )
   if (pending.length === 0) return null
 

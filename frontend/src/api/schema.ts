@@ -452,6 +452,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/transactions/search/ids": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetSearchIds"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/transactions/search/totals": {
         parameters: {
             query?: never;
@@ -495,6 +511,22 @@ export interface paths {
         put: operations["UpdateTransaction"];
         post?: never;
         delete: operations["DeleteTransaction"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/transactions/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReviewTransactions"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1781,6 +1813,10 @@ export interface components {
             amount: number;
             tag: null | components["schemas"]["ImportRowTag"];
         };
+        PreviousReview: {
+            status: components["schemas"]["ReviewStatus"];
+            ids: string[];
+        };
         RemoveResponse: {
             /** Format: date-time */
             removedAt: string;
@@ -1792,6 +1828,15 @@ export interface components {
             /** Format: date-time */
             removedAt: string;
         };
+        ReviewRequest: {
+            ids: string[];
+            status: components["schemas"]["ReviewStatus"];
+        };
+        ReviewResponse: {
+            previous: components["schemas"]["PreviousReview"][];
+        };
+        /** @enum {unknown} */
+        ReviewStatus: "Unreviewed" | "Reviewed" | "Skipped";
         SessionResponse: {
             signedIn: boolean;
             passwordSet: boolean;
@@ -1843,6 +1888,7 @@ export interface components {
             /** Format: uuid */
             transferAccountId: null | string;
             lines: components["schemas"]["LineResponse"][];
+            review: components["schemas"]["ReviewStatus"];
             bankName?: null | string;
         };
         /** @enum {unknown} */
@@ -3076,6 +3122,7 @@ export interface operations {
                 categoryId?: string;
                 type?: components["schemas"]["TransactionType"];
                 isFixed?: boolean;
+                review?: components["schemas"]["ReviewStatus"];
                 q?: string;
                 sort?: components["schemas"]["TransactionSort"];
                 offset?: number;
@@ -3107,6 +3154,44 @@ export interface operations {
             };
         };
     };
+    GetSearchIds: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                accountId?: string;
+                categoryId?: string;
+                type?: components["schemas"]["TransactionType"];
+                isFixed?: boolean;
+                review?: components["schemas"]["ReviewStatus"];
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
     GetSearchTotals: {
         parameters: {
             query?: {
@@ -3116,6 +3201,7 @@ export interface operations {
                 categoryId?: string;
                 type?: components["schemas"]["TransactionType"];
                 isFixed?: boolean;
+                review?: components["schemas"]["ReviewStatus"];
                 q?: string;
             };
             header?: never;
@@ -3332,6 +3418,39 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    ReviewTransactions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
             };
         };
     };

@@ -80,6 +80,9 @@ public sealed partial class Transaction : Record
     /// <summary>In the Inbox: an import not reviewed yet, or a synced charge that counts but has no category</summary>
     public bool NeedsReview => IsWaiting || Lines.Any(l => l.CategoryId is null);
 
+    /// <summary>Your own entries start reviewed; what a sync filed starts unreviewed</summary>
+    public ReviewStatus Review { get; private set; } = ReviewStatus.Reviewed;
+
     public Guid? TransferGroupId { get; private set; }
 
     /// <summary>For a transfer, the account on the other side</summary>
@@ -115,7 +118,10 @@ public sealed partial class Transaction : Record
             throw new LedgerRuleException("id", "This is the account's opening balance; change it from the account");
 
         RefuseBankChange(details.Date, details.Amount);
+        var before = (PayeeId, Categories: Lines.Select(l => l.CategoryId).ToList());
         ApplyCategorized(details, categories, nextDayOrder, now);
+        if (PayeeId != before.PayeeId || !Lines.Select(l => l.CategoryId).SequenceEqual(before.Categories))
+            Review = Lines.Any(l => l.CategoryId is null) ? ReviewStatus.Unreviewed : ReviewStatus.Reviewed;
     }
 
     /// <summary>A synced charge always matches the bank, so its amount and date can't be changed by hand</summary>
@@ -147,6 +153,7 @@ public sealed partial class Transaction : Record
     {
         var side = NewTransferLeg(TransferGroupId!.Value);
         side.SetTransferLeg(account, own, Date, -Amount, Notes, transfer, nextDayOrder);
+        side.Review = Review;
         return side;
     }
 

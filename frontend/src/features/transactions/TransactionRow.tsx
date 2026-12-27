@@ -1,5 +1,6 @@
 import type { HTMLAttributes, KeyboardEvent, PointerEvent } from 'react'
 import { Button } from '../../design/Button'
+import { Checkbox } from '../../design/Checkbox'
 import { CategoryIcon } from '../../design/CategoryIcon'
 import { CellButton, CellText } from '../../design/EditableCell'
 import { Icon } from '../../design/Icon'
@@ -40,7 +41,11 @@ function Amount({ transaction: t, text, accountChosen }: { transaction: Transact
   return <Money amount={t.amount} signed transfer={text.neutral} className="font-semibold" />
 }
 
+/** Ticking rows: the box takes the icon's place on the row under the pointer, and on every row once one is ticked */
+export type RowTick = { on: boolean; any: boolean; onChange: (on: boolean) => void }
+
 type TableRowProps = RowProps & {
+  tick?: RowTick
   date?: string
   editor?: RowEditor
   grip?: GripHandlers
@@ -54,7 +59,7 @@ type TableRowProps = RowProps & {
  * Desktop table row: drag handle, payee with its icon and note, category, account, amount, Details; date first (and no handle) when sorted by amount.
  * With an editor, each cell changes in place
  */
-export function TransactionTableRow({ transaction: t, names, accountChosen, date, editor, grip, details, narrow, dragKey, lifted, hidden }: TableRowProps) {
+export function TransactionTableRow({ transaction: t, names, accountChosen, date, editor, grip, details, narrow, tick, dragKey, lifted, hidden }: TableRowProps) {
   const text = describe(t, names)
   const edit = text.editable ? editor : undefined
   const amount = <Amount transaction={t} text={text} accountChosen={accountChosen} />
@@ -86,7 +91,21 @@ export function TransactionTableRow({ transaction: t, names, accountChosen, date
         <span />
       )}
       <span className={'flex min-w-0 items-center gap-2.5 ' + (date ? 'pl-3' : '')}>
-        <CategoryIcon icon={text.icon} kind={text.kind} size="row" />
+        <span className="group/tick relative flex shrink-0">
+          <span className={tick ? (tick.any ? 'invisible' : 'group-hover:invisible group-has-focus-visible/tick:invisible') + ' flex' : 'flex'}>
+            <CategoryIcon icon={text.icon} kind={text.kind} size="row" />
+          </span>
+          {tick && (
+            <label
+              className={
+                'absolute inset-0 flex cursor-pointer items-center justify-center ' +
+                (tick.any ? '' : 'opacity-0 group-hover:opacity-100 has-focus-visible:opacity-100')
+              }
+            >
+              <Checkbox checked={tick.on} onChange={tick.onChange} aria-label={`Select ${text.payee}`} />
+            </label>
+          )}
+        </span>
         {edit && !text.transfer ? (
           <PayeeCell transaction={t} editor={edit} label={text.payee} className={payeeLook} />
         ) : (
@@ -218,18 +237,27 @@ type HeaderProps = {
   amountSort: 'desc' | 'asc' | null
   onSortAmount: () => void
   narrow?: boolean
+  /** Ticks everything the filters show, loaded or not */
+  tickAll?: { on: boolean; onChange: (on: boolean) => void }
 }
 
 const SORT_TITLES = { desc: 'Amount: High to Low', asc: 'Amount: Low to High' } as const
 
 /** The desktop table's column names; Amount sorts, and a Date column appears while it does */
-export function TransactionTableHeader({ amountSort, onSortAmount, narrow = false }: HeaderProps) {
+export function TransactionTableHeader({ amountSort, onSortAmount, narrow = false, tickAll }: HeaderProps) {
   return (
     <div
       className={`sticky top-0 z-1 grid h-10 items-center gap-x-1 rounded-t-lg border-b border-border bg-surface pr-5 pl-2 text-caption font-semibold text-text-muted ${columns(!!amountSort, narrow)}`}
     >
       {amountSort ? <span className="pl-3">Date</span> : <span />}
-      <span className={amountSort ? 'pl-16' : 'pl-13'}>Payee</span>
+      <span className={'relative ' + (amountSort ? 'pl-16' : 'pl-13')}>
+        {tickAll && (
+          <label className={'absolute inset-y-0 flex w-8 cursor-pointer items-center justify-center ' + (amountSort ? 'left-3' : 'left-0')}>
+            <Checkbox checked={tickAll.on} onChange={tickAll.onChange} aria-label="Select all shown" />
+          </label>
+        )}
+        Payee
+      </span>
       <span className="pl-2.5">Category</span>
       {!narrow && <span className="pl-2.5">Account</span>}
       <span className="flex justify-end">

@@ -234,7 +234,7 @@ const DEMO_NAMES: RowNames = {
 const demoRow = (id: string, date: string, accountId: string, amount: number, payeeId: string | null, categoryId: string | null, extra: Partial<Transaction> = {}) =>
   ({
     id, accountId, date, amount, payeeId, notes: null, originalAmount: null, originalCurrency: null, dayOrder: 0,
-    transferGroupId: null, transferAccountId: null, lines: categoryId ? [{ categoryId, amount }] : [], ...extra,
+    transferGroupId: null, transferAccountId: null, review: 'Reviewed', lines: categoryId ? [{ categoryId, amount }] : [], ...extra,
   }) as Transaction
 
 function TransactionListDemo() {

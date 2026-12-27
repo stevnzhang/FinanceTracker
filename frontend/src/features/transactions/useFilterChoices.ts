@@ -1,6 +1,6 @@
 import type { Category } from '../quick-add/useQuickAddData'
 import { useAccounts, useCategories } from '../ledger/useLedger'
-import type { Filters, TypeFilter, useTransactionFilters } from './useTransactions'
+import type { Filters, ReviewFilter, TypeFilter, useTransactionFilters } from './useTransactions'
 
 /** Whether a category can hold transactions of this type */
 const fitsType = (c: Category, type: TypeFilter | null) =>
@@ -17,6 +17,12 @@ export const TYPE_OPTIONS: { value: TypeFilter; label: string }[] = [
   { value: 'fixed', label: 'Fixed spending' },
   { value: 'income', label: 'Income' },
   { value: 'transfers', label: 'Transfers' },
+]
+
+export const REVIEW_OPTIONS: { value: ReviewFilter; label: string }[] = [
+  { value: 'unreviewed', label: 'Unreviewed' },
+  { value: 'reviewed', label: 'Reviewed' },
+  { value: 'skipped', label: 'Skipped' },
 ]
 
 /** What the filters offer, on desktop and phone alike: Type narrows the categories */

@@ -3,7 +3,7 @@ import { monthLabel } from '../../design/dates'
 import { FilterChip, type FilterGroup } from '../../design/FilterChip'
 import { iconOf } from '../../design/icons'
 import { type Category } from '../quick-add/useQuickAddData'
-import { TYPE_OPTIONS, useFilterChoices, type SetFilters } from './useFilterChoices'
+import { REVIEW_OPTIONS, TYPE_OPTIONS, useFilterChoices, type SetFilters } from './useFilterChoices'
 import { useTransactionMonths, type Filters } from './useTransactions'
 
 type FilterBarProps = {
@@ -55,6 +55,13 @@ export function FilterBar({ filters, today, set, narrowed, onClear }: FilterBarP
         groups={categoryGroups}
         value={filters.category}
         onChange={(category) => set({ category })}
+      />
+      <FilterChip
+        label="Review"
+        allLabel="All"
+        groups={[{ options: REVIEW_OPTIONS }]}
+        value={filters.review}
+        onChange={(review) => set({ review })}
       />
       {narrowed && (
         <Button variant="quiet" size="small" onClick={onClear}>

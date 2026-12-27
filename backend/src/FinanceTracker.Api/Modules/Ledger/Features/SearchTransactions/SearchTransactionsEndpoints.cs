@@ -15,7 +15,7 @@ public sealed record TransactionFilter(
     [FromQuery(Name = "from")] DateOnly? From, [FromQuery(Name = "to")] DateOnly? To,
     [FromQuery(Name = "accountId")] Guid? AccountId, [FromQuery(Name = "categoryId")] Guid? CategoryId,
     [FromQuery(Name = "type")] TransactionType? Type, [FromQuery(Name = "isFixed")] bool? IsFixed,
-    [FromQuery(Name = "q")] string? Q);
+    [FromQuery(Name = "review")] ReviewStatus? Review, [FromQuery(Name = "q")] string? Q);
 
 /// <summary>One page of the list; next is the offset of the following page, empty after the last</summary>
 public sealed record TransactionPage(List<TransactionResponse> Items, int? Next);
@@ -32,6 +32,7 @@ public static class SearchTransactionsEndpoints
     {
         var search = api.MapGroup("/transactions/search").WithTags("Transactions");
         search.MapGet("", SearchTransactions).WithName("SearchTransactions");
+        search.MapGet("/ids", GetSearchIds).WithName("GetSearchIds");
         search.MapGet("/totals", GetSearchTotals).WithName("GetSearchTotals");
     }
 
@@ -54,6 +55,10 @@ public static class SearchTransactionsEndpoints
         var more = page.Count > take;
         return TypedResults.Ok(new TransactionPage(page.Take(take).Select(TransactionResponse.From).ToList(), more ? skip + take : null));
     }
+
+    /// <summary>Every transaction the filters show, for marking them all at once</summary>
+    private static async Task<Results<Ok<List<Guid>>, ValidationProblem>> GetSearchIds([AsParameters] TransactionFilter filter, AppDbContext db) =>
+        Refuse(filter) is { } problem ? problem : TypedResults.Ok(await (await ShownAsync(db, filter)).Select(t => t.Id).ToListAsync());
 
     /// <summary>Totals of the whole filtered list, not just the rows loaded so far</summary>
     private static async Task<Results<Ok<TransactionTotals>, ValidationProblem>> GetSearchTotals([AsParameters] TransactionFilter filter, AppDbContext db)
@@ -95,6 +100,8 @@ public static class SearchTransactionsEndpoints
             ? shown.Where(t => t.AccountId == accountId)
             : shown.Where(t => !(t.TransferGroupId != null && t.Amount > 0 && all.Any(o => o.TransferGroupId == t.TransferGroupId && o.Id != t.Id)));
 
+        if (filter.Review is { } review)
+            shown = shown.Where(t => t.Review == review);
         if (filter.CategoryId is { } categoryId)
             shown = shown.Where(t => t.AllLines.Any(l => l.CategoryId == categoryId));
         if (filter.Type is { } type)

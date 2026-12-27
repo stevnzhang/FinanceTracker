@@ -1310,6 +1310,13 @@
             }
           },
           {
+            "name": "review",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/ReviewStatus"
+            }
+          },
+          {
             "name": "q",
             "in": "query",
             "schema": {
@@ -1360,6 +1367,102 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TransactionPage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/transactions/search/ids": {
+      "get": {
+        "tags": [
+          "Transactions"
+        ],
+        "operationId": "GetSearchIds",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "accountId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "categoryId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/TransactionType"
+            }
+          },
+          {
+            "name": "isFixed",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "review",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/ReviewStatus"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
                 }
               }
             }
@@ -1418,6 +1521,13 @@
             "in": "query",
             "schema": {
               "type": "boolean"
+            }
+          },
+          {
+            "name": "review",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/ReviewStatus"
             }
           },
           {
@@ -1686,6 +1796,46 @@
           },
           "404": {
             "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/transactions/review": {
+      "post": {
+        "tags": [
+          "Transactions"
+        ],
+        "operationId": "ReviewTransactions",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -5841,6 +5991,25 @@
           }
         }
       },
+      "PreviousReview": {
+        "required": [
+          "status",
+          "ids"
+        ],
+        "type": "object",
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/ReviewStatus"
+          },
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
       "RemoveResponse": {
         "required": [
           "removedAt"
@@ -5879,6 +6048,46 @@
             "format": "date-time"
           }
         }
+      },
+      "ReviewRequest": {
+        "required": [
+          "ids",
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "status": {
+            "$ref": "#/components/schemas/ReviewStatus"
+          }
+        }
+      },
+      "ReviewResponse": {
+        "required": [
+          "previous"
+        ],
+        "type": "object",
+        "properties": {
+          "previous": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PreviousReview"
+            }
+          }
+        }
+      },
+      "ReviewStatus": {
+        "enum": [
+          "Unreviewed",
+          "Reviewed",
+          "Skipped"
+        ]
       },
       "SessionResponse": {
         "required": [
@@ -6003,7 +6212,8 @@
           "dayOrder",
           "transferGroupId",
           "transferAccountId",
-          "lines"
+          "lines",
+          "review"
         ],
         "type": "object",
         "properties": {
@@ -6072,6 +6282,9 @@
             "items": {
               "$ref": "#/components/schemas/LineResponse"
             }
+          },
+          "review": {
+            "$ref": "#/components/schemas/ReviewStatus"
           },
           "bankName": {
             "type": [

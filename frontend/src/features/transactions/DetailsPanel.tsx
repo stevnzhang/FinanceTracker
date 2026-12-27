@@ -16,6 +16,7 @@ import { TransferFields } from '../quick-add/TransferFields'
 import { useAccountChoices } from '../quick-add/useQuickAddData'
 import { describe, type RowNames } from './rowText'
 import { linesOf, requestLines, sameLines, splitProblem, startSplit, toCents, type SplitLine } from './split'
+import { ReviewedBox } from './ReviewedBox'
 import { SplitEditor } from './SplitEditor'
 import { TransactionHistory } from './TransactionHistory'
 import { transferBody, type EntryChange, type TransactionEdits, type TransferChange } from './useTransactionEdits'
@@ -47,6 +48,7 @@ export function DetailsPanel({ transaction: t, names, edits, onClose, startSplit
   const [accountId, setAccountId] = useState<string | null>(null)
   const [fromId, setFromId] = useState<string | null>(null)
   const [toId, setToId] = useState<string | null>(null)
+  const [reviewed, setReviewed] = useState<boolean | null>(null)
   const [note, setNote] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   // Untouched, the lines and amount follow the row like the other fields
@@ -85,7 +87,9 @@ export function DetailsPanel({ transaction: t, names, edits, onClose, startSplit
       entry.amount = signed
     }
   }
-  const changed = Object.keys(sides ? move : entry).length > 0
+  const edited = Object.keys(sides ? move : entry).length > 0
+  const marked = reviewed !== null && reviewed !== (t.review === 'Reviewed')
+  const changed = edited || marked
   const valid = sides
     ? shown.fromId !== '' && shown.toId !== '' && shown.fromId !== shown.toId
     : !entry.lines || (total > 0 && (!split || splitProblem(lines, total) === null))
@@ -110,11 +114,11 @@ export function DetailsPanel({ transaction: t, names, edits, onClose, startSplit
     e.preventDefault()
     if (!changed || !valid || busy) return
     setBusy(true)
-    const saved = sides
-      ? await edits.changeTransfer(t, move, `Saved ${text.payee}`)
-      : await edits.changeEntry(t, entry, `Saved ${text.payee}`)
+    const saved =
+      !edited || (await (sides ? edits.changeTransfer(t, move, `Saved ${text.payee}`) : edits.changeEntry(t, entry, `Saved ${text.payee}`)))
+    const noted = !saved || !marked || (await edits.review([t.id], reviewed ? 'Reviewed' : 'Unreviewed', edited ? undefined : `Saved ${text.payee}`))
     setBusy(false)
-    if (saved) onClose()
+    if (saved && noted) onClose()
   }
 
   const remove = async () => {
@@ -208,6 +212,7 @@ export function DetailsPanel({ transaction: t, names, edits, onClose, startSplit
         <Field label="Notes">
           <Input value={note ?? t.notes ?? ''} onChange={(e) => setNote(e.target.value)} placeholder="Optional" />
         </Field>
+        <ReviewedBox status={t.review} checked={reviewed ?? t.review === 'Reviewed'} onChange={setReviewed} />
         {edits.problem && (
           <p role="alert" className="text-caption text-warning">
             Not saved: {edits.problem.message}

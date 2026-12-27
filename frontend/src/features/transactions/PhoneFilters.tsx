@@ -8,7 +8,7 @@ import { SHEET_FOOTER } from '../../design/patterns'
 import { Picker } from '../../design/Picker'
 import { CategoryGrid } from '../quick-add/CategoryGrid'
 import type { Category } from '../quick-add/useQuickAddData'
-import { TYPE_OPTIONS, useFilterChoices, type SetFilters } from './useFilterChoices'
+import { REVIEW_OPTIONS, TYPE_OPTIONS, useFilterChoices, type SetFilters } from './useFilterChoices'
 import { useTransactionMonths, useTransactionTotals, type Filters, type SortOrder } from './useTransactions'
 
 const SORTS: { value: SortOrder; label: string; short: string }[] = [
@@ -24,7 +24,7 @@ type PhoneFilterBarProps = { filters: Filters; sort: SortOrder; set: SetFilters;
 export function PhoneFilterBar({ filters, sort, set, today }: PhoneFilterBarProps) {
   const months = useTransactionMonths(today)
   const [filtering, setFiltering] = useState(false)
-  const chosen = [filters.type, filters.account, filters.category].filter((f) => f !== null).length
+  const chosen = [filters.type, filters.account, filters.category, filters.review].filter((f) => f !== null).length
   const sortRow = SORTS.find((s) => s.value === sort) ?? SORTS[0]
   const month = filters.month ? monthLabel(`${filters.month}-01`) : 'All months'
 
@@ -67,7 +67,7 @@ type FilterSheetProps = { open: boolean; onClose: () => void; filters: Filters; 
 // The grid's first cell, which clears the category
 const ALL = { id: '', name: 'All', icon: 'all' } as Category
 
-/** Type, Account and Category; each choice applies at once, and the footer shows how many match */
+/** Type, Review, Account and Category; each choice applies at once, and the footer shows how many match */
 function FilterSheet({ open, onClose, filters, set, chosen }: FilterSheetProps) {
   const choices = useFilterChoices(filters, set)
   const totals = useTransactionTotals(filters)
@@ -81,7 +81,7 @@ function FilterSheet({ open, onClose, filters, set, chosen }: FilterSheetProps) 
       fullHeight
       action={
         chosen > 0 && (
-          <Button variant="quiet" onClick={() => set({ type: null, account: null, category: null })}>
+          <Button variant="quiet" onClick={() => set({ type: null, account: null, category: null, review: null })}>
             Clear
           </Button>
         )
@@ -95,6 +95,16 @@ function FilterSheet({ open, onClose, filters, set, chosen }: FilterSheetProps) 
           {TYPE_OPTIONS.map((t) => (
             <FilterPill key={t.value} on={filters.type === t.value} aria-pressed={filters.type === t.value} onClick={() => choices.pickType(t.value)}>
               {t.label}
+            </FilterPill>
+          ))}
+        </Section>
+        <Section label="Review">
+          <FilterPill on={filters.review === null} aria-pressed={filters.review === null} onClick={() => set({ review: null })}>
+            All
+          </FilterPill>
+          {REVIEW_OPTIONS.map((r) => (
+            <FilterPill key={r.value} on={filters.review === r.value} aria-pressed={filters.review === r.value} onClick={() => set({ review: r.value })}>
+              {r.label}
             </FilterPill>
           ))}
         </Section>

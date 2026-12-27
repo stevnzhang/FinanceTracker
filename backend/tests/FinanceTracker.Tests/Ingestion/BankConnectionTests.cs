@@ -6,8 +6,10 @@ using System.Text.Json;
 using FinanceTracker.Api.Modules.Ingestion.Domain;
 using FinanceTracker.Api.Modules.Ingestion.Features.BankConnections;
 using FinanceTracker.Api.Modules.Ingestion.Features.Inbox;
+using FinanceTracker.Api.Modules.Ledger.Domain;
 using FinanceTracker.Api.Modules.Ledger.Features.ManageAccounts;
 using FinanceTracker.Api.Modules.Ledger.Features.ManageTransactions;
+using FinanceTracker.Api.Modules.Ledger.Features.SearchTransactions;
 using FinanceTracker.Api.Modules.Reporting.Features.AccountBalances;
 using FinanceTracker.Api.Modules.Reporting.Features.PeriodSummary;
 using FinanceTracker.Tests.Ledger;
@@ -486,6 +488,77 @@ public class BankConnectionTests(ApiFixture fixture)
         Assert.Equal(paid.TransferGroupId, arrived.TransferGroupId);
         var january = await s.Browser.SendOkAsync<PeriodSummaryResponse>(HttpMethod.Get, "/api/reports/summary?from=2027-01-01&to=2027-01-31");
         Assert.Equal((0m, 0m), (january.Spending, january.Income));
+    }
+
+    private static async Task<List<TransactionResponse>> WithStatusAsync(HttpClient browser, ReviewStatus status) =>
+        (await browser.SendOkAsync<TransactionPage>(HttpMethod.Get, $"/api/transactions/search?review={status}")).Items;
+
+    [Fact]
+    public async Task R58_a_charge_the_app_filed_is_unreviewed_until_you_check_change_or_skip_it()
+    {
+        var s = await MatchedAsync(FakePlaid.Charge("coffee", 6.50m, category: "FOOD_AND_DRINK_COFFEE"), FakePlaid.Charge("tea", 4m, category: "FOOD_AND_DRINK_COFFEE"),
+            FakePlaid.Charge("cake", 5m, category: "FOOD_AND_DRINK_COFFEE"), FakePlaid.Charge("odd", 9m, text: "SQ *ODD THING"));
+        await using var _ = s.App;
+        Assert.Equal([-9m, -6.50m, -5m, -4m], (await WithStatusAsync(s.Browser, ReviewStatus.Unreviewed)).Select(t => t.Amount).Order());
+
+        await ConfirmAsync(s.Browser, Assert.Single(await ItemsAsync(s)), (await s.Browser.CategoryAsync("Misc")).Id);
+        var charges = (await s.Browser.TransactionsAsync(s.AccountId)).Where(t => t.BankName != null).ToDictionary(t => t.Amount);
+        var coffee = charges[-6.50m];
+        await s.Browser.SendOkAsync<TransactionResponse>(HttpMethod.Put, $"/api/transactions/{coffee.Id}", new UpdateTransactionRequest(
+            coffee.AccountId, coffee.Date, coffee.Amount, coffee.PayeeId, null, null, null, [new((await s.Browser.CategoryAsync("Gifts")).Id, coffee.Amount)]));
+        await s.Browser.SendOkAsync<ReviewResponse>(HttpMethod.Post, "/api/transactions/review", new ReviewRequest([charges[-4m].Id], ReviewStatus.Reviewed));
+        var before = await s.Browser.SendOkAsync<PeriodSummaryResponse>(HttpMethod.Get, "/api/reports/summary?from=2027-01-01&to=2027-01-31");
+        await s.Browser.SendOkAsync<ReviewResponse>(HttpMethod.Post, "/api/transactions/review", new ReviewRequest([charges[-5m].Id], ReviewStatus.Skipped));
+
+        Assert.Empty(await WithStatusAsync(s.Browser, ReviewStatus.Unreviewed));
+        Assert.Equal([-5m], (await WithStatusAsync(s.Browser, ReviewStatus.Skipped)).Select(t => t.Amount));
+        Assert.Equal([-9m, -6.50m, -4m], (await WithStatusAsync(s.Browser, ReviewStatus.Reviewed)).Where(t => t.BankName != null).Select(t => t.Amount).Order());
+        Assert.Equal(before.Spending, (await s.Browser.SendOkAsync<PeriodSummaryResponse>(HttpMethod.Get, "/api/reports/summary?from=2027-01-01&to=2027-01-31")).Spending);
+    }
+
+    [Fact]
+    public async Task R58_marking_one_side_of_a_transfer_marks_both_and_reports_what_each_was()
+    {
+        var (s, card) = await CheckingAndCardAsync(Payment("out", 50m), OnCard("in", -50m));
+        await using var _ = s.App;
+        var paid = Assert.Single(await s.Browser.TransactionsAsync(s.AccountId), t => t.TransferAccountId != null);
+        Assert.Equal(ReviewStatus.Unreviewed, paid.Review);
+
+        var receipt = await s.Browser.SendOkAsync<ReviewResponse>(HttpMethod.Post, "/api/transactions/review", new ReviewRequest([paid.Id], ReviewStatus.Reviewed));
+
+        Assert.Equal(ReviewStatus.Reviewed, Assert.Single(await s.Browser.TransactionsAsync(card), t => t.TransferAccountId != null).Review);
+        var was = Assert.Single(receipt.Previous);
+        Assert.Equal((ReviewStatus.Unreviewed, 2), (was.Status, was.Ids.Count));
+    }
+
+    [Fact]
+    public async Task R58_a_reviewed_payment_stays_reviewed_when_its_other_side_arrives()
+    {
+        var (s, card) = await CheckingAndCardAsync(Payment("out", 50m));
+        await using var _ = s.App;
+        var paid = Assert.Single(await s.Browser.TransactionsAsync(s.AccountId), t => t.BankName != null);
+        await s.Browser.SendOkAsync<ReviewResponse>(HttpMethod.Post, "/api/transactions/review", new ReviewRequest([paid.Id], ReviewStatus.Reviewed));
+
+        s.Plaid.Next([OnCard("in", -50m)]);
+        await SyncAsync(s);
+
+        Assert.Equal((s.AccountId, ReviewStatus.Reviewed),
+            (await s.Browser.TransactionsAsync(card)).Where(t => t.BankName != null).Select(t => (t.TransferAccountId!.Value, t.Review)).Single());
+    }
+
+    [Fact]
+    public async Task R58_your_own_entries_are_reviewed_and_every_match_can_be_ticked()
+    {
+        var api = await fixture.CreateSignedInBrowserAsync();
+        var account = await api.CreateAccountAsync();
+        var misc = (await api.CategoryAsync("Misc")).Id;
+        foreach (var amount in new[] { -1m, -2m })
+            await api.CreateTransactionAsync(new(Guid.NewGuid(), account.Id, new DateOnly(2027, 1, 7), amount, null, null, null, null, [new(misc, amount)]));
+
+        var ids = await api.SendOkAsync<List<Guid>>(HttpMethod.Get, $"/api/transactions/search/ids?accountId={account.Id}&categoryId={misc}&review=Reviewed");
+        Assert.Equal(2, ids.Count);
+
+        await api.SendRefusedAsync(HttpMethod.Post, "/api/transactions/review", new ReviewRequest([], ReviewStatus.Skipped), "ids");
     }
 
     [Fact]

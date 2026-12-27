@@ -5,7 +5,7 @@ import { api } from '../../app/apiClient'
 import { useToast } from '../../design/useToast'
 import { checked, RefusedError } from '../ledger/apiResult'
 import { ledgerKeys } from '../ledger/useLedger'
-import { rowKey, type Transaction } from './useTransactions'
+import { rowKey, type ReviewStatus, type Transaction } from './useTransactions'
 
 type EntryBody = components['schemas']['UpdateTransactionRequest']
 type TransferBody = components['schemas']['UpdateTransferRequest']
@@ -204,6 +204,20 @@ export function useTransactionEdits() {
       toast(message, () => void attempt(async () => void (await putTransfer(t, undo))))
     })
 
+  const postReview = async (ids: string[], status: ReviewStatus) => {
+    try {
+      return checked(await api.POST('/api/transactions/review', { body: { ids, status } })).previous
+    } finally {
+      refresh()
+    }
+  }
+  /** Marks transactions reviewed, unreviewed or skipped; with no message it goes along with another save */
+  const review = (ids: string[], status: ReviewStatus, message?: string) =>
+    attempt(async () => {
+      const previous = await postReview(ids, status)
+      if (message) toast(message, () => void attempt(async () => { for (const p of previous) await postReview(p.ids, p.status) }))
+    })
+
   /** A drag and drop; Undo puts it back where it was, on its old day */
   const move = (t: Transaction, body: MoveBody, message: string) =>
     attempt(async () => {
@@ -234,7 +248,7 @@ export function useTransactionEdits() {
       )
     })
 
-  return { changeEntry, changeTransfer, move, remove, problem, dismiss: () => setProblem(null) }
+  return { changeEntry, changeTransfer, move, remove, review, problem, dismiss: () => setProblem(null) }
 }
 
 export type TransactionEdits = ReturnType<typeof useTransactionEdits>

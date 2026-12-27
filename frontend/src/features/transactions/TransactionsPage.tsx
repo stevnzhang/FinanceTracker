@@ -22,15 +22,18 @@ import { useRowDrag, type DragDay, type DropTarget, type MoveBody } from './useR
 import { useTransactionEdits } from './useTransactionEdits'
 import {
   byDay,
+  fetchShownIds,
   rowKey,
   useTransactionFilters,
   useTransactionList,
+  type ReviewStatus,
   type SortOrder,
   type Transaction,
 } from './useTransactions'
 import { iconOf } from '../../design/icons'
 import { FilterBar } from './FilterBar'
 import { PendingCharges } from './PendingCharges'
+import { ReviewBar } from './ReviewBar'
 import { ListSkeleton, MoreRows, ProblemLine, Summary } from './TransactionListParts'
 import { PhoneHeader, SearchBox } from './TransactionSearch'
 
@@ -68,6 +71,23 @@ export function TransactionsPage() {
   const [editing, setEditing] = useState<Transaction | null>(null)
   // split counts each Split… from a row, so the panel starts again with the editor open
   const [opened, setOpened] = useState<{ key: string; split: number } | null>(null)
+  // Ticks belong to the filters they were made under, so what a bar marks is always what was on screen
+  const shownBy = JSON.stringify(filters)
+  const [selection, setSelection] = useState<{ under: string; ids: Set<string> }>({ under: '', ids: new Set() })
+  const ticked = selection.under === shownBy ? selection.ids : new Set<string>()
+  const [marking, setMarking] = useState(false)
+  const setTicked = (ids: Iterable<string>) => setSelection({ under: shownBy, ids: new Set(ids) })
+  const tickOf = (t: Transaction) => ({
+    on: ticked.has(t.id),
+    any: ticked.size > 0,
+    onChange: (on: boolean) => setTicked(on ? [...ticked, t.id] : [...ticked].filter((id) => id !== t.id)),
+  })
+  const mark = async (status: ReviewStatus) => {
+    setMarking(true)
+    const what = { Reviewed: 'reviewed', Unreviewed: 'unreviewed', Skipped: 'skipped' }[status]
+    if (await edits.review([...ticked], status, `Marked ${ticked.size.toLocaleString('en-US')} ${what}`)) setTicked([])
+    setMarking(false)
+  }
   const detailsKey = opened?.key ?? null
   const openDetails = (t: Transaction, startSplit = false) =>
     setOpened((was) => {
@@ -113,7 +133,7 @@ export function TransactionsPage() {
   const amountSort = sort === 'high' ? 'desc' : sort === 'low' ? 'asc' : null
   const accountChosen = filters.account !== null
 
-  const clear = () => set({ month: null, type: null, account: null, category: null })
+  const clear = () => set({ month: null, type: null, account: null, category: null, review: null })
   const onSearch = (q: string) => set({ q }, true)
   const ready = list.data && names
   const blank = ready && !list.isPlaceholderData && items.length === 0 && !narrowed && !filters.q.trim()
@@ -131,6 +151,12 @@ export function TransactionsPage() {
       void edits.move(t, move, date === t.date ? `Moved ${label}` : `Moved ${label} to ${entryDate(date, today)}`)
     },
   })
+  const tickAll = async (on: boolean) => {
+    if (!on) return setTicked([])
+    const loaded = items.map((t) => t.id)
+    // Offline, only the rows loaded so far are ticked, and the bar says how many
+    setTicked(list.hasNextPage ? await fetchShownIds(filters).catch(() => loaded) : loaded)
+  }
   // The panel follows the row in the list, so it closes when the row is deleted or filtered out
   const detailed = desktop && detailsKey ? items.find((t) => rowKey(t) === detailsKey) : undefined
   const narrow = !!detailed
@@ -243,6 +269,7 @@ export function TransactionsPage() {
             editor={editor}
             details={details(t)}
             narrow={narrow}
+            tick={tickOf(t)}
           />
         ))}
       </div>
@@ -267,6 +294,7 @@ export function TransactionsPage() {
                 details={drag.dragging ? undefined : details(entry.t)}
                 narrow={narrow}
                 dragKey={rowKey(entry.t)}
+                tick={drag.dragging ? undefined : tickOf(entry.t)}
                 grip={drag.grip(entry.t)}
                 hidden={entry.hidden}
               />
@@ -300,7 +328,7 @@ export function TransactionsPage() {
           aria-busy={list.isFetching}
           className={'min-w-0 flex-1 rounded-lg border border-border bg-surface transition-opacity ' + dimmed}
         >
-          <TransactionTableHeader amountSort={amountSort} onSortAmount={() => set({ sort: NEXT_SORT[sort] })} narrow={narrow} />
+          <TransactionTableHeader amountSort={amountSort} onSortAmount={() => set({ sort: NEXT_SORT[sort] })} narrow={narrow} tickAll={items.length ? { on: items.every((t) => ticked.has(t.id)), onChange: tickAll } : undefined} />
           {ready && !amountSort && <PendingCharges filters={filters} narrow={narrow} />}
           {body}
           {more}
@@ -316,6 +344,7 @@ export function TransactionsPage() {
           />
         )}
       </div>
+      {ticked.size > 0 && <ReviewBar count={ticked.size} busy={marking} onMark={(status) => void mark(status)} onClear={() => setTicked([])} />}
       <p aria-live="assertive" className="sr-only">
         {status}
       </p>

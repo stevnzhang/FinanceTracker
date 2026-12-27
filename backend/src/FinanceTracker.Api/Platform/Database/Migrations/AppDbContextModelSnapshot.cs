@@ -669,6 +669,11 @@ namespace FinanceTracker.Api.Platform.Database.Migrations
                     b.Property<Guid?>("PayeeId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Review")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
                     b.Property<Guid?>("TransferAccountId")
                         .HasColumnType("uuid");
 
@@ -697,6 +702,8 @@ namespace FinanceTracker.Api.Platform.Database.Migrations
                             t.HasCheckConstraint("CK_Transactions_OriginalAmount", "(\"OriginalAmount\" IS NULL) = (\"OriginalCurrency\" IS NULL)");
 
                             t.HasCheckConstraint("CK_Transactions_OriginalCurrency", "\"OriginalCurrency\" ~ '^[A-Z]{3}$'");
+
+                            t.HasCheckConstraint("CK_Transactions_Review", "\"Review\" IN ('Unreviewed', 'Reviewed', 'Skipped')");
 
                             t.HasCheckConstraint("CK_Transactions_Transfer", "(\"TransferGroupId\" IS NULL) = (\"TransferAccountId\" IS NULL)");
 

@@ -25,6 +25,7 @@ import { TransferFields } from '../quick-add/TransferFields'
 import { payeeNamed, useAccountChoices } from '../quick-add/useQuickAddData'
 import { rowLabel } from './rowText'
 import { linesOf, requestLines, sameLines, splitProblem, startSplit, toCents, type SplitLine } from './split'
+import { ReviewedBox } from './ReviewedBox'
 import { SplitEditor } from './SplitEditor'
 import { TransactionHistory } from './TransactionHistory'
 import type { RowNames } from './TransactionRow'
@@ -63,6 +64,7 @@ export function EditTransaction({ transaction: t, names, edits, onClose }: EditT
   const [toId, setToId] = useState(sides?.toAccountId ?? '')
   const [date, setDate] = useState(t.date)
   const [note, setNote] = useState(t.notes ?? '')
+  const [reviewed, setReviewed] = useState(t.review === 'Reviewed')
   const [busy, setBusy] = useState(false)
   const [picking, setPicking] = useState(false)
 
@@ -130,11 +132,13 @@ export function EditTransaction({ transaction: t, names, edits, onClose }: EditT
       if (notes !== t.notes) change.notes = notes
       if (Object.keys(change).length) saving = edits.changeEntry(t, change, `Saved ${name} ${moneyText(signed, { signed: true })}`)
     }
-    if (!saving) return onClose()
+    const marked = reviewed !== (t.review === 'Reviewed')
+    if (!saving && !marked) return onClose()
     setBusy(true)
-    const saved = await saving
+    const saved = !saving || (await saving)
+    const noted = !saved || !marked || (await edits.review([t.id], reviewed ? 'Reviewed' : 'Unreviewed', saving ? undefined : `Saved ${rowLabel(t, names)}`))
     setBusy(false)
-    if (saved) onClose()
+    if (saved && noted) onClose()
   }
 
   const remove = async () => {
@@ -308,6 +312,7 @@ export function EditTransaction({ transaction: t, names, edits, onClose }: EditT
           <span className={FORM_ROW_LABEL}>Notes</span>
           <Input quiet value={note} onChange={(e) => setNote(e.target.value)} placeholder="Optional" />
         </label>
+        <ReviewedBox status={t.review} checked={reviewed} onChange={setReviewed} className="min-h-14! px-4" />
       </div>
 
       {edits.problem && (

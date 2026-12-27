@@ -129,7 +129,7 @@ Canceling subscriptions, bill negotiation, its savings accounts, credit score, t
 |---|---|---|---|
 | When a charge counts | Nothing found that waits for review | Right away; possible repeats, unnamed transfers and uncategorized money in wait (R51) | Built (D289) |
 | Account balance | The bank's number | The bank's number (R52) | Built (D288) |
-| Review | Noteworthy cards, then the rest | Inbox | Decided: cards from Home (D290) |
+| Review | Noteworthy cards, then the rest | Inbox for what is missing; Review status and filter in Transactions (R58) | Filter built (D299); cards from Home next (D290) |
 | Amount and date | No editing seen | Locked on bank charges (R54) | Built (D291) |
 | Pending charges | May not appear | Top of Transactions, not counted (R47) | Built (D292) |
 | Bank removes a charge | Not documented | Goes by itself (R48) | Built (D292) |

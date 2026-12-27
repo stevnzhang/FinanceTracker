@@ -64,6 +64,8 @@ public sealed partial class LedgerInbox
                 payee.Restore();
             if (payee.IsArchived)
                 throw new LedgerRuleException("payeeName", "Pick an active payee");
+            if (!automatic)
+                transaction.Mark(ReviewStatus.Reviewed);
             if (other is null)
             {
                 transaction.CheckCurrentAccount(accounts[transaction.AccountId]);
@@ -130,6 +132,11 @@ public sealed partial class LedgerInbox
         if (paired is not null)
         {
             paired.JoinTransfer(other, own, groupId, transferCategory);
+            // Both sides are one row in the list, so a side you already looked at settles the other
+            if (transaction.Review == ReviewStatus.Unreviewed)
+                transaction.Mark(paired.Review);
+            else
+                paired.Mark(transaction.Review);
             if (paired.Notes is null)
                 paired.SetReviewNotes(transaction.Notes);
             pairedWith[paired.Id] = own.Id;
@@ -139,6 +146,7 @@ public sealed partial class LedgerInbox
         var leg = Transaction.NewTransferLeg(groupId);
         leg.SetTransferLeg(other, own, transaction.Date, -transaction.Amount, transaction.Notes, transferCategory,
             await LedgerQueries.NextDayOrderWithPendingAsync(db, transaction.Date));
+        leg.Mark(transaction.Review);
         db.Add(leg);
         return new ConfirmedTransfer(transaction.Id, leg.Id, true);
     }

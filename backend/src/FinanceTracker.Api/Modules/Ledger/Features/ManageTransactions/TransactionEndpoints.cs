@@ -11,11 +11,11 @@ public sealed record LineResponse(Guid Id, Guid? CategoryId, decimal Amount);
 /// <summary>BankName is set on a connected bank's own charge, whose amount and date can't be changed</summary>
 public sealed record TransactionResponse(
     Guid Id, Guid AccountId, DateOnly Date, decimal Amount, Guid? PayeeId, string? Notes, decimal? OriginalAmount, string? OriginalCurrency,
-    int DayOrder, Guid? TransferGroupId, Guid? TransferAccountId, List<LineResponse> Lines, string? BankName = null)
+    int DayOrder, Guid? TransferGroupId, Guid? TransferAccountId, List<LineResponse> Lines, ReviewStatus Review, string? BankName = null)
 {
     public static TransactionResponse From(Transaction t) =>
         new(t.Id, t.AccountId, t.Date, t.Amount, t.PayeeId, t.Notes, t.OriginalAmount, t.OriginalCurrency,
-            t.DayOrder, t.TransferGroupId, t.TransferAccountId, t.Lines.Select(l => new LineResponse(l.Id, l.CategoryId, l.Amount)).ToList(), t.BankName);
+            t.DayOrder, t.TransferGroupId, t.TransferAccountId, t.Lines.Select(l => new LineResponse(l.Id, l.CategoryId, l.Amount)).ToList(), t.Review, t.BankName);
 }
 
 public sealed record CreateTransactionRequest(
@@ -35,14 +35,24 @@ public sealed record MoveTransactionRequest(Guid? BeforeId, Guid? AfterId, DateO
 /// <summary>The day it landed on, in its new order, and the move that puts it back where it was</summary>
 public sealed record MoveTransactionResponse(List<TransactionResponse> Day, MoveTransactionRequest Undo);
 
+public sealed record ReviewRequest(List<Guid> Ids, ReviewStatus Status);
+
+/// <summary>The transactions that changed, by the status they had, so an undo can send them back</summary>
+public sealed record ReviewResponse(List<PreviousReview> Previous);
+
+public sealed record PreviousReview(ReviewStatus Status, List<Guid> Ids);
+
 public static class TransactionEndpoints
 {
+    private const int MaxReview = 20_000;
+
     public static void MapTransactionEndpoints(this IEndpointRouteBuilder api)
     {
         var transactions = api.MapGroup("/transactions").WithTags("Transactions");
         transactions.MapGet("", ListTransactions).WithName("ListTransactions");
         transactions.MapGet("/{id:guid}", GetTransaction).WithName("GetTransaction");
         transactions.MapPost("", CreateTransaction).WithName("CreateTransaction");
+        transactions.MapPost("/review", ReviewTransactions).WithName("ReviewTransactions");
         transactions.MapPut("/{id:guid}", UpdateTransaction).WithName("UpdateTransaction");
         transactions.MapDelete("/{id:guid}", DeleteTransaction).WithName("DeleteTransaction");
         transactions.MapPost("/{id:guid}/restore", RestoreTransaction).WithName("RestoreTransaction");
@@ -104,6 +114,24 @@ public static class TransactionEndpoints
             await merges.RememberAsync(transaction, payeeBefore, categoryBefore, categories, ct);
         await db.SaveChangesAsync();
         return TypedResults.Ok(TransactionResponse.From(transaction));
+    }
+
+    /// <summary>Marks transactions reviewed, unreviewed or skipped; a transfer's two sides are marked together</summary>
+    private static async Task<Ok<ReviewResponse>> ReviewTransactions(ReviewRequest request, AppDbContext db)
+    {
+        if (request.Ids is not { Count: > 0 and <= MaxReview } ids)
+            throw new LedgerRuleException("ids", $"Choose 1 to {MaxReview} transactions");
+
+        var chosen = db.Set<Transaction>().Where(t => ids.Contains(t.Id));
+        var changing = await db.Set<Transaction>()
+            .Where(t => !t.IsWaiting && t.Review != request.Status)
+            .Where(t => ids.Contains(t.Id) || (t.TransferGroupId != null && chosen.Any(c => c.TransferGroupId == t.TransferGroupId)))
+            .ToListAsync();
+        var previous = changing.GroupBy(t => t.Review).Select(g => new PreviousReview(g.Key, g.Select(t => t.Id).ToList())).ToList();
+        foreach (var transaction in changing)
+            transaction.Mark(request.Status);
+        await db.SaveChangesAsync();
+        return TypedResults.Ok(new ReviewResponse(previous));
     }
 
     private static async Task<Results<NoContent, NotFound>> DeleteTransaction(Guid id, AppDbContext db, TimeProvider clock)
