@@ -339,10 +339,9 @@ namespace FinanceTracker.Api.Platform.Database.Migrations
                     b.Property<int>("Line")
                         .HasColumnType("integer");
 
-                    b.Property<bool>("NeedsReview")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false);
+                    b.Property<string>("MerchantName")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
 
                     b.Property<string>("Outcome")
                         .IsRequired()

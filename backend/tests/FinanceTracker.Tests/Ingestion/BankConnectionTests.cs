@@ -6,6 +6,7 @@ using System.Text.Json;
 using FinanceTracker.Api.Modules.Ingestion.Domain;
 using FinanceTracker.Api.Modules.Ingestion.Features.BankConnections;
 using FinanceTracker.Api.Modules.Ingestion.Features.Inbox;
+using FinanceTracker.Api.Modules.Ledger.Features.ManageTransactions;
 using FinanceTracker.Tests.Ledger;
 using FinanceTracker.Tests.Platform;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -174,7 +175,14 @@ public class BankConnectionTests(ApiFixture fixture)
     private static async Task<BankInboxResponse> BankInboxAsync(Setup s) =>
         (await s.Browser.GetFromJsonAsync<BankInboxResponse>("/api/bank-connections/inbox", LedgerApi.Json))!;
 
-    private static async Task<ToReview> CountedAsync(Setup s) => Assert.Single((await BankInboxAsync(s)).Review);
+    private static async Task<List<InboxItem>> ItemsAsync(Setup s)
+    {
+        var inbox = await WaitingAsync(s);
+        return [.. inbox.NeedsYou, .. inbox.LooksRight];
+    }
+
+    private static async Task ConfirmAsync(HttpClient browser, InboxItem item, Guid categoryId) =>
+        (await browser.PostAsJsonAsync("/api/inbox/confirm", new ConfirmRequest([new(item.TransactionId, item.PayeeName, categoryId)]))).EnsureSuccessStatusCode();
 
     private static object Checking(decimal balance, string mask = "4411") => new
     {
@@ -196,6 +204,8 @@ public class BankConnectionTests(ApiFixture fixture)
 
         var bank = (await ListAsync(browser)).Connections.Single();
         var accountId = Assert.Single(bank.Accounts).AccountId!.Value;
+        var waiting = (await browser.GetFromJsonAsync<InboxResponse>("/api/inbox", LedgerApi.Json))!;
+        await ConfirmAsync(browser, Assert.Single(waiting.NeedsYou), (await browser.CategoryAsync("Misc")).Id);
         Assert.Equal(100m, await BalanceAsync(browser, accountId));
     }
 
@@ -213,23 +223,22 @@ public class BankConnectionTests(ApiFixture fixture)
         (await browser.PostAsJsonAsync("/api/bank-connections", new ConnectBankRequest("public-1", "Chase"))).EnsureSuccessStatusCode();
 
         Assert.Equal(mine.Id, (await ListAsync(browser)).Connections.Single().Accounts.Single().AccountId);
-        var review = (await browser.GetFromJsonAsync<BankInboxResponse>("/api/bank-connections/inbox", LedgerApi.Json))!.Review;
-        Assert.Equal(-8m, Assert.Single(review).Amount);
+        var waiting = (await browser.GetFromJsonAsync<InboxResponse>("/api/inbox", LedgerApi.Json))!;
+        Assert.Equal(-8m, Assert.Single(waiting.NeedsYou).Amount);
     }
 
     [Fact]
-    public async Task R51_a_charge_counts_at_once_but_money_moved_or_coming_in_waits()
+    public async Task R51_a_synced_charge_waits_in_the_inbox_until_confirmed()
     {
-        var s = await MatchedAsync(
-            FakePlaid.Charge("coffee", 6.50m),
-            FakePlaid.Charge("zelle", 20m, text: "ZELLE PAYMENT TO SAM"),
-            FakePlaid.Charge("pay", -50m, text: "ACME PAYROLL"));
+        var s = await MatchedAsync(FakePlaid.Charge("coffee", 6.50m));
         await using var _ = s.App;
 
-        var counted = await CountedAsync(s);
-        Assert.Equal((-6.50m, "Misc"), (counted.Amount, counted.CategoryName));
-        Assert.Contains(await s.Browser.TransactionsAsync(s.AccountId), t => t.Id == counted.TransactionId);
-        Assert.Equal(2, (await WaitingAsync(s)).NeedsYou.Count);
+        var item = Assert.Single(await ItemsAsync(s));
+        Assert.Equal((-6.50m, (Guid?)null), (item.Amount, item.CategoryId));
+        Assert.DoesNotContain(await s.Browser.TransactionsAsync(s.AccountId), t => t.Id == item.TransactionId);
+
+        await ConfirmAsync(s.Browser, item, (await s.Browser.CategoryAsync("Misc")).Id);
+        Assert.Contains(await s.Browser.TransactionsAsync(s.AccountId), t => t.Id == item.TransactionId);
     }
 
     [Fact]
@@ -237,30 +246,15 @@ public class BankConnectionTests(ApiFixture fixture)
     {
         var s = await MatchedAsync(FakePlaid.Charge("sb-1", 6.50m, text: "PURCHASE-SIG STARBUCKS 7653 ODESSA", merchant: "Starbucks"));
         await using var _ = s.App;
-        var first = await CountedAsync(s);
+        var first = Assert.Single(await ItemsAsync(s));
         Assert.Equal("Starbucks", first.PayeeName);
 
-        (await s.Browser.PostAsJsonAsync($"/api/bank-connections/review/{first.TransactionId}", new ReviewRequest(null))).EnsureSuccessStatusCode();
+        await ConfirmAsync(s.Browser, first, (await s.Browser.CategoryAsync("Misc")).Id);
         s.Plaid.Next([FakePlaid.Charge("sb-2", 7m, text: "DEBIT CARD W D STARBUCKS 0021", merchant: "Starbucks")]);
         await SyncAsync(s);
 
-        Assert.Equal("Starbucks", (await CountedAsync(s)).PayeeName);
-    }
-
-    [Fact]
-    public async Task R51_changing_the_category_while_reviewing_teaches_the_payee()
-    {
-        var s = await MatchedAsync(FakePlaid.Charge("coffee-1", 6.50m));
-        await using var _ = s.App;
-        var dining = (await s.Browser.CategoryAsync("Restaurants")).Id;
-        var first = await CountedAsync(s);
-
-        (await s.Browser.PostAsJsonAsync($"/api/bank-connections/review/{first.TransactionId}", new ReviewRequest(dining))).EnsureSuccessStatusCode();
-        Assert.Empty((await BankInboxAsync(s)).Review);
-        s.Plaid.Next([FakePlaid.Charge("coffee-2", 7m)]);
-        await SyncAsync(s);
-
-        Assert.Equal(dining, (await CountedAsync(s)).CategoryId);
+        var second = Assert.Single(await ItemsAsync(s));
+        Assert.Equal(("Starbucks", (Guid?)(await s.Browser.CategoryAsync("Misc")).Id), (second.PayeeName, second.CategoryId));
     }
 
     [Fact]
@@ -271,14 +265,14 @@ public class BankConnectionTests(ApiFixture fixture)
 
         var pending = Assert.Single((await BankInboxAsync(s)).Pending);
         Assert.Equal(-6.50m, pending.Amount);
-        Assert.Empty((await WaitingAsync(s)).NeedsYou);
+        Assert.Empty(await ItemsAsync(s));
         Assert.Empty(await s.Browser.TransactionsAsync(s.AccountId).ContinueWith(t => t.Result.Where(x => x.Amount == -6.50m).ToList()));
 
         s.Plaid.Next(added: [FakePlaid.Charge("posted-1", 7.00m)], removed: ["pending-1"]);
         await SyncAsync(s);
 
         Assert.Empty((await BankInboxAsync(s)).Pending);
-        Assert.Equal(-7.00m, Assert.Single((await BankInboxAsync(s)).Review).Amount);
+        Assert.Equal(-7.00m, Assert.Single(await ItemsAsync(s)).Amount);
     }
 
     [Fact]
@@ -291,7 +285,7 @@ public class BankConnectionTests(ApiFixture fixture)
 
         await SyncAsync(s);
 
-        var items = (await BankInboxAsync(s)).Review;
+        var items = await ItemsAsync(s);
         Assert.Equal(2, items.Count);
         Assert.All(items, i => Assert.Equal((new DateOnly(2027, 1, 3), -6.50m, "BLUE BOTTLE COFFEE"), (i.Date, i.Amount, i.Description)));
     }
@@ -302,7 +296,7 @@ public class BankConnectionTests(ApiFixture fixture)
         var s = await MatchedAsync(FakePlaid.Charge("coffee-1", 6.500000000000001m), FakePlaid.Charge("coffee-2", 7.255m, pending: true));
         await using var _ = s.App;
 
-        Assert.Equal(-6.50m, (await CountedAsync(s)).Amount);
+        Assert.Equal(-6.50m, Assert.Single(await ItemsAsync(s)).Amount);
         Assert.Equal(-7.26m, Assert.Single((await BankInboxAsync(s)).Pending).Amount);
     }
 
@@ -311,7 +305,7 @@ public class BankConnectionTests(ApiFixture fixture)
     {
         var s = await MatchedAsync(FakePlaid.Charge("coffee-1", 6.50m));
         await using var _ = s.App;
-        await CountedAsync(s);
+        await ConfirmAsync(s.Browser, Assert.Single(await ItemsAsync(s)), (await s.Browser.CategoryAsync("Misc")).Id);
 
         s.Plaid.Next(modified: [FakePlaid.Charge("coffee-1", 8.00m)]);
         await SyncAsync(s);
@@ -339,7 +333,8 @@ public class BankConnectionTests(ApiFixture fixture)
     {
         var s = await MatchedAsync(FakePlaid.Charge("coffee-1", 6.50m));
         await using var _ = s.App;
-        var item = await CountedAsync(s);
+        var item = Assert.Single(await ItemsAsync(s));
+        await ConfirmAsync(s.Browser, item, (await s.Browser.CategoryAsync("Misc")).Id);
 
         s.Plaid.Next(removed: ["coffee-1"]);
         await SyncAsync(s);

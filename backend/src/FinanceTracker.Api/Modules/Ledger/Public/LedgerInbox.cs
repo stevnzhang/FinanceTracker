@@ -17,7 +17,7 @@ public sealed record WaitingTransaction(Guid Id, Guid AccountId, string AccountN
 
 /// <summary>A few words about a transaction, to show next to one waiting</summary>
 public sealed record TransactionSummary(
-    Guid Id, DateOnly Date, string AccountName, string? PayeeName, string? CategoryName, bool IsWaiting, decimal Amount, Guid? CategoryId);
+    Guid Id, DateOnly Date, string AccountName, string? PayeeName, string? CategoryName, bool IsWaiting);
 
 /// <summary>One import being reviewed, with a category or with an account it is a transfer to or from; the bank name is what the payee learns, unless the line teaches nothing</summary>
 public sealed record ConfirmLine(Guid TransactionId, string PayeeName, Guid? CategoryId, string BankName, Guid? TransferAccountId = null, bool Teaches = true, string? Notes = null);
@@ -83,23 +83,7 @@ public sealed partial class LedgerInbox(AppDbContext db)
             t.Id, t.Date, accounts.GetValueOrDefault(t.AccountId, ""),
             t.PayeeId is { } payee ? payees.GetValueOrDefault(payee) : null,
             t.Lines.FirstOrDefault()?.CategoryId is { } category ? categories.GetValueOrDefault(category) : null,
-            t.IsWaiting, t.Amount, t.Lines.FirstOrDefault()?.CategoryId)).ToList();
-    }
-
-    /// <summary>
-    /// You looked at a transaction that already counts and kept or changed its category: its payee learns it, as confirming an import does.
-    /// A transfer or a split is left as it is
-    /// </summary>
-    public async Task ReviewAsync(Guid transactionId, Guid? categoryId, string bankName, DateTimeOffset now, CancellationToken ct)
-    {
-        var transaction = await db.Set<Transaction>().Include(t => t.AllLines).SingleOrDefaultAsync(t => t.Id == transactionId, ct);
-        if (transaction is null || transaction.IsWaiting || transaction.IsTransfer || transaction.Lines.Count() != 1 || transaction.PayeeId is not { } payeeId)
-            return;
-        var payee = await db.Set<Payee>().SingleAsync(p => p.Id == payeeId, ct);
-        var category = categoryId ?? transaction.Lines.Single().CategoryId;
-        var notes = transaction.Notes;
-        transaction.Unconfirm();
-        await ConfirmAsync([new ConfirmLine(transactionId, payee.Name, category, bankName, Notes: notes)], now, ct);
+            t.IsWaiting)).ToList();
     }
 
     internal static string CleanBankName(string? name)

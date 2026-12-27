@@ -11,12 +11,10 @@ public sealed class PlaidException(string message, string? code = null) : Except
 
 public sealed record PlaidBalances(decimal? Current);
 public sealed record PlaidAccount(string AccountId, string Name, string? Mask, string? Type = null, string? Subtype = null, PlaidBalances? Balances = null);
-public sealed record PlaidCategory(string? Primary);
-
 /// <summary>Plaid's amounts are positive for money out</summary>
 public sealed record PlaidTransaction(
     string TransactionId, string AccountId, decimal Amount, DateOnly Date, DateOnly? AuthorizedDate,
-    string Name, string? OriginalDescription, bool Pending, PlaidCategory? PersonalFinanceCategory = null, string? MerchantName = null);
+    string Name, string? OriginalDescription, bool Pending, string? MerchantName = null);
 
 public sealed record PlaidRemoved(string TransactionId);
 

@@ -136,6 +136,9 @@ internal sealed partial class BankSync(
     private static DateOnly DateOf(PlaidTransaction t) => t.AuthorizedDate ?? t.Date;
     private static string DescriptionOf(PlaidTransaction t) => Descriptions.Repair(string.IsNullOrWhiteSpace(t.OriginalDescription) ? t.Name : t.OriginalDescription);
 
+    private static string? MerchantOf(PlaidTransaction t) =>
+        t.MerchantName?.Trim() is { Length: > 0 } name ? name[..Math.Min(name.Length, Matching.MaxPayeeNameLength)].TrimEnd() : null;
+
     /// <summary>A pending charge that is gone just goes; a posted one goes too if still waiting, and is asked about if you confirmed it</summary>
     private async Task RemoveAsync(List<string> externalIds, CancellationToken ct)
     {
@@ -197,7 +200,7 @@ internal sealed partial class BankSync(
         {
             var account = targets[group.Key].Account;
             var rows = group.OrderByDescending(DateOf)
-                .Select((t, i) => (t.TransactionId, Row: new ParsedRow(i + 1, DateOf(t), -t.Amount, DescriptionOf(t), System.Text.Json.JsonSerializer.Serialize(t))))
+                .Select((t, i) => (t.TransactionId, Merchant: MerchantOf(t), Row: new ParsedRow(i + 1, DateOf(t), -t.Amount, DescriptionOf(t), System.Text.Json.JsonSerializer.Serialize(t))))
                 .ToList();
             // Only file imports are compared by text; synced rows have the bank's own ids, so two identical coffees both count
             var earlier = await db.Set<ImportRecord>()
@@ -206,15 +209,13 @@ internal sealed partial class BankSync(
                 .Select(r => new EarlierRecord(r.Id, r.Date, r.Amount, r.CleanedDescription))
                 .ToListAsync(ct);
             var planned = ImportPlanner.Classify(rows.Select(r => r.Row).ToList(), earlier)
-                .Select((p, i) => p with { ExternalId = rows[i].TransactionId }).ToList();
+                .Select((p, i) => p with { ExternalId = rows[i].TransactionId, MerchantName = rows[i].Merchant }).ToList();
             var plan = new FilePlan($"{connection.InstitutionName} sync", ImportFileStatus.Ready, null, account, null, null, null, false, planned);
 
             var batch = new ImportBatch { Id = Guid.CreateVersion7(), AccountId = account.Id, FileName = plan.FileName, RowCount = planned.Count };
             db.ChangeSource = $"Import:{batch.Id}";
             var intoEntries = await ImportEndpoints.EntriesToMergeAsync([plan], finder, ct);
             await ImportEndpoints.AddBatchAsync(plan, batch, intoEntries, ledger, merges, db, ct);
-            await db.SaveChangesAsync(ct);
-            await CountAsync(account.Id, batch.Id, group.ToList(), ct);
             await db.SaveChangesAsync(ct);
         }
     }

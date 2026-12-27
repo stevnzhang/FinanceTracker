@@ -155,6 +155,7 @@ public static class ImportEndpoints
         BankCategory = row.Row.BankCategory is { Length: > ImportRecord.MaxBankCategoryLength } c
             ? c[..ImportRecord.MaxBankCategoryLength] : row.Row.BankCategory,
         ExternalId = row.ExternalId,
+        MerchantName = row.MerchantName,
         Outcome = merge is null ? row.Outcome : ImportOutcome.Merged,
         TransactionId = merge?.EntryId ?? row.TransactionId,
         PreviousDate = merge?.PreviousDate,

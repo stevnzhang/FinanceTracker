@@ -88,7 +88,7 @@ public static partial class InboxEndpoints
     {
         var accountId = await db.Set<ImportBatch>().Where(b => b.Id == record.BatchId).Select(b => b.AccountId).SingleAsync(ct);
         var suggestion = Matching.Suggest(record.CleanedDescription, record.BankCategory, await inbox.PayeesAsync(ct), await inbox.CategoriesAsync(ct),
-            accountId, await inbox.ActiveAccountIdsAsync(ct));
+            accountId, await inbox.ActiveAccountIdsAsync(ct), record.MerchantName);
         var found = await finder.FindAsync([new RowToMatch(record.Id, accountId, record.Date, record.Amount, suggestion.PayeeId)], ct);
         return found[record.Id];
     }

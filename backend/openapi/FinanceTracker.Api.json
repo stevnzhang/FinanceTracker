@@ -3145,87 +3145,6 @@
         }
       }
     },
-    "/api/bank-connections/review/{transactionId}": {
-      "post": {
-        "tags": [
-          "Banks"
-        ],
-        "operationId": "ReviewBankTransaction",
-        "parameters": [
-          {
-            "name": "transactionId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ReviewRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
-                }
-              }
-            }
-          },
-          "204": {
-            "description": "No Content"
-          },
-          "404": {
-            "description": "Not Found"
-          }
-        }
-      }
-    },
-    "/api/bank-connections/review/{transactionId}/undo": {
-      "post": {
-        "tags": [
-          "Banks"
-        ],
-        "operationId": "UndoReviewBankTransaction",
-        "parameters": [
-          {
-            "name": "transactionId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
-                }
-              }
-            }
-          },
-          "204": {
-            "description": "No Content"
-          }
-        }
-      }
-    },
     "/api/bank-connections/notices/{transactionId}/keep": {
       "post": {
         "tags": [
@@ -3958,18 +3877,11 @@
       },
       "BankInboxResponse": {
         "required": [
-          "review",
           "pending",
           "notices"
         ],
         "type": "object",
         "properties": {
-          "review": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ToReview"
-            }
-          },
           "pending": {
             "type": "array",
             "items": {
@@ -5909,21 +5821,6 @@
           }
         }
       },
-      "ReviewRequest": {
-        "required": [
-          "categoryId"
-        ],
-        "type": "object",
-        "properties": {
-          "categoryId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "uuid"
-          }
-        }
-      },
       "SessionResponse": {
         "required": [
           "signedIn",
@@ -6005,55 +5902,6 @@
           "NewPayee",
           "None"
         ]
-      },
-      "ToReview": {
-        "required": [
-          "transactionId",
-          "date",
-          "amount",
-          "payeeName",
-          "categoryId",
-          "categoryName",
-          "description",
-          "accountName"
-        ],
-        "type": "object",
-        "properties": {
-          "transactionId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "date": {
-            "type": "string",
-            "format": "date"
-          },
-          "amount": {
-            "type": "number",
-            "format": "double"
-          },
-          "payeeName": {
-            "type": "string"
-          },
-          "categoryId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "uuid"
-          },
-          "categoryName": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "description": {
-            "type": "string"
-          },
-          "accountName": {
-            "type": "string"
-          }
-        }
       },
       "TrackedBy": {
         "enum": [

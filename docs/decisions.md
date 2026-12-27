@@ -270,9 +270,8 @@ Everything the owner has decided, so no session asks twice. **Search it (Grep fo
 - **D279** Pending charges are a read-only list at the bottom of the Inbox; you edit a charge after it posts (changes D276's "keeping edits"). *Much less to build, and no half-final transactions.*
 - **D280** Each bank account is matched by hand with one of your accounts and syncs nothing until then; changing a match reads the history again. A confirmed charge the bank removes keeps counting until you choose Keep or Delete (R48).
 - **D281** Connecting a bank sets its accounts up by itself (R50); no matching by hand is needed (changes D280). *Nothing to set up each time.*
-- **D282** Synced charges count at once and are checked afterwards on a swipe card at the top of the Inbox: left looks right, right opens the full Transaction screen, where Save marks it checked, with buttons for both and Skip (R51; changes D276 and D117 for synced rows). CSV imports still wait. *Like Rocket Money: less typing; a total can sit in the wrong category until checked.*
+- **D282** Synced charges wait in the Inbox like CSV imports, under Needs you and Looks right, and count once confirmed (R51). *Counting at once, checked on a swipe card and then in a separate list, was tried: both lost the quick category picks and picking several at once.*
 - **D283** A synced charge whose text matches no payee takes the bank's merchant name (R51). *The raw bank text made messy payees.*
-- **D284** A swiped review card flies off at once, with the next already under it, and saves behind it; a finger on the card never scrolls the page. *Waiting on the server felt rough, and a slanted swipe scrolled instead.*
 
 ### Platform as built
 - **D101** Backups daily at 1:00 PM, and at app start if the last is over 24 hours old; encrypted, kept 30 days, local folder only (off-PC copy: D179). *The PC is often off at night.*

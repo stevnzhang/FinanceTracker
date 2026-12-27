@@ -1028,38 +1028,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/bank-connections/review/{transactionId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["ReviewBankTransaction"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/bank-connections/review/{transactionId}/undo": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["UndoReviewBankTransaction"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/bank-connections/notices/{transactionId}/keep": {
         parameters: {
             query?: never;
@@ -1280,7 +1248,6 @@ export interface components {
             targets: components["schemas"]["BankTarget"][];
         };
         BankInboxResponse: {
-            review: components["schemas"]["ToReview"][];
             pending: components["schemas"]["PendingCharge"][];
             notices: components["schemas"]["BankNotice"][];
         };
@@ -1803,10 +1770,6 @@ export interface components {
             /** Format: date-time */
             removedAt: string;
         };
-        ReviewRequest: {
-            /** Format: uuid */
-            categoryId: null | string;
-        };
         SessionResponse: {
             signedIn: boolean;
             passwordSet: boolean;
@@ -1829,20 +1792,6 @@ export interface components {
         };
         /** @enum {unknown} */
         SuggestionReason: "UsualForPayee" | "FromBank" | "NewPayee" | "None";
-        ToReview: {
-            /** Format: uuid */
-            transactionId: string;
-            /** Format: date */
-            date: string;
-            /** Format: double */
-            amount: number;
-            payeeName: string;
-            /** Format: uuid */
-            categoryId: null | string;
-            categoryName: null | string;
-            description: string;
-            accountName: string;
-        };
         /** @enum {unknown} */
         TrackedBy: "Transactions" | "Balance";
         TransactionPage: {
@@ -4627,75 +4576,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["BankInboxResponse"];
                 };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
-                };
-            };
-        };
-    };
-    ReviewBankTransaction: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                transactionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ReviewRequest"];
-            };
-        };
-        responses: {
-            /** @description No Content */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    UndoReviewBankTransaction: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                transactionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description No Content */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
             /** @description Bad Request */
             400: {

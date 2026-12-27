@@ -45,7 +45,7 @@ internal sealed class ImportRecordTable : IEntityTypeConfiguration<ImportRecord>
         record.HasOne<ImportBatch>().WithMany().HasForeignKey(r => r.BatchId).OnDelete(DeleteBehavior.Restrict);
         record.HasOne<ImportRecord>().WithMany().HasForeignKey(r => r.DuplicateOfRecordId).OnDelete(DeleteBehavior.Restrict);
         record.Property(r => r.ExternalId).HasMaxLength(200);
-        record.Property(r => r.NeedsReview).HasDefaultValue(false);
+        record.Property(r => r.MerchantName).HasMaxLength(Matching.MaxPayeeNameLength);
         record.Property(r => r.BankNewAmount).HasPrecision(19, 4);
         record.HasIndex(r => r.ExternalId);
         record.StoreAsName(r => r.BankChange, nameof(ImportRecord.BankChange));

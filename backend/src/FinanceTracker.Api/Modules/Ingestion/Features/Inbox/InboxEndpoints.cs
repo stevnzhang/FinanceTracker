@@ -52,14 +52,14 @@ public static partial class InboxEndpoints
         {
             if (!records.TryGetValue(w.Id, out var record))
                 continue;
-            var s = Matching.Suggest(record.CleanedDescription, record.BankCategory, payees, categories, w.AccountId, accounts);
+            var s = Matching.Suggest(record.CleanedDescription, record.BankCategory, payees, categories, w.AccountId, accounts, record.MerchantName);
             var item = new InboxItem(w.Id, w.AccountId, w.AccountName, w.Date, w.Amount, record.Description,
                 s.PayeeId, s.PayeeName, s.IsNewPayee, s.CategoryId, s.TransferAccountId, s.Reason, w.Notes);
 
             var existing = record.Outcome == ImportOutcome.PossibleDuplicate && record.DuplicateOfRecordId is { } of
                 && earlier.TryGetValue(of, out var before) && before.TransactionId is { } id && described.TryGetValue(id, out var summary)
                     ? summary.IsWaiting
-                        ? new ExistingTransaction(Matching.Suggest(before.CleanedDescription, before.BankCategory, payees, categories, Guid.Empty, accounts).PayeeName,
+                        ? new ExistingTransaction(Matching.Suggest(before.CleanedDescription, before.BankCategory, payees, categories, Guid.Empty, accounts, before.MerchantName).PayeeName,
                             null, before.Description, summary.Date, summary.AccountName, true)
                         : new ExistingTransaction(summary.PayeeName, summary.CategoryName, before.Description, summary.Date, summary.AccountName, false)
                     : null;

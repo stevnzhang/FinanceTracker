@@ -9,7 +9,7 @@ namespace FinanceTracker.Api.Modules.Ingestion.Features.ImportFiles;
 /// <summary>A file as received; Problem is set when it can't be read at all</summary>
 internal sealed record UploadedFile(string FileName, string? Text, string? Problem);
 
-internal sealed record PlannedRow(Guid RecordId, ParsedRow Row, string Cleaned, ImportOutcome Outcome, Guid? DuplicateOfRecordId, string? ExternalId = null)
+internal sealed record PlannedRow(Guid RecordId, ParsedRow Row, string Cleaned, ImportOutcome Outcome, Guid? DuplicateOfRecordId, string? ExternalId = null, string? MerchantName = null)
 {
     /// <summary>Made up front so the record and its waiting transaction can point at each other</summary>
     public Guid? TransactionId { get; } = Outcome == ImportOutcome.AlreadyImported ? null : Guid.CreateVersion7();

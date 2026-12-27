@@ -21,10 +21,7 @@ public sealed record PendingCharge(Guid Id, DateOnly Date, decimal Amount, strin
 /// <summary>A confirmed transaction the bank has since removed, or changed to an amount that couldn't be applied</summary>
 public sealed record BankNotice(Guid TransactionId, BankChange Change, DateOnly Date, decimal Amount, decimal? NewAmount, string Description, string AccountName);
 /// <summary>A synced transaction that counts already and hasn't been looked at</summary>
-public sealed record ToReview(
-    Guid TransactionId, DateOnly Date, decimal Amount, string PayeeName, Guid? CategoryId, string? CategoryName, string Description, string AccountName);
-public sealed record ReviewRequest(Guid? CategoryId);
-public sealed record BankInboxResponse(List<ToReview> Review, List<PendingCharge> Pending, List<BankNotice> Notices);
+public sealed record BankInboxResponse(List<PendingCharge> Pending, List<BankNotice> Notices);
 public sealed record BankRemovalResponse(DateTimeOffset RemovedAt);
 public sealed record BankRestoreRequest(DateTimeOffset RemovedAt);
 
@@ -40,8 +37,6 @@ public static class BankConnectionEndpoints
         banks.MapPost("/sync", Sync).WithName("SyncBanks");
         banks.MapPut("/accounts/{id:guid}", Match).WithName("MatchBankAccount");
         banks.MapGet("/inbox", Inbox).WithName("GetBankInbox");
-        banks.MapPost("/review/{transactionId:guid}", Review).WithName("ReviewBankTransaction");
-        banks.MapPost("/review/{transactionId:guid}/undo", UndoReview).WithName("UndoReviewBankTransaction");
         banks.MapPost("/notices/{transactionId:guid}/keep", Keep).WithName("KeepBankNotice");
         banks.MapPost("/notices/{transactionId:guid}/delete", Delete).WithName("DeleteBankNotice");
         banks.MapPost("/notices/{transactionId:guid}/delete/undo", UndoDelete).WithName("UndoDeleteBankNotice");
@@ -168,13 +163,7 @@ public static class BankConnectionEndpoints
             .Select(r => (r, s: live[r.TransactionId!.Value]))
             .Select(x => new BankNotice(x.r.TransactionId!.Value, x.r.BankChange!.Value, x.s.Date, x.r.Amount, x.r.BankNewAmount, x.r.Description, x.s.AccountName))
             .OrderByDescending(n => n.Date).ToList();
-        var unseen = await Unseen(db).ToListAsync(ct);
-        var counted = (await inbox.DescribeAsync(unseen.Select(r => r.TransactionId!.Value).ToList(), ct)).Where(s => !s.IsWaiting).ToDictionary(s => s.Id);
-        var review = unseen.Where(r => counted.ContainsKey(r.TransactionId!.Value))
-            .Select(r => (r, s: counted[r.TransactionId!.Value]))
-            .Select(x => new ToReview(x.s.Id, x.s.Date, x.s.Amount, x.s.PayeeName ?? "", x.s.CategoryId, x.s.CategoryName, x.r.Description, x.s.AccountName))
-            .OrderByDescending(r => r.Date).ToList();
-        return TypedResults.Ok(new BankInboxResponse(review, pending, notices));
+        return TypedResults.Ok(new BankInboxResponse(pending, notices));
     }
 
     private static async Task<Results<NoContent, NotFound>> Keep(Guid transactionId, AppDbContext db, CancellationToken ct)
@@ -207,30 +196,9 @@ public static class BankConnectionEndpoints
         return TypedResults.NoContent();
     }
 
-    private static async Task<Results<NoContent, NotFound>> Review(
-        Guid transactionId, ReviewRequest request, AppDbContext db, LedgerInbox inbox, TimeProvider clock, CancellationToken ct)
-    {
-        if (await Unseen(db).SingleOrDefaultAsync(r => r.TransactionId == transactionId, ct) is not { } record)
-            return TypedResults.NotFound();
-        await inbox.ReviewAsync(transactionId, request.CategoryId, Descriptions.LearnedName(record.CleanedDescription), clock.GetUtcNow(), ct);
-        record.NeedsReview = false;
-        await db.SaveChangesAsync(ct);
-        return TypedResults.NoContent();
-    }
-
-    private static async Task<NoContent> UndoReview(Guid transactionId, AppDbContext db, CancellationToken ct)
-    {
-        foreach (var record in await Live(db).Where(r => r.TransactionId == transactionId && r.ExternalId != null).ToListAsync(ct))
-            record.NeedsReview = true;
-        await db.SaveChangesAsync(ct);
-        return TypedResults.NoContent();
-    }
-
     private static IQueryable<ImportRecord> Live(AppDbContext db) =>
         db.Set<ImportRecord>().Where(r => r.TransactionId != null)
             .Where(r => db.Set<ImportBatch>().Any(b => b.Id == r.BatchId && b.UndoneAt == null));
-
-    private static IQueryable<ImportRecord> Unseen(AppDbContext db) => Live(db).Where(r => r.NeedsReview);
 
     private static IQueryable<ImportRecord> Noticed(AppDbContext db) =>
         Live(db).Where(r => r.BankChange != null);

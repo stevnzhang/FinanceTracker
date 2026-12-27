@@ -74,6 +74,6 @@ public sealed class ImportRecord : Record
     public BankChange? BankChange { get; set; }
     public decimal? BankNewAmount { get; set; }
 
-    /// <summary>It counts already, and you haven't looked at it yet</summary>
-    public bool NeedsReview { get; set; }
+    /// <summary>The merchant's name as a connected bank gives it, tidier than its text</summary>
+    public string? MerchantName { get; set; }
 }

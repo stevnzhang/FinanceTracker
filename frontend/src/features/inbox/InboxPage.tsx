@@ -9,7 +9,6 @@ import { useAccounts, useCategories, usePayees, useToday } from '../ledger/useLe
 import { ProblemLine } from '../transactions/TransactionListParts'
 import type { Category, Payee } from '../quick-add/useQuickAddData'
 import { BankInbox } from './BankInbox'
-import { ReviewCards } from './ReviewCards'
 import { InboxDesktop } from './InboxDesktop'
 import { InboxPhone } from './InboxPhone'
 import { NothingImported } from './InboxParts'
@@ -257,7 +256,6 @@ export function InboxPage() {
       <div className="flex flex-col gap-3 py-3 md:gap-4 md:pt-0 md:pb-4">
         <h1 className="hidden min-h-9 items-center text-title font-semibold md:flex">Inbox</h1>
         {problem}
-        <ReviewCards />
         {view.accounts.length === 0 ? <NoAccounts text="Nothing to review yet" /> : <NothingImported desktop={desktop} />}
         <BankInbox />
       </div>
@@ -265,7 +263,6 @@ export function InboxPage() {
   return (
     <>
       {view.ticked.length > 0 && <span hidden data-hold-updates />}
-      <ReviewCards />
       {desktop ? <InboxDesktop view={view} problem={problem} /> : <InboxPhone view={view} problem={problem} />}
       <BankInbox />
     </>

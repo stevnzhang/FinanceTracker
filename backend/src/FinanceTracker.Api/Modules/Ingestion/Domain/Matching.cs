@@ -20,10 +20,22 @@ public sealed record Suggestion(
 public static class Matching
 {
     private const int MinGuessLength = 4;
-    private const int MaxPayeeNameLength = 60;
+    public const int MaxPayeeNameLength = 60;
 
     /// <summary>A payee's usual transfer account is suggested unless it is the row's own account or has been archived</summary>
     public static Suggestion Suggest(
+        string cleaned, string? bankCategory, IReadOnlyList<InboxPayee> payees, IReadOnlyList<InboxCategory> categories,
+        Guid accountId, IReadOnlySet<Guid> activeAccountIds, string? merchantName = null)
+    {
+        var suggestion = FromText(cleaned, bankCategory, payees, categories, accountId, activeAccountIds);
+        if (!suggestion.IsNewPayee || string.IsNullOrEmpty(merchantName))
+            return suggestion;
+        // The bank's merchant name may already be one of your payees, and is tidier than its text for a new one
+        var named = FromText(Descriptions.Clean(merchantName), bankCategory, payees, categories, accountId, activeAccountIds);
+        return named.IsNewPayee ? named with { PayeeName = merchantName } : named;
+    }
+
+    private static Suggestion FromText(
         string cleaned, string? bankCategory, IReadOnlyList<InboxPayee> payees, IReadOnlyList<InboxCategory> categories,
         Guid accountId, IReadOnlySet<Guid> activeAccountIds)
     {
