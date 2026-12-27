@@ -35,6 +35,7 @@ public static class BankConnectionEndpoints
         banks.MapPost("/link-token", CreateLinkToken).WithName("CreateBankLinkToken");
         banks.MapPost("", Connect).WithName("ConnectBank");
         banks.MapPost("/{id:guid}/link-token", CreateRepairToken).WithName("CreateBankRepairToken");
+        banks.MapDelete("/{id:guid}", Disconnect).WithName("DisconnectBank");
         banks.MapPost("/sync", Sync).WithName("SyncBanks");
         banks.MapPut("/accounts/{id:guid}", Match).WithName("MatchBankAccount");
         banks.MapGet("/inbox", Inbox).WithName("GetBankInbox");
@@ -114,6 +115,18 @@ public static class BankConnectionEndpoints
             // Lists its accounts so they can be matched; a failure shows on the connection
             await sync.RunAsync([connection.Id], ct);
             return TypedResults.NoContent();
+        }
+        catch (PlaidException error)
+        {
+            return Problem(error.Message);
+        }
+    }
+
+    private static async Task<Results<NoContent, NotFound, ValidationProblem>> Disconnect(Guid id, BankSync sync, CancellationToken ct)
+    {
+        try
+        {
+            return await sync.DisconnectAsync(id, ct) ? TypedResults.NoContent() : TypedResults.NotFound();
         }
         catch (PlaidException error)
         {

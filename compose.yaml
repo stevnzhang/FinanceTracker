@@ -18,6 +18,7 @@ services:
       # Bank sync, optional; Sandbox keys only for now
       Plaid__ClientId: ${PLAID_CLIENT_ID:-}
       Plaid__Secret: ${PLAID_SECRET:-}
+      Plaid__Environment: ${PLAID_ENV:-sandbox}
       # The daily 1:00 PM backup uses this time zone
       TZ: ${TZ:?Set TZ in .env}
     # Only this PC can reach the app; Tailscale serve gives your devices HTTPS

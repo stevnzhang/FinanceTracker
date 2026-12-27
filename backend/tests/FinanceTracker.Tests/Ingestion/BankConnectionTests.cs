@@ -26,6 +26,8 @@ public class BankConnectionTests(ApiFixture fixture)
     {
         public List<(string Path, string Body)> Calls { get; } = [];
         public HttpStatusCode Status { get; set; } = HttpStatusCode.OK;
+        public bool TimesOut { get; set; }
+        public string AccessToken { get; set; } = Token;
         public string ErrorCode { get; set; } = "INVALID_API_KEYS";
         public List<object> Added { get; } = [];
         public List<object> Modified { get; } = [];
@@ -35,6 +37,7 @@ public class BankConnectionTests(ApiFixture fixture)
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
+            if (TimesOut) throw new TaskCanceledException();
             Calls.Add((request.RequestUri!.AbsoluteUri, await request.Content!.ReadAsStringAsync(cancellationToken)));
             var json = Status != HttpStatusCode.OK ? $$"""{"error_code":"{{ErrorCode}}"}""" : request.RequestUri.AbsolutePath switch
             {
@@ -45,7 +48,7 @@ public class BankConnectionTests(ApiFixture fixture)
                     added = Added, modified = Modified, removed = Removed.Select(id => new { transaction_id = id }),
                     next_cursor = Cursor, has_more = false, transactions_update_status = "HISTORICAL_UPDATE_COMPLETE",
                 }),
-                _ => $$"""{"access_token":"{{Token}}","item_id":"item-1"}""",
+                _ => $$"""{"access_token":"{{AccessToken}}","item_id":"item-1"}""",
             };
             return new HttpResponseMessage(Status) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
         }
@@ -65,7 +68,7 @@ public class BankConnectionTests(ApiFixture fixture)
         }
     }
 
-    private async Task<(WebApplicationFactory<Program> App, HttpClient Browser, string Database)> StartAsync(FakePlaid plaid, bool keys = true)
+    private async Task<(WebApplicationFactory<Program> App, HttpClient Browser, string Database)> StartAsync(FakePlaid plaid, bool keys = true, string environment = "")
     {
         var database = await fixture.CreateDatabaseAsync();
         var app = new WebApplicationFactory<Program>().WithWebHostBuilder(host =>
@@ -73,6 +76,7 @@ public class BankConnectionTests(ApiFixture fixture)
             host.UseSetting("ConnectionStrings:Default", database);
             host.UseSetting("Plaid:ClientId", keys ? "test-client" : "");
             host.UseSetting("Plaid:Secret", keys ? "test-secret" : "");
+            host.UseSetting("Plaid:Environment", environment);
             host.ConfigureTestServices(services =>
                 services.AddHttpClient<PlaidClient>().ConfigurePrimaryHttpMessageHandler(() => plaid));
         });
@@ -81,6 +85,44 @@ public class BankConnectionTests(ApiFixture fixture)
             await FinanceTracker.Api.Platform.Auth.PasswordReset.SetPasswordAsync(db, "test ledger password", TimeProvider.System);
         (await browser.PostAsJsonAsync("/api/auth/sign-in", new { password = "test ledger password", keepSignedIn = false })).EnsureSuccessStatusCode();
         return (app, browser, database);
+    }
+
+    [Theory]
+    [InlineData("production", "https://production.plaid.com/link/token/create")]
+    [InlineData("sandbox", "https://sandbox.plaid.com/link/token/create")]
+    public async Task The_setting_picks_which_Plaid_the_keys_go_to(string environment, string expected)
+    {
+        var plaid = new FakePlaid();
+        var (app, browser, _) = await StartAsync(plaid, environment: environment);
+        await using var __ = app;
+
+        (await browser.PostAsync("/api/bank-connections/link-token", null)).EnsureSuccessStatusCode();
+
+        Assert.Equal(expected, Assert.Single(plaid.Calls).Path);
+    }
+
+    [Fact]
+    public async Task A_Plaid_that_never_answers_is_reported_not_crashed_on()
+    {
+        var (app, browser, _) = await StartAsync(new FakePlaid { TimesOut = true });
+        await using var __ = app;
+
+        var response = await browser.PostAsync("/api/bank-connections/link-token", null);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_mistyped_Plaid_setting_sends_nothing_anywhere()
+    {
+        var plaid = new FakePlaid();
+        var (app, browser, _) = await StartAsync(plaid, environment: "prod");
+        await using var __ = app;
+
+        var response = await browser.PostAsync("/api/bank-connections/link-token", null);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Empty(plaid.Calls);
     }
 
     [Fact]
@@ -412,6 +454,69 @@ public class BankConnectionTests(ApiFixture fixture)
         (await browser.SendAsync(HttpMethod.Put, $"/api/bank-connections/accounts/{bankAccount}", new MatchBankAccountRequest(account.Id))).EnsureSuccessStatusCode();
 
         Assert.Null((await ListAsync(browser)).Connections.Single().LastSyncedAt);
+    }
+
+    private static async Task<HttpResponseMessage> DisconnectAsync(HttpClient browser) =>
+        await browser.DeleteAsync($"/api/bank-connections/{(await ListAsync(browser)).Connections.Single().Id}");
+
+    [Fact]
+    public async Task R53_disconnecting_ends_the_access_at_Plaid_and_keeps_what_was_synced()
+    {
+        var plaid = new FakePlaid { Account = Checking(100m) };
+        plaid.Next([FakePlaid.Charge("confirmed", 6.50m), FakePlaid.Charge("waiting", 8m), FakePlaid.Charge("pending", 3m, pending: true)]);
+        var (app, browser, database) = await StartAsync(plaid);
+        await using var _ = app;
+        (await browser.PostAsJsonAsync("/api/bank-connections", new ConnectBankRequest("public-1", "Chase"))).EnsureSuccessStatusCode();
+        var account = (await ListAsync(browser)).Connections.Single().Accounts.Single().AccountId!.Value;
+        async Task<List<InboxItem>> Waiting()
+        {
+            var inbox = (await browser.GetFromJsonAsync<InboxResponse>("/api/inbox", LedgerApi.Json))!;
+            return [.. inbox.NeedsYou, .. inbox.LooksRight];
+        }
+        await ConfirmAsync(browser, (await Waiting()).Single(i => i.Amount == -6.50m), (await browser.CategoryAsync("Misc")).Id);
+        var balance = await BalanceAsync(browser, account);
+
+        (await DisconnectAsync(browser)).EnsureSuccessStatusCode();
+
+        var (path, body) = plaid.Calls[^1];
+        Assert.EndsWith("/item/remove", path);
+        using var sent = JsonDocument.Parse(body);
+        Assert.Equal(Token, sent.RootElement.GetProperty("access_token").GetString());
+        Assert.Empty((await ListAsync(browser)).Connections);
+        Assert.Empty((await browser.GetFromJsonAsync<BankInboxResponse>("/api/bank-connections/inbox", LedgerApi.Json))!.Pending);
+        Assert.Equal(balance, await BalanceAsync(browser, account));
+        Assert.Equal(-8m, Assert.Single(await Waiting()).Amount);
+        await using (var db = fixture.CreateDb(database))
+            Assert.Equal("", (await db.Set<FinanceTracker.Api.Modules.Ingestion.Domain.BankConnection>().IgnoreQueryFilters().SingleAsync()).ProtectedAccessToken);
+
+        // Connecting the same bank again finds the same account and adds nothing twice
+        (await browser.PostAsJsonAsync("/api/bank-connections", new ConnectBankRequest("public-2", "Chase"))).EnsureSuccessStatusCode();
+        var again = (await ListAsync(browser)).Connections.Single();
+        Assert.Null(again.Problem);
+        Assert.Equal(account, again.Accounts.Single().AccountId);
+        Assert.Equal(balance, await BalanceAsync(browser, account));
+        Assert.Single(await Waiting());
+    }
+
+    // A test bank's token is worthless on the live setting, but a real one refused still has access
+    [Theory]
+    [InlineData("ITEM_NOT_FOUND", "access-production-1", true)]
+    [InlineData("INVALID_ACCESS_TOKEN", "access-sandbox-1", true)]
+    [InlineData("INVALID_ACCESS_TOKEN", "access-production-1", false)]
+    [InlineData("INTERNAL_SERVER_ERROR", "access-sandbox-1", false)]
+    public async Task R53_a_bank_is_dropped_only_when_Plaid_no_longer_has_access(string refusal, string token, bool dropped)
+    {
+        var plaid = new FakePlaid { AccessToken = token };
+        var (app, browser, _) = await StartAsync(plaid);
+        await using var __ = app;
+        (await browser.PostAsJsonAsync("/api/bank-connections", new ConnectBankRequest("public-1", "Chase"))).EnsureSuccessStatusCode();
+        plaid.Status = HttpStatusCode.BadRequest;
+        plaid.ErrorCode = refusal;
+
+        var response = await DisconnectAsync(browser);
+
+        Assert.Equal(dropped ? HttpStatusCode.NoContent : HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(dropped ? 0 : 1, (await ListAsync(browser)).Connections.Count);
     }
 
     [Fact]

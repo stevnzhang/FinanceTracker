@@ -25,8 +25,13 @@ public sealed record PlaidPage(
 /// <summary>The few Plaid calls the app makes, over plain HTTP</summary>
 public sealed class PlaidClient(HttpClient http, IConfiguration configuration)
 {
-    // shortcut: Sandbox only, make the host a setting before the first real bank
-    private const string Host = "https://sandbox.plaid.com";
+    // Only Plaid's own two addresses, so no setting can send the keys anywhere else
+    private string Host => configuration["Plaid:Environment"] switch
+    {
+        null or "" or "sandbox" => "https://sandbox.plaid.com",
+        "production" => "https://production.plaid.com",
+        _ => throw new PlaidException("PLAID_ENV must be sandbox or production"),
+    };
 
     private static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
 
@@ -61,6 +66,20 @@ public sealed class PlaidClient(HttpClient http, IConfiguration configuration)
     public Task<Item> ExchangeAsync(string publicToken, CancellationToken ct) =>
         PostAsync<Item>("/item/public_token/exchange", new() { ["public_token"] = publicToken }, ct);
 
+    /// <summary>Ends the app's access to a bank for good</summary>
+    public async Task RemoveAsync(string accessToken, CancellationToken ct)
+    {
+        try
+        {
+            await PostAsync<JsonElement>("/item/remove", new() { ["access_token"] = accessToken }, ct);
+        }
+        // Already gone, or a test bank on the live setting; a real token refused may still have access, so that is an error
+        catch (PlaidException error) when (error.Code == "ITEM_NOT_FOUND"
+            || (error.Code == "INVALID_ACCESS_TOKEN" && accessToken.StartsWith("access-sandbox-", StringComparison.Ordinal)))
+        {
+        }
+    }
+
     public async Task<List<PlaidAccount>> AccountsAsync(string accessToken, CancellationToken ct) =>
         (await PostAsync<AccountsBody>("/accounts/get", new() { ["access_token"] = accessToken }, ct)).Accounts;
 
@@ -88,15 +107,16 @@ public sealed class PlaidClient(HttpClient http, IConfiguration configuration)
             throw new PlaidException("Plaid keys are not set");
         body["client_id"] = configuration["Plaid:ClientId"]!;
         body["secret"] = configuration["Plaid:Secret"]!;
+        var url = Host + path;
         try
         {
-            using var response = await http.PostAsJsonAsync(Host + path, body, ct);
+            using var response = await http.PostAsJsonAsync(url, body, ct);
             if (response.IsSuccessStatusCode)
                 return (await response.Content.ReadFromJsonAsync<T>(Json, ct))!;
             var failure = await response.Content.ReadFromJsonAsync<Failure>(Json, ct);
             throw new PlaidException($"Plaid refused: {failure?.ErrorCode ?? response.StatusCode.ToString()}", failure?.ErrorCode);
         }
-        catch (Exception error) when (error is HttpRequestException or JsonException)
+        catch (Exception error) when (error is HttpRequestException or JsonException || (error is TaskCanceledException && !ct.IsCancellationRequested))
         {
             throw new PlaidException("Plaid could not be reached");
         }

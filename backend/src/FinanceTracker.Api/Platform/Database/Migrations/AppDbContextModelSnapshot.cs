@@ -112,7 +112,8 @@ namespace FinanceTracker.Api.Platform.Database.Migrations
                     b.HasIndex("ConnectionId");
 
                     b.HasIndex("PlaidAccountId")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("\"DeletedAt\" IS NULL");
 
                     b.ToTable("BankAccounts", (string)null);
                 });
@@ -157,7 +158,8 @@ namespace FinanceTracker.Api.Platform.Database.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("PlaidItemId")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("\"DeletedAt\" IS NULL");
 
                     b.ToTable("BankConnections", (string)null);
                 });

@@ -78,12 +78,14 @@ Run these from the repo folder:
    ```powershell
    dotnet user-secrets set "ConnectionStrings:Default" "Host=localhost;Port=5433;Database=financetracker;Username=financetracker;Password=<POSTGRES_PASSWORD>" --project backend/src/FinanceTracker.Api
    ```
-6. **Bank sync (optional, Sandbox only so far):** put the client id and Sandbox secret from https://dashboard.plaid.com/developers/keys into `.env` as `PLAID_CLIENT_ID` and `PLAID_SECRET`, then run step 3 again. For `dotnet run`, set them once:
+6. **Bank sync (optional):** to try it with Plaid's test bank, put the client id and Sandbox secret from https://dashboard.plaid.com/developers/keys into `.env` as `PLAID_CLIENT_ID` and `PLAID_SECRET`, then run step 3 again. For `dotnet run`, set them once:
    ```powershell
    dotnet user-secrets set "Plaid:ClientId" "<client id>" --project backend/src/FinanceTracker.Api
    dotnet user-secrets set "Plaid:Secret" "<sandbox secret>" --project backend/src/FinanceTracker.Api
    ```
    In Settings › Bank connections, connect **First Platypus Bank** (user `user_transactions_dynamic`, any password). Its accounts are set up by themselves and sync once a day, or with **Sync now**.
+
+   **Real bank:** set `PLAID_ENV=production` and the Production secret in `.env` (for `dotnet run`, the user secret `Plaid:Environment` = `production`), then run step 3 again. A test bank connection stops working after the switch; remove it with **Disconnect** in Settings. The Trial plan allows 10 connections ever, so don't connect a real bank to experiment, and `docker compose down -v` or restoring on another PC means connecting again.
 7. **HTTPS for my devices:** `tailscale serve --bg http://127.0.0.1:8080` (once; it survives restarts). Check with `tailscale serve status`; stop with `tailscale serve --https=443 off`.
 8. **iPhone:** install Tailscale, turn on VPN On Demand, open the app's Tailscale address in Safari, sign in, then Share › Add to Home Screen. Open it from the new icon and sign in once more, since it keeps its own sign-in.
 

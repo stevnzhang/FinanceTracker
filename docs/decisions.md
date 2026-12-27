@@ -272,6 +272,8 @@ Everything the owner has decided, so no session asks twice. **Search it (Grep fo
 - **D281** Connecting a bank sets its accounts up by itself (R50); no matching by hand is needed (changes D280). *Nothing to set up each time.*
 - **D282** Synced charges wait in the Inbox like CSV imports, under Needs you and Looks right, and count once confirmed (R51). *Counting at once, checked on a swipe card and then in a separate list, was tried: both lost the quick category picks and picking several at once.*
 - **D284** Settings › Bank connections shows each matched account's bank balance beside yours, what waits in the Inbox and any gap left over (R52). *It shows whether the sync can be trusted before real data replaces the imports.*
+- **D285** `PLAID_ENV` (sandbox unless set to production) picks which Plaid the keys go to; any other value sends nothing. *A free web address could send the bank keys anywhere.*
+- **D286** **Disconnect** on each bank in Settings ends the app's access at Plaid and keeps everything synced (R53). It asks first. *It can't be undone, and connecting again uses up another of the Trial plan's 10 connections.*
 - **D283** A synced charge whose text matches no payee takes the bank's merchant name (R51). *The raw bank text made messy payees.*
 
 ### Platform as built

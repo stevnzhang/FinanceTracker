@@ -3045,6 +3045,43 @@
         }
       }
     },
+    "/api/bank-connections/{id}": {
+      "delete": {
+        "tags": [
+          "Banks"
+        ],
+        "operationId": "DisconnectBank",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
     "/api/bank-connections/sync": {
       "post": {
         "tags": [

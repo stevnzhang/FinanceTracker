@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using FinanceTracker.Api.Modules.Ingestion.Domain;
 using FinanceTracker.Api.Modules.Ingestion.Features.ImportFiles;
 using FinanceTracker.Api.Modules.Ingestion.Features.Inbox;
@@ -51,6 +52,45 @@ internal sealed partial class BankSync(
         finally
         {
             db.ChangeSource = "Manual";
+            gate.Release();
+        }
+    }
+
+    /// <summary>Ends the access at Plaid, then forgets the connection; false when there is none</summary>
+    public async Task<bool> DisconnectAsync(Guid connectionId, CancellationToken ct)
+    {
+        await gate.WaitAsync(ct);
+        try
+        {
+            if (await db.Set<BankConnection>().SingleOrDefaultAsync(c => c.Id == connectionId, ct) is not { } connection)
+                return false;
+            string? token = null;
+            try
+            {
+                token = Protector(protection).Unprotect(connection.ProtectedAccessToken);
+            }
+            catch (CryptographicException)
+            {
+                // The key is lost, as after a restore on another PC, so nobody can use the token or end its access from here
+            }
+            if (token is not null)
+                await plaid.RemoveAsync(token, ct);
+
+            var now = clock.GetUtcNow();
+            connection.ProtectedAccessToken = "";
+            connection.DeletedAt = now;
+            var accounts = await db.Set<BankAccount>().Where(a => a.ConnectionId == connectionId).ToListAsync(ct);
+            var ids = accounts.Select(a => a.Id).ToList();
+            foreach (var account in accounts)
+                account.DeletedAt = now;
+            foreach (var pending in await db.Set<BankPending>().Where(p => ids.Contains(p.BankAccountId)).ToListAsync(ct))
+                pending.DeletedAt = now;
+            // Plaid's side is done, so a closed page must not stop this from being saved
+            await db.SaveChangesAsync(CancellationToken.None);
+            return true;
+        }
+        finally
+        {
             gate.Release();
         }
     }
