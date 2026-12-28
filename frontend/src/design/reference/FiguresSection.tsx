@@ -7,7 +7,10 @@ import { Drawer } from '../Drawer'
 import { Figure } from '../Figure'
 import { Money } from '../Money'
 import { MonthPicker } from '../MonthPicker'
+import { Donut } from '../Donut'
+import { moneyText } from '../moneyText'
 import { ShareBar } from '../ShareBar'
+import { SLICES } from '../slices'
 import { StatTile } from '../StatTile'
 import { UsualBar } from '../UsualBar'
 import { Labelled, Section } from './parts'
@@ -77,6 +80,16 @@ export function FiguresSection() {
             }
             onClick={() => setOpen(true)}
           />
+        </Labelled>
+        <Labelled label="Donut · pointing at or tapping a slice names it in the middle" stretch>
+          <Donut slices={SLICES.map((color, i) => ({ key: color.fill, name: `Category ${i + 1}`, amount: 160 - i * 9, color, icon: 'shopping' }))}>
+            {(slice) => (
+              <>
+                <span className="text-caption text-text-muted">{slice?.name ?? 'Total'}</span>
+                <span className="text-title font-bold">{moneyText(slice?.amount ?? SLICES.reduce((sum, _, i) => sum + 160 - i * 9, 0))}</span>
+              </>
+            )}
+          </Donut>
         </Labelled>
         <Labelled label="ShareBar" stretch>
           <ShareBar share={0.4} />

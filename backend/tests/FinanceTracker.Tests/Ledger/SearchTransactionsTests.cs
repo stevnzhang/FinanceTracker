@@ -2,7 +2,10 @@ using System.Net;
 using System.Net.Http.Json;
 using FinanceTracker.Api.Modules.Ledger.Domain;
 using FinanceTracker.Api.Modules.Ledger.Features.SearchTransactions;
+using FinanceTracker.Api.Platform.Database;
 using FinanceTracker.Tests.Platform;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace FinanceTracker.Tests.Ledger;
 
@@ -27,6 +30,63 @@ public class SearchTransactionsTests(ApiFixture fixture)
 
         var totals = await api.SendOkAsync<TransactionTotals>(HttpMethod.Get, $"/api/transactions/search/totals?accountId={account.Id}&categoryId={shopping.Id}");
 
+        Assert.Equal(new TransactionTotals(1, 30.00m, 0m), totals);
+    }
+
+    [Fact]
+    public async Task R65_The_ignored_filter_shows_only_what_is_ignored_from_everything()
+    {
+        using var api = await fixture.CreateSignedInBrowserAsync();
+        var account = await api.CreateAccountAsync();
+        var groceries = (await api.CategoryAsync("Groceries")).Id;
+        async Task<Guid> Add(IgnoredFrom from)
+        {
+            var id = (await api.CreateTransactionAsync(LedgerApi.NewTransaction(account.Id, -10.00m, groceries))).Id;
+            await using var db = fixture.CreateDb();
+            (await db.Set<Transaction>().SingleAsync(t => t.Id == id)).Ignore(from);
+            await db.SaveChangesAsync();
+            return id;
+        }
+        await Add(IgnoredFrom.None);
+        await Add(IgnoredFrom.Budget);
+        var hidden = await Add(IgnoredFrom.Everything);
+
+        var page = await SearchAsync(api, $"accountId={account.Id}&type=Spending&ignored=true");
+
+        Assert.Equal([hidden], page.Items.Select(t => t.Id));
+    }
+
+    [Fact]
+    public async Task R65_The_uncategorized_filter_shows_and_adds_up_lines_without_a_category()
+    {
+        var (app, api) = await fixture.CreateIsolatedAppAsync();
+        await using var _ = app;
+        using var __ = api;
+        var account = await api.CreateAccountAsync();
+        var (groceries, shopping) = (await api.CategoryAsync("Groceries"), await api.CategoryAsync("Shopping"));
+        await api.CreateTransactionAsync(LedgerApi.NewTransaction(account.Id, -10.00m, groceries.Id));
+        var split = await api.CreateTransactionAsync(LedgerApi.NewTransaction(account.Id, -80.00m) with
+        {
+            Lines = [new(groceries.Id, -50.00m), new(shopping.Id, -30.00m)],
+        });
+        // Only a bank or a file can leave a line without a category
+        using (var scope = app.Services.CreateScope())
+            await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database
+                .ExecuteSqlAsync($"""UPDATE "TransactionLines" SET "CategoryId" = NULL WHERE "TransactionId" = {split.Id} AND "CategoryId" = {shopping.Id}""");
+        // What is ignored from everything needs no category
+        var hidden = await api.CreateTransactionAsync(LedgerApi.NewTransaction(account.Id, -5.00m, groceries.Id));
+        using (var scope = app.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            (await db.Set<Transaction>().SingleAsync(t => t.Id == hidden.Id)).Ignore(IgnoredFrom.Everything);
+            await db.SaveChangesAsync();
+            await db.Database.ExecuteSqlAsync($"""UPDATE "TransactionLines" SET "CategoryId" = NULL WHERE "TransactionId" = {hidden.Id}""");
+        }
+
+        var page = await SearchAsync(api, "uncategorized=true");
+        var totals = await api.SendOkAsync<TransactionTotals>(HttpMethod.Get, "/api/transactions/search/totals?uncategorized=true");
+
+        Assert.Equal([split.Id], page.Items.Select(t => t.Id));
         Assert.Equal(new TransactionTotals(1, 30.00m, 0m), totals);
     }
 

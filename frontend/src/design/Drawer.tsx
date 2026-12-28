@@ -9,7 +9,7 @@ type DrawerProps = {
   /** A quiet line over the title, such as the month */
   subtitle: string
   /** Pinned below the scrolling content, such as a link to the whole list */
-  footer: ReactNode
+  footer?: ReactNode
   children: ReactNode
 }
 
@@ -33,9 +33,11 @@ export function Drawer({ open, onClose, title, subtitle, footer, children }: Dra
       ref={ref}
       aria-labelledby={titleId}
       tabIndex={-1}
-      onClose={(e) => e.target === e.currentTarget && onClose()}
+      // One that is open again got the event of its last closing late
+      onClose={(e) => e.target === e.currentTarget && !e.currentTarget.open && onClose()}
       onKeyDown={(e) => {
-        if (e.key !== 'Escape') return
+        // Esc in a screen opened over this one closes only that screen
+        if (e.key !== 'Escape' || (e.target as Element).closest('dialog') !== e.currentTarget) return
         e.preventDefault()
         e.stopPropagation()
         onClose()
@@ -57,7 +59,7 @@ export function Drawer({ open, onClose, title, subtitle, footer, children }: Dra
             <CloseButton onClick={onClose} />
           </div>
           <div className="flex min-h-0 flex-auto flex-col gap-4 overflow-x-hidden overflow-y-auto overscroll-contain px-6 pb-6">{children}</div>
-          <div className="flex shrink-0 flex-col border-t border-divider px-6 py-3.5">{footer}</div>
+          {footer && <div className="flex shrink-0 flex-col border-t border-divider px-6 py-3.5">{footer}</div>}
         </>
       )}
     </dialog>

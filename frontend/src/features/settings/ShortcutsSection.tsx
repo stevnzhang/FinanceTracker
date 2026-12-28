@@ -8,6 +8,7 @@ const KEYS: [string[], string][] = [
   [['Esc'], 'Cancel or close'],
   [['G', 'H'], 'Go to Home'],
   [['G', 'T'], 'Go to Transactions'],
+  [['G', 'P'], 'Go to Spending'],
   [['G', 'I'], 'Go to Inbox'],
   [['G', 'A'], 'Go to Accounts'],
   [['G', 'S'], 'Go to Settings'],

@@ -50,6 +50,7 @@ MoSCoW applies to the **budgeting release**. Every feature has a stable ID; test
 | F-DSH-02 | Dashboard: spending by category, and flexible spending over the last 6 months (income vs. expenses over time: F-RPT-01) |
 | F-DSH-03 | Drill-down: click a spending or income number or a category to see its transactions (D235) |
 | F-DSH-04 | Dashboard: comparisons with your "usual", fair mid-month (R29); fixed vs. flexible split (R05) |
+| F-DSH-06 | Spending screen: income and spending by week, month, year or any range, a donut and the categories with share and change, bills switch, frequent spend, largest purchases, what isn't counted (R65, R66, R74) |
 | F-DSH-05 | Dashboard: account balances (checking, card owed), so you don't need the bank app to see where you stand |
 | F-PLT-01 | Login (single user) |
 | F-PLT-02 | HTTPS over Tailscale; installable on the iPhone home screen (PWA, online-only) |
@@ -140,6 +141,7 @@ Each screen has one job, a key figure and one primary action. Mockups are approv
 | **Quick add** | Log a transaction in seconds | — | Save (Enter) | Today's date, last account, cursor in the amount |
 | **Transactions** | Find, inspect and edit any transaction | Total of the filtered list | Add transaction | "No transactions yet" + Add account, then Add transaction |
 | **Dashboard** | See how this period is going | **Flexible spending** for the period (total shown just below, D70) | Change period | "Nothing to show yet" + Add account, then Import CSV |
+| **Spending** | See where a period's money went | Each category's amount and share | Change period | "Nothing to show yet", as on Home |
 | **Accounts** | See each account's balance and open its transactions | Balance per account | Import a statement (CSV) | "No accounts yet" + Add account |
 | **Import** | Bring in a CSV safely | Rows to import / duplicates found | Import confirmed rows | Drop zone + supported formats |
 | **Settings** | Manage categories, payees, rules, export, backups | — | Context-dependent | Sensible default categories pre-loaded |
@@ -161,5 +163,5 @@ A flat list: no groups (D44). Categories can be added, renamed, archived or merg
 Notes:
 - *Investments* from the old sheet is not an expense. It becomes a transfer once investment accounts are tracked (R08).
 - *Leisure* combines the sheet's *Entertainment* and *Recreation* (D46).
-- *Paybacks* collects money friends send back (Zelle, Venmo cash-outs, cash deposits). It reduces total spending (R06).
+- Money friends send back goes into the expense's own category (R06); *Paybacks* stays in the list for past entries.
 - **Fixed** by default: Rent, Subscriptions, Utilities. Every other Expense category starts as flexible (R05); you can change it in Settings.

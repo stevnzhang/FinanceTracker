@@ -1,5 +1,5 @@
 import { Button } from '../../design/Button'
-import { monthLabel } from '../../design/dates'
+import { monthLabel, rangeLabel } from '../../design/dates'
 import { FilterChip, type FilterGroup } from '../../design/FilterChip'
 import { iconOf } from '../../design/icons'
 import { type Category } from '../quick-add/useQuickAddData'
@@ -18,6 +18,9 @@ type FilterBarProps = {
 export function FilterBar({ filters, today, set, narrowed, onClear }: FilterBarProps) {
   const months = useTransactionMonths(today)
   const choices = useFilterChoices(filters, set)
+  // A range of days, as from Spending, shows as one more choice
+  const range = filters.from || filters.to ? rangeLabel((filters.from ?? filters.to)!, (filters.to ?? filters.from)!, today) : null
+  const monthOptions = months.map((m) => ({ value: m, label: monthLabel(`${m}-01`) }))
   const option = (c: Category) => ({ value: c.id, label: c.name, icon: iconOf(c), income: c.kind === 'Income' })
   const categoryGroups: FilterGroup<string>[] = [
     ...(choices.spending.length ? [{ label: 'Spending', options: choices.spending.map(option) }] : []),
@@ -31,9 +34,9 @@ export function FilterBar({ filters, today, set, narrowed, onClear }: FilterBarP
       <FilterChip
         label="Month"
         allLabel="All months"
-        groups={[{ options: months.map((m) => ({ value: m, label: monthLabel(`${m}-01`) })) }]}
-        value={filters.month}
-        onChange={(month) => set({ month })}
+        groups={[{ options: range ? [{ value: 'range', label: range }, ...monthOptions] : monthOptions }]}
+        value={range ? 'range' : filters.month}
+        onChange={(month) => month !== 'range' && set({ month })}
       />
       <FilterChip label="Type" allLabel="All types" allShort="All" groups={[{ options: TYPE_OPTIONS }]} value={filters.type} onChange={choices.pickType} />
       <FilterChip

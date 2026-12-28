@@ -1188,6 +1188,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reports/spending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetSpendingReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reports/spending/periods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetSpendingPeriods"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/budgets": {
         parameters: {
             query?: never;
@@ -1497,6 +1529,16 @@ export interface components {
             accountName: string;
             waiting: boolean;
         };
+        FrequentPayee: {
+            /** Format: uuid */
+            payeeId: string;
+            /** Format: int32 */
+            count: number;
+            /** Format: double */
+            average: number;
+            /** Format: double */
+            total: number;
+        };
         HealthResponse: {
             status: string;
         };
@@ -1659,6 +1701,19 @@ export interface components {
             looksRight: components["schemas"]["InboxItem"][];
             lastImport: null | components["schemas"]["LastImport"];
         };
+        LargestPurchase: {
+            /** Format: uuid */
+            transactionId: string;
+            /** Format: date */
+            date: string;
+            /** Format: uuid */
+            payeeId: null | string;
+            /** Format: uuid */
+            categoryId: null | string;
+            isSplit: boolean;
+            /** Format: double */
+            amount: number;
+        };
         LastImport: {
             /** Format: date */
             date: string;
@@ -1787,6 +1842,8 @@ export interface components {
             accountId: string;
             accountName: string;
         };
+        /** @enum {unknown} */
+        PeriodKind: "Week" | "Month" | "Year" | null;
         PeriodSummaryResponse: {
             /** Format: date */
             from: string;
@@ -1883,6 +1940,57 @@ export interface components {
         SignInRequest: {
             password: string;
             keepSignedIn: boolean;
+        };
+        SpendingCategory: {
+            /** Format: uuid */
+            categoryId: null | string;
+            /** Format: double */
+            amount: number;
+            /** Format: double */
+            share: null | number;
+            /** Format: double */
+            change: null | number;
+        };
+        SpendingPeriod: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            /** Format: double */
+            income: number;
+            /** Format: double */
+            spending: number;
+        };
+        SpendingReportResponse: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            /** Format: double */
+            income: number;
+            /** Format: double */
+            bills: number;
+            /** Format: double */
+            spending: number;
+            /** Format: double */
+            saved: number;
+            /** Format: double */
+            total: number;
+            /** Format: double */
+            totalChange: null | number;
+            categories: components["schemas"]["SpendingCategory"][];
+            /** Format: int32 */
+            uncategorizedCount: number;
+            /** Format: double */
+            uncategorizedAmount: number;
+            /** Format: int32 */
+            ignoredCount: number;
+            /** Format: double */
+            ignoredAmount: number;
+            /** Format: int32 */
+            transferCount: number;
+            largest: components["schemas"]["LargestPurchase"][];
+            frequent: components["schemas"]["FrequentPayee"][];
         };
         /** @enum {unknown} */
         SuggestionReason: "UsualForPayee" | "FromBank" | "NewPayee" | "None";
@@ -3151,6 +3259,9 @@ export interface operations {
                 isFixed?: boolean;
                 review?: components["schemas"]["ReviewStatus"];
                 q?: string;
+                uncategorized?: boolean;
+                ignored?: boolean;
+                purchasesFrom?: string;
                 sort?: components["schemas"]["TransactionSort"];
                 offset?: number;
                 limit?: number;
@@ -3192,6 +3303,9 @@ export interface operations {
                 isFixed?: boolean;
                 review?: components["schemas"]["ReviewStatus"];
                 q?: string;
+                uncategorized?: boolean;
+                ignored?: boolean;
+                purchasesFrom?: string;
             };
             header?: never;
             path?: never;
@@ -3230,6 +3344,9 @@ export interface operations {
                 isFixed?: boolean;
                 review?: components["schemas"]["ReviewStatus"];
                 q?: string;
+                uncategorized?: boolean;
+                ignored?: boolean;
+                purchasesFrom?: string;
             };
             header?: never;
             path?: never;
@@ -5013,6 +5130,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MonthTrendResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    GetSpendingReport: {
+        parameters: {
+            query: {
+                by?: components["schemas"]["PeriodKind"];
+                day: string;
+                to?: string;
+                today: string;
+                includeBills: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpendingReportResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    GetSpendingPeriods: {
+        parameters: {
+            query: {
+                by: components["schemas"]["PeriodKind"];
+                today: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpendingPeriod"][];
                 };
             };
             /** @description Bad Request */

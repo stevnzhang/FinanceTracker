@@ -143,7 +143,6 @@ async function seed(base) {
     paycheck: await category('Paycheck', 'paycheck', 'Income'),
     rent: await category('Rent', 'rent', 'Expense', true),
     restaurants: await category('Restaurants', 'restaurants'),
-    paybacks: await category('Paybacks', 'paybacks'),
     shopping: await category('Shopping', 'shopping'),
     cash: await category('Cash spending', 'cash'),
     travel: await category('Travel', 'travel'),
@@ -158,7 +157,7 @@ async function seed(base) {
   };
   const p = {
     employer: await payee('Employer', c.paycheck), landlord: await payee('Landlord', c.rent), bistro: await payee('Bistro', c.restaurants),
-    alex: await payee('Alex', c.paybacks), clothing: await payee('Clothing Store', c.shopping), atm: await payee('ATM', c.cash),
+    alex: await payee('Alex', c.restaurants), clothing: await payee('Clothing Store', c.shopping), atm: await payee('ATM', c.cash),
     ramen: await payee('Tokyo Ramen', c.travel), netflix: await payee('Netflix', c.subscriptions),
   };
 
@@ -169,7 +168,7 @@ async function seed(base) {
   await spend(checking, '2027-01-02', p.landlord, c.rent, -1800);
   await spend(checking, '2027-01-05', p.employer, c.paycheck, 3000);
   await spend(visa, '2027-01-10', p.bistro, c.restaurants, -120);
-  await spend(checking, '2027-01-11', p.alex, c.paybacks, 60);
+  await spend(checking, '2027-01-11', p.alex, c.restaurants, 60);
   await spend(visa, '2027-01-12', p.clothing, c.shopping, -80);
   await spend(checking, '2027-01-18', p.atm, c.cash, -40);
   await spend(checking, '2027-01-20', p.employer, c.paycheck, 3000);
