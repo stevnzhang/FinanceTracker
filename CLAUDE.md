@@ -18,7 +18,7 @@ Open only the sections a task needs: Grep the heading or sentence; doc lines are
 3. **Prove it:** never say done, fixed or passing without running the check in the same turn; run the affected tests and builds; for UI, run `node scripts/ui-check.mjs <pages>` (add `--click "<text>"` steps to reach a state) and look at the screenshots. State plainly what went unverified. Then `docker compose up -d --build` and confirm a clean start with `docker compose ps` and `docker compose logs app --tail 40` (D129).
 4. **Simplest change that works:** minimal, targeted, maintainable (D36).
 5. **Explain concisely, in plain language:** what changed, why, what I should check. For unfamiliar concepts give an example and the trade-offs, then one recommendation (D37).
-6. **Record answers:** each new product, design, business or technical answer goes into `docs/decisions.md` in the same change; each correction that could recur becomes a rule here tagged `(L##)`, next L12.
+6. **Record answers:** each new product, design, business or technical answer goes into `docs/decisions.md` in the same change; each correction that could recur becomes a rule here tagged `(L##)`, next L13.
 
 ## My preferences
 - Few, consolidated docs (D38).
@@ -72,4 +72,5 @@ Open only the sections a task needs: Grep the heading or sentence; doc lines are
 ## Security
 - Logs never contain amounts, descriptions or tokens.
 - PostgreSQL stays inside Docker and Tailscale Funnel stays off; only the test database listens, on 127.0.0.1 (D113).
+- **My sensitive information never enters the chat (L12):** names (mine or other people's), amounts, balances, accounts, employer, transactions, passwords and keys, by any route: screenshots, page text, element search, scripts, file reads, logs, database queries. Before opening a page or file that may hold them (Rocket Money, the bank, the everyday app and its database, exports, `.env`), say how you will hide or leave them out; hide first, have a script confirm it by returning only yes or no, then look. Return only counts, labels or percentages, use made-up numbers in examples, and if it can't be hidden, stop and ask me.
 - Tests and examples use the test ledger in `docs/ledger-rules.md`, never real financial data.
