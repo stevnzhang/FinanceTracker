@@ -648,6 +648,11 @@ namespace FinanceTracker.Api.Platform.Database.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(false);
 
+                    b.Property<string>("Ignored")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
                     b.Property<bool>("IsWaiting")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
@@ -699,6 +704,8 @@ namespace FinanceTracker.Api.Platform.Database.Migrations
                         {
                             t.HasCheckConstraint("CK_Transactions_AmountInCents", "\"Amount\" = round(\"Amount\", 2)");
 
+                            t.HasCheckConstraint("CK_Transactions_Ignored", "\"Ignored\" IN ('None', 'Budget', 'Everything')");
+
                             t.HasCheckConstraint("CK_Transactions_OriginalAmount", "(\"OriginalAmount\" IS NULL) = (\"OriginalCurrency\" IS NULL)");
 
                             t.HasCheckConstraint("CK_Transactions_OriginalCurrency", "\"OriginalCurrency\" ~ '^[A-Z]{3}$'");
@@ -708,6 +715,8 @@ namespace FinanceTracker.Api.Platform.Database.Migrations
                             t.HasCheckConstraint("CK_Transactions_Transfer", "(\"TransferGroupId\" IS NULL) = (\"TransferAccountId\" IS NULL)");
 
                             t.HasCheckConstraint("CK_Transactions_TransferHasNoPayee", "\"TransferGroupId\" IS NULL OR \"PayeeId\" IS NULL");
+
+                            t.HasCheckConstraint("CK_Transactions_TransferNotIgnored", "\"TransferGroupId\" IS NULL OR \"Ignored\" = 'None'");
 
                             t.HasCheckConstraint("CK_Transactions_TransferToAnotherAccount", "\"TransferAccountId\" <> \"AccountId\"");
                         });

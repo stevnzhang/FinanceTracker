@@ -35,13 +35,13 @@ public static class PeriodSummaryEndpoint
                            coalesce(-sum("Amount") FILTER (WHERE "Kind" = 'Transfer'
                                AND NOT "AccountCountsAsSaving" AND "TransferAccountCountsAsSaving"), 0) AS "Saved"
                       FROM {{LedgerReportLines.View}}
-                     WHERE "Date" BETWEEN @from AND @to) AS totals
+                     WHERE "Date" BETWEEN @from AND @to AND {{LedgerReportLines.Counted}}) AS totals
             """, Parameters(from, to)).ToListAsync()).Single();
 
         var categories = await db.Database.SqlQueryRaw<CategoryRow>($$"""
             SELECT "CategoryId", "Kind", CASE WHEN "Kind" = 'Expense' THEN -sum("Amount") ELSE sum("Amount") END AS "Amount"
               FROM {{LedgerReportLines.View}}
-             WHERE "Date" BETWEEN @from AND @to AND "Kind" IN ('Income', 'Expense')
+             WHERE "Date" BETWEEN @from AND @to AND "Kind" IN ('Income', 'Expense') AND {{LedgerReportLines.Counted}}
              GROUP BY "CategoryId", "Kind"
              ORDER BY "Amount" DESC
             """, Parameters(from, to)).ToListAsync();

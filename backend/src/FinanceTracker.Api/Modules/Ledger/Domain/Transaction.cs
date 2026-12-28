@@ -83,6 +83,9 @@ public sealed partial class Transaction : Record
     /// <summary>Your own entries start reviewed; what a sync filed starts unreviewed</summary>
     public ReviewStatus Review { get; private set; } = ReviewStatus.Reviewed;
 
+    /// <summary>It stays in the list and in balances whatever this says</summary>
+    public IgnoredFrom Ignored { get; private set; }
+
     public Guid? TransferGroupId { get; private set; }
 
     /// <summary>For a transfer, the account on the other side</summary>
@@ -155,6 +158,14 @@ public sealed partial class Transaction : Record
         side.SetTransferLeg(account, own, Date, -Amount, Notes, transfer, nextDayOrder);
         side.Review = Review;
         return side;
+    }
+
+    /// <summary>Leaves it out of budgets, or of every total but balances; a transfer counts in neither, so it can't be ignored</summary>
+    public void Ignore(IgnoredFrom from)
+    {
+        if (IsTransfer && from != IgnoredFrom.None)
+            throw new LedgerRuleException("ignored", "A transfer can't be ignored");
+        Ignored = from;
     }
 
     /// <summary>Used when its payee is merged into another</summary>

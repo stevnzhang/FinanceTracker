@@ -20,7 +20,7 @@ public sealed record TransactionFilter(
 /// <summary>One page of the list; next is the offset of the following page, empty after the last</summary>
 public sealed record TransactionPage(List<TransactionResponse> Items, int? Next);
 
-/// <summary>The transactions shown, a transfer pair counted once, and what the lines shown add up to</summary>
+/// <summary>The transactions shown, a transfer pair counted once, and what the lines shown add up to, without those ignored from everything</summary>
 public sealed record TransactionTotals(int Count, decimal Spent, decimal Income);
 
 public static class SearchTransactionsEndpoints
@@ -68,7 +68,8 @@ public static class SearchTransactionsEndpoints
 
         var categories = await LedgerQueries.CategoriesAsync(db);
         var shown = await ShownAsync(db, filter);
-        var lines = db.Set<TransactionLine>().Where(l => shown.Select(t => t.Id).Contains(l.TransactionId));
+        var lines = db.Set<TransactionLine>()
+            .Where(l => shown.Where(t => t.Ignored != IgnoredFrom.Everything).Select(t => t.Id).Contains(l.TransactionId));
         if (filter.CategoryId is { } categoryId)
             lines = lines.Where(l => l.CategoryId == categoryId);
         if (filter.Type is { } type)

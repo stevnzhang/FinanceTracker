@@ -39,7 +39,7 @@ public static class CategoryLimitEndpoints
         var spending = await db.Database.SqlQueryRaw<Spending>($$"""
             SELECT "CategoryId", -sum("Amount") AS "Spent"
               FROM {{LedgerReportLines.View}}
-             WHERE "Kind" = 'Expense' AND "CategoryId" IS NOT NULL AND "Date" BETWEEN @from AND @to
+             WHERE "Kind" = 'Expense' AND "CategoryId" IS NOT NULL AND "Date" BETWEEN @from AND @to AND {{LedgerReportLines.Budgeted}}
              GROUP BY "CategoryId"
             """,
             new NpgsqlParameter("from", first),

@@ -87,12 +87,14 @@ internal sealed class TransactionTable : IEntityTypeConfiguration<Transaction>
             table.HasCheckConstraint("CK_Transactions_Transfer", "(\"TransferGroupId\" IS NULL) = (\"TransferAccountId\" IS NULL)");
             table.HasCheckConstraint("CK_Transactions_TransferToAnotherAccount", "\"TransferAccountId\" <> \"AccountId\"");
             table.HasCheckConstraint("CK_Transactions_TransferHasNoPayee", "\"TransferGroupId\" IS NULL OR \"PayeeId\" IS NULL");
+            table.HasCheckConstraint("CK_Transactions_TransferNotIgnored", "\"TransferGroupId\" IS NULL OR \"Ignored\" = 'None'");
         });
         transaction.ConfigureRecord();
         transaction.Property(t => t.Amount).HasPrecision(19, 4);
         transaction.Property(t => t.IsWaiting).HasDefaultValue(false);
         transaction.Property(t => t.FromBank).HasDefaultValue(false);
         transaction.StoreAsName(t => t.Review, nameof(Transaction.Review));
+        transaction.StoreAsName(t => t.Ignored, nameof(Transaction.Ignored));
         transaction.Property(t => t.BankName).HasMaxLength(PayeeBankName.MaxLength);
         transaction.Property(t => t.OriginalAmount).HasPrecision(19, 4);
         transaction.Property(t => t.OriginalCurrency).HasMaxLength(3).IsFixedLength();

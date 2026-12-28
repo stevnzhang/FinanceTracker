@@ -1,6 +1,6 @@
 # Rocket Money: how it works
 
-What Rocket Money does, screen by screen and rule by rule, so this app can copy it (D288). Researched 2026-12-27 from its help center, website and App Store page, reviews, the owner's own phone, and an earlier clickable recreation. Nobody signed in to Rocket Money for this, so anything only the app shows comes from the owner.
+What Rocket Money does, screen by screen and rule by rule, so this app can copy it (D288). Researched 2026-12-27 from its help center, website and App Store page, reviews, the owner's own phone, and an earlier clickable recreation. Anything only the phone app shows comes from the owner; its website was looked at later (below).
 
 ## How to use this file
 - Building something Rocket Money has: read its section, then its row in [Where we differ](#where-we-differ).
@@ -39,6 +39,13 @@ Premium can rearrange the Dashboard [HC 2677184]. A Watchlist of categories, mer
 **Recurring:** All (alphabetical by default), Upcoming, Calendar and an Inactive list [HC 3117398].
 
 **Net Worth:** Summary, Assets and Debt, with a chart over 1M, 3M, 6M or 1Y [mock; time frames also HC 5350283].
+
+**Its website** [site app, seen 2026-12-27 with the owner signed in; nothing personal kept]:
+- **Recurring:** tabs Upcoming, All Recurring, Calendar. Upcoming has a 14-day strip, then Next 7 days and Coming later, each with a count and total. All is grouped by type with a yearly total, search, sort and Show inactive. Calendar is a Sunday-first month with paid ticks. An item's menu: View history, Edit details (type, category, frequency, next amount, next date), Remove from list. Paychecks are listed too.
+- **Rules:** name contains a keyword, amount, account, date after; at least one past match is needed. Then change category, rename, assign to bill, ignore or tax deductible. "These will apply to N transactions": past ones change.
+- **Transactions:** rows have note and ignore buttons, and an ignored amount is grey. Details: date, name, amount, category, note, history, Tax deductible, Ignore, Split, Add rule.
+- **Spending:** Last month, This month, Custom; six months of income and spending bars; Include bills; a donut; categories with share, change and amount; Non-spending; needs categorization; a summary (income, bills, spending, saved); three largest purchases.
+- **Budgets:** month arrows; Basics (Earnings, Bills & Utilities) and Categories (Everything Else plus any added), each with budgeted, actual and remaining. Spending budget excludes bills. Left for savings = earnings − bills − spending budget. Left to spend, and how much that is per day.
 
 **Desktop:** a website, Premium only [HC 2677184]. It has transactions, budgets, rules, export and the bill calendar. It lacks splitting, category review, manual transactions, Payday View and adding bills by hand.
 
@@ -137,20 +144,20 @@ Canceling subscriptions, bill negotiation, its savings accounts, credit score, t
 | Card payments | Filed as Credit Card Payment, not counted | Filed as Credit card payment, and joined with the same amount arriving on the card (R56, R57) | Built (D295, D297) |
 | Internal transfers | Filed without asking | Clear ones the same; Zelle, Venmo and unclear ones ask (R57) | Built (D297) |
 | Category picker | Search, group chips, 3-column grid, Create Category first | `CategoryGrid` in a sheet | Open. Suggest: copy the layout in our style |
-| Disconnecting a bank | Deletes its history | Keeps it | Open. Suggest: keep ours |
-| Money paid back by friends | Same category as the expense, or Reimbursements | One Paybacks category (R06) | Open. Suggest: Rocket Money's way |
-| Ignore | Two levels | None | Open. Suggest: copy |
-| Rules | Name and/or amount, five actions | Bank name gives payee and usual category (R16) | Open. Suggest: copy, keep learning from fixes |
+| Disconnecting a bank | Deletes its history | Keeps it | Decided: keep ours (R53) |
+| Money paid back by friends | Same category as the expense, or Reimbursements | One Paybacks category (R06) | Decided: Rocket Money's way (D308) |
+| Ignore | Two levels | None | Decided: copy (D303); totals built (R60), the button is not |
+| Rules | Name and/or amount, five actions | Bank name gives payee and usual category (R16) | Decided: copy, keep learning from fixes (D305) |
 | Tags | Yes | None (F-TAG-01) | Open. Suggest: copy |
-| Transfers | A category on each side | Two linked transactions (R07) | Open. Suggest: keep ours, matched automatically |
-| Budgets | From income, with bills and Everything Else | A limit per category (R45) | Open |
-| Default categories | Fixed | All editable | Open. Suggest: keep ours |
+| Transfers | A category on each side | Two linked transactions (R07) | Decided: keep ours |
+| Budgets | From income, with bills and Everything Else | A limit per category (R45) | Decided: copy (D306) |
+| Default categories | Fixed | All editable | Decided: keep ours |
 | Safe to spend | Yes | None | Open |
-| Recurring | Detected | None (F-RCR-01, F-RCR-02) | Open |
+| Recurring | Detected | None (F-RCR-01, F-RCR-02) | Decided: copy (D309) |
 | Net worth | Switches for checking and home | Every account counts (R35) | Open |
 
 ## Still unknown: check on the phone
 1. Is a pending charge listed, and does it change **Current spend**? The owner guesses it isn't listed.
 2. Every reason the review cards give.
-3. Does a new rule also change past transactions?
+3. Which rule wins when two disagree?
 4. Does an unused budget carry into the next month?

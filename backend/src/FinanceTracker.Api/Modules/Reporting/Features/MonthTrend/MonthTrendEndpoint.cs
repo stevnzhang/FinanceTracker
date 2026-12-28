@@ -39,7 +39,7 @@ public static class MonthTrendEndpoint
         var monthsAgo = (current.Year - chosen.Year) * 12 + current.Month - chosen.Month;
         var last = current.AddMonths(-(monthsAgo / MonthsShown * MonthsShown));
         var span = (await db.Database.SqlQueryRaw<Span>($$"""
-            SELECT min("Date") AS "Start", max("Date") FILTER (WHERE "Kind" IN ('Income', 'Expense') AND "Date" <= @today) AS "Latest"
+            SELECT min("Date") AS "Start", max("Date") FILTER (WHERE "Kind" IN ('Income', 'Expense') AND "Date" <= @today AND {{LedgerReportLines.Counted}}) AS "Latest"
               FROM {{LedgerReportLines.View}}
             """, new NpgsqlParameter("today", today)).ToListAsync()).Single();
         var ledgerStart = span.Start is { } s && s < last ? s : last;
@@ -55,7 +55,7 @@ public static class MonthTrendEndpoint
                    coalesce(-sum("Amount") FILTER (WHERE "Kind" = 'Transfer'
                        AND NOT "AccountCountsAsSaving" AND "TransferAccountCountsAsSaving"), 0) AS "Saved"
               FROM {{LedgerReportLines.View}}
-             WHERE "Date" BETWEEN @from AND @to
+             WHERE "Date" BETWEEN @from AND @to AND {{LedgerReportLines.Counted}}
              GROUP BY GROUPING SETS ((1), (1, "CategoryId"))
             HAVING GROUPING("CategoryId") = 1 OR count(*) FILTER (WHERE "Kind" = 'Expense') > 0
              ORDER BY "Spending" DESC

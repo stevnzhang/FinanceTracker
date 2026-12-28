@@ -80,6 +80,7 @@ public sealed partial class Transaction
 
         TransferGroupId = groupId;
         TransferAccountId = other.Id;
+        Ignored = IgnoredFrom.None;
         PayeeId = null;
         Lines.Single().Set(transfer.Id, Amount);
         IsWaiting = false;
