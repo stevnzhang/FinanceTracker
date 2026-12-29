@@ -143,7 +143,7 @@ Canceling subscriptions, bill negotiation, its savings accounts, credit score, t
 | Account balance | The bank's number | The bank's number (R52) | Built (D288) |
 | Review | Noteworthy cards, then the rest | The same on the phone, from a card on Home (R59); Inbox for what is missing; Review filter in Transactions (R58) | Built (D299, D300) |
 | Amount and date | No editing seen | Locked on bank charges (R54) | Built (D291) |
-| Pending charges | Listed and counted at once | Top of Transactions, not counted (R47) | Decided: count at once (D317), not built |
+| Pending charges | Listed and counted at once | The same (R47) | Built (D317, D358) |
 | Bank removes a charge | Not documented | Goes by itself (R48) | Built (D292) |
 | Categories | 23 expense, 2 earnings, 5 ignored | Our own list plus Utilities, Home and Donations; yours first, then Plaid's (R55) | Built (D293, D298) |
 | Card payments | Filed as Credit Card Payment, not counted | Filed as Credit card payment, and joined with the same amount arriving on the card (R56, R57) | Built (D295, D297) |

@@ -31,16 +31,3 @@ internal sealed class BankAccountTable : IEntityTypeConfiguration<BankAccount>
         account.HasIndex(a => a.AccountId).IsUnique().HasFilter("\"DeletedAt\" IS NULL");
     }
 }
-
-internal sealed class BankPendingTable : IEntityTypeConfiguration<BankPending>
-{
-    public void Configure(EntityTypeBuilder<BankPending> pending)
-    {
-        pending.ToTable("BankPendings");
-        pending.ConfigureRecord();
-        pending.Property(p => p.ExternalId).HasMaxLength(BankConnection.MaxNameLength);
-        pending.Property(p => p.Amount).HasPrecision(19, 4);
-        pending.HasOne<BankAccount>().WithMany().HasForeignKey(p => p.BankAccountId).OnDelete(DeleteBehavior.Restrict);
-        pending.HasIndex(p => p.ExternalId).IsUnique();
-    }
-}

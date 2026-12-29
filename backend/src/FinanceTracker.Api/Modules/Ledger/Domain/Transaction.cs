@@ -77,6 +77,9 @@ public sealed partial class Transaction : Record
     public string? BankName { get; private set; }
     public bool IsSynced => BankName is not null;
 
+    /// <summary>The bank hasn't posted it yet: it counts as spending or income, but not in balances, which are the bank's</summary>
+    public bool IsPending { get; private set; }
+
     /// <summary>In the Inbox: an import not reviewed yet, or a synced charge that counts but has no category</summary>
     public bool NeedsReview => IsWaiting || Lines.Any(l => l.CategoryId is null);
 

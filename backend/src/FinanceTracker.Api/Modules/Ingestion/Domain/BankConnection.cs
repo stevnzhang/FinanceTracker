@@ -44,13 +44,3 @@ public sealed class BankAccount : Record
     /// <summary>What the bank said the account holds at the last sync, signed as yours are, so what a card owes is negative</summary>
     public decimal? BankBalance { get; set; }
 }
-
-/// <summary>A charge the bank hasn't posted yet; it is shown and counts nowhere</summary>
-public sealed class BankPending : Record
-{
-    public Guid BankAccountId { get; set; }
-    public required string ExternalId { get; set; }
-    public DateOnly Date { get; set; }
-    public decimal Amount { get; set; }
-    public required string Description { get; set; }
-}

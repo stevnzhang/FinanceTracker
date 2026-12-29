@@ -93,6 +93,7 @@ internal sealed class TransactionTable : IEntityTypeConfiguration<Transaction>
         transaction.Property(t => t.Amount).HasPrecision(19, 4);
         transaction.Property(t => t.IsWaiting).HasDefaultValue(false);
         transaction.Property(t => t.FromBank).HasDefaultValue(false);
+        transaction.Property(t => t.IsPending).HasDefaultValue(false);
         transaction.StoreAsName(t => t.Review, nameof(Transaction.Review));
         transaction.StoreAsName(t => t.Ignored, nameof(Transaction.Ignored));
         transaction.Property(t => t.BankName).HasMaxLength(PayeeBankName.MaxLength);

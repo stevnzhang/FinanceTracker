@@ -1607,7 +1607,6 @@ export interface components {
             targets: components["schemas"]["BankTarget"][];
         };
         BankInboxResponse: {
-            pending: components["schemas"]["PendingCharge"][];
             notices: components["schemas"]["BankNotice"][];
         };
         BankNameChangeDto: {
@@ -2220,18 +2219,6 @@ export interface components {
             transferAccountId: null | string;
             bankNames: string[];
         };
-        PendingCharge: {
-            /** Format: uuid */
-            id: string;
-            /** Format: date */
-            date: string;
-            /** Format: double */
-            amount: number;
-            description: string;
-            /** Format: uuid */
-            accountId: string;
-            accountName: string;
-        };
         /** @enum {unknown} */
         PeriodKind: "Week" | "Month" | "Year" | null;
         PeriodSummaryResponse: {
@@ -2526,6 +2513,8 @@ export interface components {
             review: components["schemas"]["ReviewStatus"];
             bankName?: null | string;
             ignored?: components["schemas"]["IgnoredFrom"];
+            /** @default false */
+            isPending: boolean;
         };
         /** @enum {unknown} */
         TransactionSort: "Newest" | "Oldest" | "AmountHighToLow" | "AmountLowToHigh";

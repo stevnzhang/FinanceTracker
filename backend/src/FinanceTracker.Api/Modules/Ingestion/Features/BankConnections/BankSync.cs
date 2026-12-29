@@ -16,7 +16,7 @@ public sealed class BankSyncGate : SemaphoreSlim
     public BankSyncGate() : base(1, 1) { }
 }
 
-/// <summary>Brings in a bank's balances and posted charges, which count at once, and keeps its pending ones aside</summary>
+/// <summary>Brings in a bank's balances and charges, which count at once; a pending one becomes its posted one</summary>
 internal sealed partial class BankSync(
     AppDbContext db, PlaidClient plaid, IDataProtectionProvider protection, LedgerImports ledger, LedgerInbox inbox,
     LedgerMerges merges, LedgerRules ledgerRules, LedgerBankAccounts banks, MergeFinder finder, BankSyncGate gate, TimeProvider clock, ILogger<BankSync> logger)
@@ -80,15 +80,13 @@ internal sealed partial class BankSync(
             connection.ProtectedAccessToken = "";
             connection.DeletedAt = now;
             var accounts = await db.Set<BankAccount>().Where(a => a.ConnectionId == connectionId).ToListAsync(ct);
-            var ids = accounts.Select(a => a.Id).ToList();
             foreach (var account in accounts)
             {
                 account.DeletedAt = now;
                 if (account.AccountId is { } mine)
                     await banks.SetBalanceAsync(mine, null, ct);
             }
-            foreach (var pending in await db.Set<BankPending>().Where(p => ids.Contains(p.BankAccountId)).ToListAsync(ct))
-                pending.DeletedAt = now;
+            await RemovePendingAsync(accounts.Select(a => a.AccountId).OfType<Guid>().ToList(), CancellationToken.None);
             // Plaid's side is done, so a closed page must not stop this from being saved
             await db.SaveChangesAsync(CancellationToken.None);
             return true;
@@ -139,13 +137,17 @@ internal sealed partial class BankSync(
         foreach (var account in accounts.Where(a => a.AccountId != null))
             await banks.SetBalanceAsync(account.AccountId!.Value, account.BankBalance, ct);
 
-        await RemoveAsync(pages.SelectMany(p => p.Removed).Select(r => r.TransactionId).ToList(), ct);
+        var removed = pages.SelectMany(p => p.Removed).Select(r => r.TransactionId).ToHashSet();
         var after = accounts.ToDictionary(a => a.PlaidAccountId, a => a.SyncAfter);
         var changed = pages.SelectMany(p => p.Added.Concat(p.Modified))
             .Where(t => targets.ContainsKey(t.AccountId) && !(DateOf(t) <= after[t.AccountId]))
             .GroupBy(t => t.TransactionId).Select(g => g.Last()).ToList();
-        await SavePendingAsync(changed.Where(t => t.Pending).ToList(), targets, ct);
-        await SavePostedAsync(connection, changed.Where(t => !t.Pending).ToList(), targets, ct);
+        var posted = changed.Where(t => !t.Pending).ToList();
+        await PostAsync(posted, removed, targets, ct);
+        await RemoveAsync(await LiveAsync(removed, ct), ct);
+        // One that is already gone or posted would count next to its posted one
+        var replaced = posted.Select(t => t.PendingTransactionId).OfType<string>().Concat(removed).ToHashSet();
+        await SaveChargesAsync(connection, changed.Where(t => !t.Pending || !replaced.Contains(t.TransactionId)).ToList(), targets, ct);
 
         db.ChangeSource = "Sync";
         await SettleAsync(targets.Values.Select(t => t.Account.Id).ToHashSet(), ct);
@@ -188,15 +190,51 @@ internal sealed partial class BankSync(
     private static string? MerchantOf(PlaidTransaction t) =>
         t.MerchantName?.Trim() is { Length: > 0 } name ? name[..Math.Min(name.Length, Matching.MaxPayeeNameLength)].TrimEnd() : null;
 
-    /// <summary>What the bank removed goes, reviewed or not, with the other side the app made for a transfer; an archived account keeps its own</summary>
-    private async Task RemoveAsync(List<string> externalIds, CancellationToken ct)
+    /// <summary>Drops what these accounts have pending when their bank goes or is matched again; without its record a later sync can bring it back</summary>
+    public async Task RemovePendingAsync(IReadOnlyCollection<Guid> accountIds, CancellationToken ct)
     {
-        if (externalIds.Count == 0)
-            return;
-        foreach (var pending in await db.Set<BankPending>().Where(p => externalIds.Contains(p.ExternalId)).ToListAsync(ct))
-            pending.DeletedAt = clock.GetUtcNow();
+        var pending = await ledger.PendingInAsync(accountIds, ct);
+        var records = await db.Set<ImportRecord>().Where(r => r.ExternalId != null && r.TransactionId != null && pending.Contains(r.TransactionId.Value)).ToListAsync(ct);
+        await RemoveAsync(records, ct);
+        foreach (var record in records)
+            record.DeletedAt = clock.GetUtcNow();
+        await db.SaveChangesAsync(ct);
+    }
 
-        var records = await LiveAsync(externalIds, ct);
+    /// <summary>
+    /// A posted charge takes over its pending one, which keeps what you gave it, so it is no longer one to add or remove.
+    /// The bank usually says which one it was; if not, a pending one it removes from the same account for the same amount is it
+    /// </summary>
+    private async Task PostAsync(
+        List<PlaidTransaction> posted, HashSet<string> removed, Dictionary<string, (Guid BankAccountId, ImportTarget Account)> targets, CancellationToken ct)
+    {
+        var known = (await LiveAsync(posted.Select(t => t.TransactionId).ToList(), ct)).Select(r => r.ExternalId).ToHashSet();
+        var arriving = posted.Where(t => !known.Contains(t.TransactionId)).ToList();
+        var records = await LiveAsync(arriving.Select(t => t.PendingTransactionId).OfType<string>().Concat(removed).ToHashSet(), ct);
+        var pending = await ledger.PendingAsync(records.Select(r => r.TransactionId).OfType<Guid>().ToList(), ct);
+        var batches = records.Select(r => r.BatchId).ToList();
+        var accounts = await db.Set<ImportBatch>().Where(b => batches.Contains(b.Id)).ToDictionaryAsync(b => b.Id, b => b.AccountId, ct);
+        // Linked ones first, so a guess never takes another charge's pending one
+        foreach (var t in arriving.OrderBy(t => t.PendingTransactionId is null))
+        {
+            var record = t.PendingTransactionId is { } id
+                ? records.FirstOrDefault(r => r.ExternalId == id)
+                : records.FirstOrDefault(r => removed.Contains(r.ExternalId!) && r.TransactionId is { } mine && pending.Contains(mine)
+                    && accounts[r.BatchId] == targets[t.AccountId].Account.Id
+                    && (r.BankNewAmount ?? r.Amount) == decimal.Round(-t.Amount, 2, MidpointRounding.AwayFromZero));
+            if (record is null)
+                continue;
+            removed.Remove(record.ExternalId!);
+            record.ExternalId = t.TransactionId;
+        }
+        await db.SaveChangesAsync(ct);
+    }
+
+    /// <summary>What the bank removed goes, reviewed or not, with the other side the app made for a transfer; an archived account keeps its own</summary>
+    private async Task RemoveAsync(List<ImportRecord> records, CancellationToken ct)
+    {
+        if (records.Count == 0)
+            return;
         var batches = records.Select(r => r.BatchId).ToList();
         var accounts = await db.Set<ImportBatch>().Where(b => batches.Contains(b.Id)).ToDictionaryAsync(b => b.Id, b => b.AccountId, ct);
         var open = await inbox.ActiveAccountIdsAsync(ct);
@@ -284,32 +322,11 @@ internal sealed partial class BankSync(
         }
     }
 
-    private async Task SavePendingAsync(
-        List<PlaidTransaction> pending, Dictionary<string, (Guid BankAccountId, ImportTarget Account)> targets, CancellationToken ct)
+    private async Task SaveChargesAsync(
+        BankConnection connection, List<PlaidTransaction> charges, Dictionary<string, (Guid BankAccountId, ImportTarget Account)> targets, CancellationToken ct)
     {
-        var ids = pending.Select(t => t.TransactionId).ToList();
-        var saved = await db.Set<BankPending>().IgnoreQueryFilters().Where(p => ids.Contains(p.ExternalId)).ToDictionaryAsync(p => p.ExternalId, ct);
-        foreach (var t in pending)
-        {
-            if (!saved.TryGetValue(t.TransactionId, out var row))
-            {
-                row = new BankPending { Id = Guid.CreateVersion7(), ExternalId = t.TransactionId, Description = "" };
-                db.Add(row);
-            }
-            row.BankAccountId = targets[t.AccountId].BankAccountId;
-            row.Date = DateOf(t);
-            row.Amount = -t.Amount;
-            row.Description = DescriptionOf(t);
-            row.DeletedAt = null;
-        }
-        await db.SaveChangesAsync(ct);
-    }
-
-    private async Task SavePostedAsync(
-        BankConnection connection, List<PlaidTransaction> posted, Dictionary<string, (Guid BankAccountId, ImportTarget Account)> targets, CancellationToken ct)
-    {
-        var known = (await LiveAsync(posted.Select(t => t.TransactionId).ToList(), ct)).ToLookup(r => r.ExternalId!);
-        foreach (var t in posted)
+        var known = (await LiveAsync(charges.Select(t => t.TransactionId).ToList(), ct)).ToLookup(r => r.ExternalId!);
+        foreach (var t in charges)
             foreach (var record in known[t.TransactionId].Where(r => r.TransactionId != null))
             {
                 // Compared with what the bank said before, so a date or amount you changed stays unless the bank's changed too
@@ -322,7 +339,7 @@ internal sealed partial class BankSync(
                 await db.SaveChangesAsync(ct);
             }
 
-        foreach (var group in posted.Where(t => !known.Contains(t.TransactionId)).GroupBy(t => t.AccountId))
+        foreach (var group in charges.Where(t => !known.Contains(t.TransactionId)).GroupBy(t => t.AccountId))
         {
             var account = targets[group.Key].Account;
             var rows = group.OrderByDescending(DateOf)
@@ -345,9 +362,15 @@ internal sealed partial class BankSync(
             await ImportEndpoints.AddBatchAsync(plan, batch, intoEntries, ledger, merges, db, ct);
             await db.SaveChangesAsync(ct);
         }
+
+        db.ChangeSource = "Sync";
+        var isPending = charges.ToDictionary(t => t.TransactionId, t => t.Pending);
+        await ledger.SetPendingAsync((await LiveAsync(isPending.Keys, ct)).Where(r => r.TransactionId != null)
+            .GroupBy(r => r.TransactionId!.Value).ToDictionary(g => g.Key, g => isPending[g.First().ExternalId!]), ct);
+        await db.SaveChangesAsync(ct);
     }
 
-    private async Task<List<ImportRecord>> LiveAsync(List<string> externalIds, CancellationToken ct) =>
+    private async Task<List<ImportRecord>> LiveAsync(IReadOnlyCollection<string> externalIds, CancellationToken ct) =>
         await db.Set<ImportRecord>()
             .Where(r => r.ExternalId != null && externalIds.Contains(r.ExternalId))
             .Where(r => db.Set<ImportBatch>().Any(b => b.Id == r.BatchId && b.UndoneAt == null))
