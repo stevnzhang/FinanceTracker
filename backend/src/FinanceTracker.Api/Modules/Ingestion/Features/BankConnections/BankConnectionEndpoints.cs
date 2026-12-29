@@ -17,11 +17,10 @@ public sealed record LinkTokenResponse(string LinkToken);
 public sealed record ConnectBankRequest(string PublicToken, string InstitutionName);
 public sealed record MatchBankAccountRequest(Guid? AccountId);
 
-public sealed record PendingCharge(Guid Id, DateOnly Date, decimal Amount, string Description, Guid AccountId, string AccountName);
 
 /// <summary>A split or transfer the bank has since changed to an amount that couldn't be applied</summary>
 public sealed record BankNotice(Guid TransactionId, DateOnly Date, decimal Amount, decimal? NewAmount, string Description, string AccountName);
-public sealed record BankInboxResponse(List<PendingCharge> Pending, List<BankNotice> Notices);
+public sealed record BankInboxResponse(List<BankNotice> Notices);
 public sealed record BankRemovalResponse(DateTimeOffset RemovedAt);
 public sealed record BankRestoreRequest(DateTimeOffset RemovedAt);
 
@@ -133,7 +132,7 @@ public static class BankConnectionEndpoints
 
     /// <summary>Matches a bank account with one of yours, or with none, and reads its history again</summary>
     private static async Task<Results<NoContent, NotFound, ValidationProblem>> Match(
-        Guid id, MatchBankAccountRequest request, AppDbContext db, LedgerImports ledger, LedgerBankAccounts banks, BankSync sync, TimeProvider clock, CancellationToken ct)
+        Guid id, MatchBankAccountRequest request, AppDbContext db, LedgerImports ledger, LedgerBankAccounts banks, BankSync sync, CancellationToken ct)
     {
         if (await db.Set<BankAccount>().SingleOrDefaultAsync(a => a.Id == id, ct) is not { } account)
             return TypedResults.NotFound();
@@ -144,44 +143,32 @@ public static class BankConnectionEndpoints
             if (await db.Set<BankAccount>().AnyAsync(a => a.AccountId == target && a.Id != id, ct))
                 return Problem("Another bank account already goes there");
         }
-        if (account.AccountId is { } before && before != request.AccountId)
-            await banks.SetBalanceAsync(before, null, ct);
+        if (account.AccountId is { } before)
+        {
+            await sync.RemovePendingAsync([before], ct);
+            if (before != request.AccountId)
+                await banks.SetBalanceAsync(before, null, ct);
+        }
         account.AccountId = request.AccountId;
         account.Decided = true;
         account.SyncAfter = request.AccountId is { } matched ? await banks.NewestDateAsync(matched, ct) : null;
         var connection = await db.Set<BankConnection>().SingleAsync(c => c.Id == account.ConnectionId, ct);
         connection.Cursor = null;
         connection.LastSyncedAt = null;
-        foreach (var pending in await db.Set<BankPending>().Where(p => p.BankAccountId == id).ToListAsync(ct))
-            pending.DeletedAt = clock.GetUtcNow();
         await db.SaveChangesAsync(ct);
         await sync.RunAsync([connection.Id], ct);
         return TypedResults.NoContent();
     }
 
-    private static async Task<Ok<BankInboxResponse>> Inbox(AppDbContext db, LedgerImports ledger, LedgerInbox inbox, CancellationToken ct)
+    private static async Task<Ok<BankInboxResponse>> Inbox(AppDbContext db, LedgerInbox inbox, CancellationToken ct)
     {
-        var names = new Dictionary<Guid, string>();
-        var pending = new List<PendingCharge>();
-        var waiting = await db.Set<BankPending>()
-            .Join(db.Set<BankAccount>(), p => p.BankAccountId, a => a.Id, (p, a) => new { p, a.AccountId })
-            .Where(x => x.AccountId != null)
-            .OrderByDescending(x => x.p.Date).ThenByDescending(x => x.p.CreatedAt)
-            .ToListAsync(ct);
-        foreach (var x in waiting)
-        {
-            if (!names.TryGetValue(x.AccountId!.Value, out var name))
-                names[x.AccountId.Value] = name = (await ledger.FindTargetAsync(x.AccountId.Value, ct))?.Name ?? "";
-            pending.Add(new PendingCharge(x.p.Id, x.p.Date, x.p.Amount, x.p.Description, x.AccountId.Value, name));
-        }
-
         var records = await Noticed(db).ToListAsync(ct);
         var live = (await inbox.DescribeAsync(records.Select(r => r.TransactionId!.Value).ToList(), ct)).ToDictionary(s => s.Id);
         var notices = records.Where(r => live.ContainsKey(r.TransactionId!.Value))
             .Select(r => (r, s: live[r.TransactionId!.Value]))
             .Select(x => new BankNotice(x.r.TransactionId!.Value, x.s.Date, x.r.Amount, x.r.BankNewAmount, x.r.Description, x.s.AccountName))
             .OrderByDescending(n => n.Date).ToList();
-        return TypedResults.Ok(new BankInboxResponse(pending, notices));
+        return TypedResults.Ok(new BankInboxResponse(notices));
     }
 
     private static async Task<Results<NoContent, NotFound>> Keep(Guid transactionId, AppDbContext db, CancellationToken ct)

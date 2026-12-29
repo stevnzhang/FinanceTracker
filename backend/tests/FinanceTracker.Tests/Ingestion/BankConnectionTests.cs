@@ -64,10 +64,10 @@ public abstract class BankConnectionTestBase(ApiFixture fixture) : IClassFixture
         }
 
         /// <summary>Plaid's sign: money out is positive</summary>
-        public static object Charge(string id, decimal amount, string date = "2027-01-05", bool pending = false, string? purchased = null, string text = "BLUE BOTTLE COFFEE", string? merchant = null, string? category = null, string account = "plaid-checking") => new
+        public static object Charge(string id, decimal amount, string date = "2027-01-05", bool pending = false, string? purchased = null, string text = "BLUE BOTTLE COFFEE", string? merchant = null, string? category = null, string account = "plaid-checking", string? pendingId = null) => new
         {
             transaction_id = id, account_id = account, amount, date, authorized_date = purchased,
-            name = "Blue Bottle", original_description = text, pending, merchant_name = merchant,
+            name = "Blue Bottle", original_description = text, pending, pending_transaction_id = pendingId, merchant_name = merchant,
             personal_finance_category = category is null ? null : new { primary = "UNUSED", detailed = category },
         };
 
@@ -278,7 +278,7 @@ public class BankConnectionFilingTests(ApiFixture fixture) : BankConnectionTestB
     public async Task R50_a_new_bank_account_gets_one_that_agrees_with_the_bank()
     {
         var plaid = new FakePlaid { Account = Checking(100m) };
-        plaid.Next([FakePlaid.Charge("coffee-1", 6.50m), FakePlaid.Charge("pending-1", 3m, pending: true)]);
+        plaid.Next([FakePlaid.Charge("coffee-1", 6.50m), FakePlaid.Charge("pending-1", 3m, pending: true, category: "FOOD_AND_DRINK_COFFEE")]);
         var (app, browser, _) = await StartAsync(plaid);
         await using var __ = app;
 
@@ -288,7 +288,7 @@ public class BankConnectionFilingTests(ApiFixture fixture) : BankConnectionTestB
         var accountId = Assert.Single(bank.Accounts).AccountId!.Value;
         var waiting = (await browser.GetFromJsonAsync<InboxResponse>("/api/inbox", LedgerApi.Json))!;
         await ConfirmAsync(browser, Assert.Single(waiting.NeedsYou), (await browser.CategoryAsync("Misc")).Id);
-        Assert.Equal(100m, await BalanceAsync(browser, accountId));
+        Assert.Equal(100m, (await browser.TransactionsAsync(accountId)).Where(t => !t.IsPending).Sum(t => t.Amount));
     }
 
     [Fact]
@@ -844,22 +844,116 @@ public class BankConnectionSyncTests(ApiFixture fixture) : BankConnectionTestBas
         Assert.Equal(40m, (await BalancesAsync(browser, DateOnly.FromDateTime(TimeProvider.System.GetLocalNow().DateTime))).Owed);
     }
 
+    private static async Task<TransactionResponse?> FromBankAsync(Setup s) =>
+        (await s.Browser.TransactionsAsync(s.AccountId)).SingleOrDefault(t => t.BankName != null);
+
+    private static async Task<decimal> SpentInJanuaryAsync(Setup s) =>
+        (await s.Browser.SendOkAsync<PeriodSummaryResponse>(HttpMethod.Get, "/api/reports/summary?from=2027-01-01&to=2027-01-31")).Spending;
+
+    private static async Task GiveCategoryAsync(Setup s, TransactionResponse t, Guid categoryId) =>
+        await s.Browser.SendOkAsync<TransactionResponse>(HttpMethod.Put, $"/api/transactions/{t.Id}",
+            new UpdateTransactionRequest(s.AccountId, t.Date, t.Amount, t.PayeeId, "Dinner", null, null, [new(categoryId, t.Amount)]));
+
     [Fact]
-    public async Task R47_a_pending_charge_waits_aside_and_its_posted_one_replaces_it()
+    public async Task R47_a_pending_charge_counts_at_once_and_posts_as_the_same_transaction()
     {
-        var s = await MatchedAsync(FakePlaid.Charge("pending-1", 6.50m, pending: true));
+        var s = await MatchedAsync(FakePlaid.Charge("pending-1", 40m, pending: true, category: "FOOD_AND_DRINK_COFFEE"));
         await using var _ = s.App;
 
-        var pending = Assert.Single((await BankInboxAsync(s)).Pending);
-        Assert.Equal(-6.50m, pending.Amount);
-        Assert.Empty(await ItemsAsync(s));
-        Assert.Empty(await s.Browser.TransactionsAsync(s.AccountId).ContinueWith(t => t.Result.Where(x => x.Amount == -6.50m).ToList()));
+        var pending = (await FromBankAsync(s))!;
+        Assert.Equal((-40m, true), (pending.Amount, pending.IsPending));
+        Assert.Equal(40m, await SpentInJanuaryAsync(s));
+        var gifts = (await s.Browser.CategoryAsync("Gifts")).Id;
+        await GiveCategoryAsync(s, pending, gifts);
 
-        s.Plaid.Next(added: [FakePlaid.Charge("posted-1", 7.00m)], removed: ["pending-1"]);
+        s.Plaid.Next(added: [FakePlaid.Charge("posted-1", 48m, date: "2027-01-06", category: "FOOD_AND_DRINK_COFFEE", pendingId: "pending-1")], removed: ["pending-1"]);
+        await SyncAsync(s);
         await SyncAsync(s);
 
-        Assert.Empty((await BankInboxAsync(s)).Pending);
-        Assert.Equal(-7.00m, Assert.Single(await ItemsAsync(s)).Amount);
+        var posted = (await FromBankAsync(s))!;
+        Assert.Equal((pending.Id, -48m, new DateOnly(2027, 1, 6), false), (posted.Id, posted.Amount, posted.Date, posted.IsPending));
+        Assert.Equal((gifts, "Dinner"), (posted.Lines.Single().CategoryId!.Value, posted.Notes));
+        Assert.Equal(48m, await SpentInJanuaryAsync(s));
+    }
+
+    [Fact]
+    public async Task R47_a_pending_charge_the_bank_drops_goes_and_one_it_changes_follows()
+    {
+        var s = await MatchedAsync(FakePlaid.Charge("pending-1", 40m, pending: true, category: "FOOD_AND_DRINK_COFFEE"));
+        await using var _ = s.App;
+
+        s.Plaid.Next(modified: [FakePlaid.Charge("pending-1", 45m, pending: true, category: "FOOD_AND_DRINK_COFFEE")]);
+        await SyncAsync(s);
+        Assert.Equal((-45m, true), ((await FromBankAsync(s))!.Amount, (await FromBankAsync(s))!.IsPending));
+
+        s.Plaid.Next(removed: ["pending-1"]);
+        await SyncAsync(s);
+        Assert.Null(await FromBankAsync(s));
+        Assert.Equal(0m, await SpentInJanuaryAsync(s));
+    }
+
+    [Fact]
+    public async Task R47_a_posted_charge_the_bank_does_not_link_still_takes_over_the_pending_one_of_the_same_amount()
+    {
+        var s = await MatchedAsync(FakePlaid.Charge("pending-1", 40m, pending: true, category: "FOOD_AND_DRINK_COFFEE"));
+        await using var _ = s.App;
+        var pending = (await FromBankAsync(s))!;
+
+        s.Plaid.Next(added: [FakePlaid.Charge("posted-1", 40m, category: "FOOD_AND_DRINK_COFFEE")], removed: ["pending-1"]);
+        await SyncAsync(s);
+
+        var posted = (await FromBankAsync(s))!;
+        Assert.Equal((pending.Id, false), (posted.Id, posted.IsPending));
+    }
+
+    [Fact]
+    public async Task R47_a_pending_charge_merges_with_your_own_entry()
+    {
+        var s = await MatchedAsync();
+        await using var _ = s.App;
+        var mine = LedgerApi.NewTransaction(s.AccountId, -40m, (await s.Browser.CategoryAsync("Gifts")).Id, new DateOnly(2027, 1, 5));
+        await s.Browser.CreateTransactionAsync(mine);
+
+        s.Plaid.Next(added: [FakePlaid.Charge("pending-1", 40m, pending: true)]);
+        await SyncAsync(s);
+
+        Assert.Equal((mine.Id, true), ((await FromBankAsync(s))!.Id, (await FromBankAsync(s))!.IsPending));
+        Assert.Equal(40m, await SpentInJanuaryAsync(s));
+    }
+
+    [Fact]
+    public async Task R47_a_pending_card_payment_is_not_spending()
+    {
+        var s = await MatchedAsync(FakePlaid.Charge("move", 50m, pending: true, text: "ONLINE MOVE", category: "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT"));
+        await using var _ = s.App;
+
+        Assert.True((await FromBankAsync(s))!.IsPending);
+        Assert.Equal(0m, await SpentInJanuaryAsync(s));
+    }
+
+    [Fact]
+    public async Task R47_balances_leave_pending_charges_out()
+    {
+        var today = DateOnly.FromDateTime(TimeProvider.System.GetLocalNow().DateTime);
+        var plaid = new FakePlaid { Account = Checking(100m) };
+        plaid.Next([FakePlaid.Charge("coffee", 6.50m, date: $"{today.AddDays(-3):yyyy-MM-dd}"), FakePlaid.Charge("dinner", 40m, date: $"{today:yyyy-MM-dd}", pending: true)]);
+        var (app, browser, _) = await StartAsync(plaid);
+        await using var __ = app;
+        (await browser.PostAsJsonAsync("/api/bank-connections", new ConnectBankRequest("public-1", "Chase"))).EnsureSuccessStatusCode();
+
+        Assert.Equal((100m, 100m), ((await BalancesAsync(browser, today)).Balance, (await BalancesAsync(browser, today.AddDays(-1))).Balance));
+    }
+
+    [Fact]
+    public async Task R47_matching_the_bank_account_again_brings_its_pending_charge_back_once()
+    {
+        var s = await MatchedAsync(FakePlaid.Charge("pending-1", 40m, pending: true, category: "FOOD_AND_DRINK_COFFEE"));
+        await using var _ = s.App;
+
+        (await s.Browser.SendAsync(HttpMethod.Put, $"/api/bank-connections/accounts/{s.BankAccountId}", new MatchBankAccountRequest(s.AccountId))).EnsureSuccessStatusCode();
+
+        Assert.True((await FromBankAsync(s))!.IsPending);
+        Assert.Equal(40m, await SpentInJanuaryAsync(s));
     }
 
     [Fact]
@@ -883,8 +977,7 @@ public class BankConnectionSyncTests(ApiFixture fixture) : BankConnectionTestBas
         var s = await MatchedAsync(FakePlaid.Charge("coffee-1", 6.500000000000001m), FakePlaid.Charge("coffee-2", 7.255m, pending: true));
         await using var _ = s.App;
 
-        Assert.Equal(-6.50m, Assert.Single(await ItemsAsync(s)).Amount);
-        Assert.Equal(-7.26m, Assert.Single((await BankInboxAsync(s)).Pending).Amount);
+        Assert.Equal([-7.26m, -6.50m], (await ItemsAsync(s)).Select(i => i.Amount).Order());
     }
 
     [Fact]
@@ -979,7 +1072,7 @@ public class BankConnectionDisconnectTests(ApiFixture fixture) : BankConnectionT
     public async Task R53_disconnecting_ends_the_access_at_Plaid_and_keeps_what_was_synced()
     {
         var plaid = new FakePlaid { Account = Checking(100m) };
-        plaid.Next([FakePlaid.Charge("confirmed", 6.50m), FakePlaid.Charge("waiting", 8m), FakePlaid.Charge("pending", 3m, pending: true)]);
+        plaid.Next([FakePlaid.Charge("confirmed", 6.50m), FakePlaid.Charge("waiting", 8m), FakePlaid.Charge("pending", 3m, pending: true, category: "FOOD_AND_DRINK_COFFEE")]);
         var (app, browser, database) = await StartAsync(plaid);
         await using var _ = app;
         (await browser.PostAsJsonAsync("/api/bank-connections", new ConnectBankRequest("public-1", "Chase"))).EnsureSuccessStatusCode();
@@ -990,7 +1083,7 @@ public class BankConnectionDisconnectTests(ApiFixture fixture) : BankConnectionT
             return [.. inbox.NeedsYou, .. inbox.LooksRight];
         }
         await ConfirmAsync(browser, (await Waiting()).Single(i => i.Amount == -6.50m), (await browser.CategoryAsync("Misc")).Id);
-        var balance = await BalanceAsync(browser, account);
+        var balance = (await browser.TransactionsAsync(account)).Where(t => !t.IsPending).Sum(t => t.Amount);
 
         (await DisconnectAsync(browser)).EnsureSuccessStatusCode();
 
@@ -999,7 +1092,6 @@ public class BankConnectionDisconnectTests(ApiFixture fixture) : BankConnectionT
         using var sent = JsonDocument.Parse(body);
         Assert.Equal(Token, sent.RootElement.GetProperty("access_token").GetString());
         Assert.Empty((await ListAsync(browser)).Connections);
-        Assert.Empty((await browser.GetFromJsonAsync<BankInboxResponse>("/api/bank-connections/inbox", LedgerApi.Json))!.Pending);
         Assert.Equal(balance, await BalanceAsync(browser, account));
         Assert.Equal(-8m, Assert.Single(await Waiting()).Amount);
         await using (var db = Fixture.CreateDb(database))

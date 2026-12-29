@@ -91,6 +91,21 @@ public sealed class LedgerImports(AppDbContext db)
         return transaction.TakeBankChange(account, date, amount, await LedgerQueries.NextDayOrderWithPendingAsync(db, date));
     }
 
+    /// <summary>Those of the transactions the bank hasn't posted yet</summary>
+    public async Task<HashSet<Guid>> PendingAsync(IReadOnlyCollection<Guid> transactionIds, CancellationToken ct) =>
+        await db.Set<Transaction>().Where(t => transactionIds.Contains(t.Id) && t.IsPending).Select(t => t.Id).ToHashSetAsync(ct);
+
+    /// <summary>What the bank hasn't posted yet in these accounts</summary>
+    public async Task<List<Guid>> PendingInAsync(IReadOnlyCollection<Guid> accountIds, CancellationToken ct) =>
+        await db.Set<Transaction>().Where(t => accountIds.Contains(t.AccountId) && t.IsPending).Select(t => t.Id).ToListAsync(ct);
+
+    /// <summary>Notes which are pending and which are posted, also on ones you deleted, so an undo brings them back right</summary>
+    public async Task SetPendingAsync(IReadOnlyDictionary<Guid, bool> pending, CancellationToken ct)
+    {
+        foreach (var transaction in await db.Set<Transaction>().IgnoreQueryFilters().Where(t => pending.Keys.Contains(t.Id)).ToListAsync(ct))
+            transaction.SetPending(pending[transaction.Id]);
+    }
+
     private static ImportTarget ToTarget(Account account, Dictionary<Guid, string> labels) =>
         new(account.Id, labels[account.Id], account.TrackedBy == TrackedBy.Transactions && account.ArchivedAt is null, account.ArchivedAt is not null);
 }

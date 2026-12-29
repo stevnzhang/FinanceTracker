@@ -13,6 +13,9 @@ public sealed partial class Transaction
         return transaction;
     }
 
+    /// <summary>Notes whether the bank has posted it; nothing else changes</summary>
+    public void SetPending(bool pending) => IsPending = pending;
+
     /// <summary>Notes whether you have looked at it; nothing else changes</summary>
     public void Mark(ReviewStatus status) => Review = status;
 
@@ -158,6 +161,7 @@ public sealed partial class Transaction
         TakeBankValues(account, IsTransfer ? Date : date, !IsTransfer && Lines.Count() == 1 ? amount : Amount, nextDayOrder);
         FromBank = false;
         BankName = null;
+        IsPending = false;
     }
 
     /// <summary>The bank changed a posted record: its date and amount win, but a transfer keeps its date; false when the amount can't change because it is split or a transfer</summary>

@@ -136,6 +136,7 @@ export function TransactionTableRow({ transaction: t, names, accountChosen, date
           </span>
         )}
         {isIgnored(t) && <IgnoredMark transaction={t} />}
+        {t.isPending && <span className="shrink-0 text-caption text-text-muted">Pending</span>}
         {edit && !text.locked && <DateCell transaction={t} editor={edit} label={text.payee} />}
       </span>
       {edit && text.split ? (
@@ -221,6 +222,7 @@ export function TransactionListRow({ transaction: t, names, accountChosen, date,
         <span className={'truncate ' + (text.payeeQuiet ? 'text-text-muted' : 'font-medium')}>{text.payee}</span>
         <span className="truncate text-caption text-text-muted">
           {date && `${date} · `}
+          {t.isPending && 'Pending · '}
           {text.transfer ? text.account : `${text.category} · ${text.account}`}
         </span>
       </span>

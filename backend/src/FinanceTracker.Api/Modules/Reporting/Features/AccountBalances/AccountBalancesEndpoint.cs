@@ -19,7 +19,7 @@ public static class AccountBalancesEndpoint
 
     /// <summary>
     /// Every account with a transaction on or before asOf, opening balance included. A connected account has the bank's number,
-    /// less what was dated after asOf when asOf is in the past
+    /// less what was dated after asOf when asOf is in the past; pending charges are in none
     /// </summary>
     private static async Task<Ok<AccountBalancesResponse>> GetAccountBalances(DateOnly asOf, AppDbContext db, TimeProvider clock)
     {
@@ -29,11 +29,11 @@ public static class AccountBalancesEndpoint
                    -sum(CASE WHEN "AccountClass" = 'Liability' THEN "Balance" ELSE 0 END) OVER () AS "Owed",
                    sum("Balance") OVER () AS "NetWorth"
               FROM (SELECT "AccountId", "AccountClass",
-                           coalesce("AccountBankBalance" - coalesce(sum("Amount") FILTER (WHERE "Date" > @asOf AND "Date" <= @today), 0),
-                                    sum("Amount") FILTER (WHERE "Date" <= @asOf)) AS "Balance"
+                           coalesce("AccountBankBalance" - coalesce(sum("Amount") FILTER (WHERE "Date" > @asOf AND "Date" <= @today AND NOT "IsPending"), 0),
+                                    sum("Amount") FILTER (WHERE "Date" <= @asOf AND NOT "IsPending")) AS "Balance"
                       FROM {{LedgerReportLines.View}}
                      GROUP BY "AccountId", "AccountClass", "AccountBankBalance"
-                    HAVING bool_or("Date" <= @asOf)) accounts
+                    HAVING bool_or("Date" <= @asOf AND NOT "IsPending")) accounts
             """, new NpgsqlParameter("asOf", asOf), new NpgsqlParameter("today", DateOnly.FromDateTime(clock.GetLocalNow().DateTime))).ToListAsync();
 
         var totals = rows.FirstOrDefault();

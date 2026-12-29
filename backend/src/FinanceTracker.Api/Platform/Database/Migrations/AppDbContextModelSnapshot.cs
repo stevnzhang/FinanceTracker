@@ -209,49 +209,6 @@ namespace FinanceTracker.Api.Platform.Database.Migrations
                     b.ToTable("BankConnections", (string)null);
                 });
 
-            modelBuilder.Entity("FinanceTracker.Api.Modules.Ingestion.Domain.BankPending", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uuid");
-
-                    b.Property<decimal>("Amount")
-                        .HasPrecision(19, 4)
-                        .HasColumnType("numeric(19,4)");
-
-                    b.Property<Guid>("BankAccountId")
-                        .HasColumnType("uuid");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<DateOnly>("Date")
-                        .HasColumnType("date");
-
-                    b.Property<DateTimeOffset?>("DeletedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("Description")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("ExternalId")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
-
-                    b.Property<DateTimeOffset>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("BankAccountId");
-
-                    b.HasIndex("ExternalId")
-                        .IsUnique();
-
-                    b.ToTable("BankPendings", (string)null);
-                });
-
             modelBuilder.Entity("FinanceTracker.Api.Modules.Ingestion.Domain.ImportBatch", b =>
                 {
                     b.Property<Guid>("Id")
@@ -781,6 +738,11 @@ namespace FinanceTracker.Api.Platform.Database.Migrations
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)");
 
+                    b.Property<bool>("IsPending")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
                     b.Property<bool>("IsWaiting")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
@@ -1022,15 +984,6 @@ namespace FinanceTracker.Api.Platform.Database.Migrations
                     b.HasOne("FinanceTracker.Api.Modules.Ingestion.Domain.BankConnection", null)
                         .WithMany()
                         .HasForeignKey("ConnectionId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("FinanceTracker.Api.Modules.Ingestion.Domain.BankPending", b =>
-                {
-                    b.HasOne("FinanceTracker.Api.Modules.Ingestion.Domain.BankAccount", null)
-                        .WithMany()
-                        .HasForeignKey("BankAccountId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

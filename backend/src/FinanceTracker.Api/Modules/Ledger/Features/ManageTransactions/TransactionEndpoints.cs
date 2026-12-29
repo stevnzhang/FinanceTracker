@@ -11,11 +11,12 @@ public sealed record LineResponse(Guid Id, Guid? CategoryId, decimal Amount);
 /// <summary>BankName is set on a connected bank's own charge, whose amount and date can't be changed</summary>
 public sealed record TransactionResponse(
     Guid Id, Guid AccountId, DateOnly Date, decimal Amount, Guid? PayeeId, string? Notes, decimal? OriginalAmount, string? OriginalCurrency,
-    int DayOrder, Guid? TransferGroupId, Guid? TransferAccountId, List<LineResponse> Lines, ReviewStatus Review, string? BankName = null, IgnoredFrom Ignored = IgnoredFrom.None)
+    int DayOrder, Guid? TransferGroupId, Guid? TransferAccountId, List<LineResponse> Lines, ReviewStatus Review, string? BankName = null, IgnoredFrom Ignored = IgnoredFrom.None,
+    bool IsPending = false)
 {
     public static TransactionResponse From(Transaction t) =>
         new(t.Id, t.AccountId, t.Date, t.Amount, t.PayeeId, t.Notes, t.OriginalAmount, t.OriginalCurrency,
-            t.DayOrder, t.TransferGroupId, t.TransferAccountId, t.Lines.Select(l => new LineResponse(l.Id, l.CategoryId, l.Amount)).ToList(), t.Review, t.BankName, t.Ignored);
+            t.DayOrder, t.TransferGroupId, t.TransferAccountId, t.Lines.Select(l => new LineResponse(l.Id, l.CategoryId, l.Amount)).ToList(), t.Review, t.BankName, t.Ignored, t.IsPending);
 }
 
 public sealed record CreateTransactionRequest(

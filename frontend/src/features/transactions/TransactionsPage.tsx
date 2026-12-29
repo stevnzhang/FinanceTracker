@@ -34,7 +34,6 @@ import {
 } from './useTransactions'
 import { iconOf } from '../../design/icons'
 import { FilterBar } from './FilterBar'
-import { PendingCharges } from './PendingCharges'
 import { ReviewBar } from './ReviewBar'
 import { ListSkeleton, MoreRows, ProblemLine, Summary } from './TransactionListParts'
 import { PhoneHeader, SearchBox } from './TransactionSearch'
@@ -241,7 +240,6 @@ export function TransactionsPage() {
           aria-busy={list.isFetching}
           className={'flex flex-col gap-1.5 transition-opacity select-none [-webkit-touch-callout:none] ' + dimmed}
         >
-          {ready && !amountSort && <PendingCharges filters={filters} />}
           {rows}
           {more && <div className={LIST_CARD}>{more}</div>}
           {ready && !amountSort && items.some((t) => canChange(t, names)) && (
@@ -336,7 +334,6 @@ export function TransactionsPage() {
           className={'min-w-0 flex-1 rounded-lg border border-border bg-surface transition-opacity ' + dimmed}
         >
           <TransactionTableHeader amountSort={amountSort} onSortAmount={() => set({ sort: NEXT_SORT[sort] })} narrow={narrow} tickAll={items.length ? { on: items.every((t) => ticked.has(t.id)), onChange: tickAll } : undefined} />
-          {ready && !amountSort && <PendingCharges filters={filters} narrow={narrow} />}
           {body}
           {more}
         </section>
