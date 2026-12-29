@@ -34,7 +34,7 @@ Premium can rearrange the Dashboard [HC 2677184]. A Watchlist of categories, mer
 
 **One transaction** [owner; layout mock]: name, amount, date, the bank's own description, category, rename, "Is recurring?", ignore, tags, note, create rule, split, a **Reviewed** check, account, and the history of the same merchant.
 
-**Spending** [mock]: Week, Month, Quarter or Year; income, total spend and net income; budget; breakdown by category or tag with an "include bills" switch; Non-spending (Ignored, Transfers); frequent merchants; largest purchases; what needs a category.
+**Spending** [the owner, 2026-12-28]: tabs Week, Month, Year; a strip of small buttons, each two bars (income, spend) without figures, scrolling sideways to earlier periods; Income opens its transactions; Total spend opens to bills & utilities and spending, each opening its transactions; a donut by category or tag with Include bills; Needs categorization; Non-spending (tax deductible, reimbursements, ignored, transfers). [mock] also has Quarter; income, total spend and net income; budget; breakdown by category or tag with an "include bills" switch; Non-spending (Ignored, Transfers); frequent merchants; largest purchases; what needs a category.
 
 **Recurring:** All (alphabetical by default), Upcoming, Calendar and an Inactive list [HC 3117398]. The phone app [the owner, 2026-12-28]: tabs Upcoming and All only; Upcoming starts with this week over the next, Sunday to Saturday, with a dot on a day with something and a $ on a payday, and tapping it opens a month calendar; All sorts by type, account, amount, due date, frequency or name. Inactive items are behind a button, a new screen on the phone and "Show N inactive" at the foot of the website's page, where one can be marked active. An item opens its own screen [the owner, 2026-12-28]: ⋯ and ✕, icon, type, name, "Coming up in 12 days for … (estimated)" or "Expected 3 days ago for …", View Card Activity on a card payment (the card's balance over 1M to 1Y, credit utilization, recent transactions, details and connection status), "You've earned … over 1 month", a bar per month with its amount that scrolls sideways, then every transaction (payee over date, left of the amount a calendar with refresh arrows on every row, extra paychecks in a month included, then a crossed-out circle on card payments, which it ignores), each opening the usual edit screen.
 
@@ -145,7 +145,7 @@ Canceling subscriptions, bill negotiation, its savings accounts, credit score, t
 | Internal transfers | Filed without asking | Clear ones the same; Zelle, Venmo and unclear ones ask (R57) | Built (D297) |
 | Category picker | Search, group chips, 3-column grid, Create Category first | `CategoryGrid` in a sheet | Open. Suggest: copy the layout in our style |
 | Disconnecting a bank | Deletes its history | Keeps it | Decided: keep ours (R53) |
-| Money paid back by friends | Same category as the expense, or Reimbursements | One Paybacks category (R06) | Decided: Rocket Money's way (D308) |
+| Money paid back by friends | Same category as the expense, or Reimbursements | Same category as the expense (R06) | Built (D308) |
 | Ignore | Two levels | None | Decided: copy (D303); totals built (R60), the button is not |
 | Rules | Name and/or amount, five actions | Bank name gives payee and usual category (R16) | Decided: copy, keep learning from fixes (D305) |
 | Tags | Yes | None (F-TAG-01) | Open. Suggest: copy |
@@ -153,6 +153,7 @@ Canceling subscriptions, bill negotiation, its savings accounts, credit score, t
 | Budgets | From income, with bills and Everything Else | A limit per category (R45) | Decided: copy (D306) |
 | Default categories | Fixed | All editable | Decided: keep ours |
 | Safe to spend | Yes | None | Open |
+| Spending | Week to year or custom, donut, tags, frequent merchants | Month or custom range, bars, frequent spend, no tags (R65, R66, R74) | Built (D307, D320) |
 | Recurring | Detected | Detected from your transactions (R70–R73); no adding by hand, alerts or cancelling; a card payment shows the last amount, and the next date keeps the usual day of the month | Decided: copy (D309); built |
 | Net worth | Switches for checking and home | Every account counts (R35) | Open |
 

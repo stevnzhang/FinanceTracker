@@ -53,3 +53,6 @@ export const DROP_ZONE_OVER = 'border-accent bg-accent-tint'
 /** Stays at the foot of the screen while rows are ticked: how many, then what to do with them */
 export const SELECTION_BAR =
   'sticky bottom-[calc(var(--spacing-tabbar)+0.5rem)] z-10 flex items-center gap-2 rounded-lg border border-border-control bg-surface py-2.5 pr-2.5 pl-4 shadow-lifted md:bottom-4 md:pr-5 md:pl-5'
+
+/** The last row of a shortened list, such as See more */
+export const MORE_ROW = 'flex min-h-11 w-full cursor-pointer items-center justify-center text-body font-semibold text-accent hover:bg-surface-hover'

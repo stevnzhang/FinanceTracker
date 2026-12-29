@@ -57,6 +57,7 @@ Code is grouped by **what the user does**, not by layer: one feature = one folde
 | CSV import, saved formats, undo | `Modules/Ingestion/Features/ImportFiles` (`ImportPlanner`), `ImportFormats`, `ManageImports`; `Domain/CsvReader.cs`, `ColumnGuess.cs`, `Descriptions.cs`; Ledger side `Public/LedgerImports.cs` | `features/import` (`ImportDialog` and its steps) | `Ingestion/ImportTests`, `CsvReaderTests`, `ImportParsingTests`; `Ledger/LedgerImportsTests` |
 | Inbox: suggestions, confirm, duplicates, merges, transfers | `Modules/Ingestion/Features/Inbox` (`MergeFinder`, `WaitingAgain`, `InboxEndpoints.*.cs` parts); `Domain/Matching.cs`, `MergeMatching.cs`; Ledger side `Public/LedgerInbox.cs` and its `LedgerInbox.*.cs` parts, `LedgerMerges.cs` | `features/inbox` (`InboxDesktop`, `InboxPhone`, `ReviewSheet`, `SwipeRow`, `inboxRows`) | `Ingestion/InboxTests`, `MatchingTests`, `MergeTests`, `TransferImportTests`; `Ledger/LedgerInboxTests`, `TransactionMergeTests`, `TransferConfirmDomainTests` |
 | Reports: summary, balances, net worth, usual | `Modules/Reporting/Features/PeriodSummary`, `AccountBalances`, `MonthTrend`; usual in `Modules/Reporting/Domain`; the view in `Modules/Ledger/Public/LedgerReportLines.cs` | `features/home` (`HomePage`, `SpendingChart`, `CategorySpending`, `DrillDown`) | `Reporting/ReportTests`, `MonthTrendTests`, `TestLedgerTests` (the test ledger) |
+| Spending screen (R65, R66, R74) | `Modules/Reporting/Features/SpendingReport`; weeks, months, years and what they compare with in `Domain/Periods.cs` | `features/spending` (`SpendingPage`, `PeriodStrip`, `NeedsCategory`, `FrequentSpend`, `useSpending`); drawer from `features/home/DrillDown` | `Reporting/SpendingReportTests` |
 | Monthly limits (R45) | `Modules/Budgets/Features/CategoryLimits`; `Domain/CategoryLimit.cs`; Ledger side `Public/LedgerCategories.cs` | `features/budgets/useLimits`; shown in `features/home/CategorySpending`, set in `features/settings` | `Budgets/BudgetTests` |
 | Recurring (R70–R73) | `Modules/Recurring` (`Domain/RecurringSchedule`, `Features/Items`); Ledger side `Public/LedgerNames.cs` | `features/recurring`; `design/DayStrip`, `DueCard`, `WeekStrip`, `MonthBars`, `MonthGrid` | `Recurring/` |
 | Sign-in | `Platform/Auth` | `features/auth` | `Platform/SignInTests` |
@@ -66,7 +67,7 @@ Code is grouped by **what the user does**, not by layer: one feature = one folde
 | Live updates between devices | `Platform/Live` | `app/useLiveUpdates` | `Platform/LiveUpdateTests` |
 | Database, migrations | `Platform/Database` (`AppDbContext`, `Migrations/`), `Modules/*/Persistence` | — | — |
 | Module boundaries | — | — | `Architecture/ModuleBoundaryTests` |
-| App shell, routes, API client | `Program.cs`, `Platform/Frontend` | `main.tsx` (routes), `app/` (`AppShell`, `apiClient`) | — |
+| App shell, routes, API client | `Program.cs`, `Platform/Frontend` | `main.tsx` (routes), `app/` (`AppShell`, `places` for the navigation, `MorePage`, `apiClient`) | — |
 | Shared data hooks | — | `features/ledger` (accounts, categories, payees, today) | — |
 | Design system | — | `design/` (components, `tokens.css`, `patterns.ts`); the `/design` page is `DesignPage` with one file per section in `design/reference/` | — |
 | Generated API contract | `backend/openapi/FinanceTracker.Api.json` (written on build) | `api/schema.ts` (`npm run api`; never edit) | — |

@@ -33,8 +33,8 @@ public class TestLedgerTests(ApiFixture fixture)
         Assert.Equal(
             new Dictionary<string, decimal>
             {
-                ["Rent"] = 1800.00m, ["Restaurants"] = 126.50m, ["Shopping"] = 50.00m, ["Cash spending"] = 40.00m,
-                ["Travel"] = 25.40m, ["Paybacks"] = -60.00m,
+                ["Rent"] = 1800.00m, ["Restaurants"] = 66.50m, ["Shopping"] = 50.00m, ["Cash spending"] = 40.00m,
+                ["Travel"] = 25.40m,
             },
             summary.SpendingByCategory.ToDictionary(c => ledger.CategoryNames[c.CategoryId!.Value], c => c.Amount));
         Assert.Equal([(ledger.CategoryIds["Paycheck"], 6000.00m)], summary.IncomeByCategory.Select(c => (c.CategoryId!.Value, c.Amount)));
@@ -111,7 +111,7 @@ public class TestLedgerTests(ApiFixture fixture)
 
         Assert.Equal(new TransactionTotals(12, 1981.90m, 6000.00m), await Totals(""));
         Assert.Equal(new TransactionTotals(6, 201.90m, 0m), await Totals($"accountId={ledger.Visa}"));
-        Assert.Equal(new TransactionTotals(2, 126.50m, 0m), await Totals($"categoryId={ledger.CategoryIds["Restaurants"]}"));
+        Assert.Equal(new TransactionTotals(3, 66.50m, 0m), await Totals($"categoryId={ledger.CategoryIds["Restaurants"]}"));
         Assert.Equal(new TransactionTotals(8, 1981.90m, 0m), await Totals("type=Spending"));
         Assert.Equal(new TransactionTotals(2, 0m, 6000.00m), await Totals("type=Income"));
         Assert.Equal(new TransactionTotals(2, 0m, 0m), await Totals("type=Transfer"));
@@ -142,13 +142,13 @@ public class TestLedgerTests(ApiFixture fixture)
         Assert.Equal(new TransactionTotals(8, summary.FlexibleSpending, 0m), await Totals("isFixed=false"));
     }
 
-    private sealed record Ledger(Guid Checking, Guid Savings, Guid Visa, Dictionary<string, Guid> CategoryIds)
+    internal sealed record Ledger(Guid Checking, Guid Savings, Guid Visa, Dictionary<string, Guid> CategoryIds)
     {
         public Dictionary<Guid, string> CategoryNames => CategoryIds.ToDictionary(c => c.Value, c => c.Key);
     }
 
     // Exactly the transactions of E01 to E10, nothing else
-    private static async Task<Ledger> BuildAsync(HttpClient api)
+    internal static async Task<Ledger> BuildAsync(HttpClient api)
     {
         var categories = (await api.CategoriesAsync()).ToDictionary(c => c.Name, c => c.Id);
         var checking = await api.CreateAccountAsync(LedgerApi.NewAccount("Checking", openingBalance: 2000.00m));
@@ -177,7 +177,7 @@ public class TestLedgerTests(ApiFixture fixture)
         await Spend(checking, 20, "Employer", "Paycheck", 3000.00m);
         await Spend(checking, 2, "Landlord", "Rent", -1800.00m);
         await Spend(visa, 10, "Bistro", "Restaurants", -120.00m);
-        await Spend(checking, 11, "Alex", "Paybacks", 60.00m);
+        await Spend(checking, 11, "Alex", "Restaurants", 60.00m);
         await Spend(visa, 12, "Clothing Store", "Shopping", -80.00m);
         await Spend(visa, 20, "Clothing Store", "Shopping", 30.00m);
         await Spend(visa, 5, "Blue Bottle Coffee", "Restaurants", -6.50m);

@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { Button } from '../../design/Button'
-import { monthLabel, monthShort } from '../../design/dates'
+import { monthLabel, monthShort, rangeLabel } from '../../design/dates'
 import { Dialog } from '../../design/Dialog'
 import { FilterPill } from '../../design/FilterPill'
 import { Icon } from '../../design/Icon'
@@ -26,19 +26,25 @@ export function PhoneFilterBar({ filters, sort, set, today }: PhoneFilterBarProp
   const [filtering, setFiltering] = useState(false)
   const chosen = [filters.type, filters.account, filters.category, filters.review].filter((f) => f !== null).length
   const sortRow = SORTS.find((s) => s.value === sort) ?? SORTS[0]
-  const month = filters.month ? monthLabel(`${filters.month}-01`) : 'All months'
+  // A range of days, as from Spending, shows as one more choice
+  const range = filters.from || filters.to ? rangeLabel((filters.from ?? filters.to)!, (filters.to ?? filters.from)!, today) : null
+  const month = range ?? (filters.month ? monthLabel(`${filters.month}-01`) : 'All months')
 
   return (
     <div className="flex items-center justify-between gap-2">
       <Picker
         title="Month"
-        options={[{ value: 'all', label: 'All months' }, ...months.map((m) => ({ value: m, label: monthLabel(`${m}-01`) }))]}
-        value={filters.month ?? 'all'}
-        onChange={(m) => set({ month: m === 'all' ? null : m })}
+        options={[
+          { value: 'all', label: 'All months' },
+          ...(range ? [{ value: 'range', label: range }] : []),
+          ...months.map((m) => ({ value: m, label: monthLabel(`${m}-01`) })),
+        ]}
+        value={range ? 'range' : (filters.month ?? 'all')}
+        onChange={(m) => m !== 'range' && set({ month: m === 'all' ? null : m })}
       >
         {(trigger) => (
-          <FilterPill {...trigger} on={filters.month !== null} aria-label={`Month: ${month}`}>
-            {filters.month ? monthShort(`${filters.month}-01`) : 'All months'}
+          <FilterPill {...trigger} on={range !== null || filters.month !== null} aria-label={`Month: ${month}`}>
+            {range ?? (filters.month ? monthShort(`${filters.month}-01`) : 'All months')}
             <Icon name="chevronDown" size={16} />
           </FilterPill>
         )}

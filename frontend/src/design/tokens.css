@@ -35,6 +35,23 @@
   --color-warning-tint: #fbf1e9;
   --color-chart-usual: #bfc6c1;
   --color-chart-today: #7a847e;
+  /* Donut slices, largest first; told apart by color-blind readers in this order */
+  --color-slice-1: #257de0;
+  --color-slice-2: #f47230;
+  --color-slice-3: #00b894;
+  --color-slice-4: #f2a600;
+  --color-slice-5: #ee7fac;
+  --color-slice-6: #008a17;
+  --color-slice-7: #6a4ce2;
+  --color-slice-8: #ec4647;
+  --color-slice-9: #4fb3d9;
+  --color-slice-10: #a8551c;
+  --color-slice-11: #7cb342;
+  --color-slice-12: #a3267f;
+  --color-slice-13: #8a7a00;
+  --color-slice-14: #9b86f0;
+  --color-slice-15: #0083a3;
+  --color-slice-16: #c98a5a;
   --color-toast: #1b1f1c;
   --color-toast-text: #ffffff;
   --color-toast-action: #8fd3ae;
@@ -99,6 +116,8 @@
   /* Desktop dialogs sit 96px from the top and keep 32px clear below */
   --spacing-dialog-max: calc(100dvh - 128px);
   --spacing-list-pane: 340px;
+  --spacing-donut: 300px;
+  --spacing-donut-wide: 400px;
   --spacing-drawer: 420px;
   --spacing-details: 320px;
   --spacing-details-max: calc(100dvh - 166px);

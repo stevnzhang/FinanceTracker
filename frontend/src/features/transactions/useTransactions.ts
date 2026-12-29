@@ -9,8 +9,8 @@ export type Transaction = components['schemas']['TransactionResponse']
 type SearchQuery = NonNullable<operations['GetSearchTotals']['parameters']['query']>
 type ServerType = NonNullable<components['schemas']['TransactionType']>
 
-/** Flexible and fixed are the two parts of spending */
-export type TypeFilter = 'spending' | 'flexible' | 'fixed' | 'income' | 'transfers'
+/** Flexible and fixed are the two parts of spending; ignored is what is left out of it */
+export type TypeFilter = 'spending' | 'flexible' | 'fixed' | 'income' | 'transfers' | 'ignored'
 export type ReviewFilter = 'unreviewed' | 'reviewed' | 'skipped'
 export type ReviewStatus = components['schemas']['ReviewStatus']
 /** high and low sort by amount; oldest is offered on phones only */
@@ -19,6 +19,9 @@ export type SortOrder = 'newest' | 'oldest' | 'high' | 'low'
 export type Filters = {
   /** yyyy-mm, or null for all months */
   month: string | null
+  /** A range of days (yyyy-mm-dd), as a link from Spending asks; only without a month */
+  from: string | null
+  to: string | null
   type: TypeFilter | null
   account: string | null
   category: string | null
@@ -26,7 +29,7 @@ export type Filters = {
   q: string
 }
 
-const TYPES: Record<TypeFilter, ServerType> = { spending: 'Spending', flexible: 'Spending', fixed: 'Spending', income: 'Income', transfers: 'Transfer' }
+const TYPES: Record<TypeFilter, ServerType> = { spending: 'Spending', flexible: 'Spending', fixed: 'Spending', income: 'Income', transfers: 'Transfer', ignored: 'Spending' }
 const SORTS: Record<SortOrder, components['schemas']['TransactionSort']> = {
   newest: 'Newest',
   oldest: 'Oldest',
@@ -49,11 +52,18 @@ export function useTransactionFilters() {
     const v = params.get(key)
     return v && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v) ? v : null
   }
+  const day = (key: string) => {
+    const v = params.get(key)
+    return !month && v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null
+  }
   const filters: Filters = {
     month: month && /^\d{4}-\d{2}$/.test(month) ? month : null,
-    type: pick('type', ['spending', 'flexible', 'fixed', 'income', 'transfers'] as const),
+    from: day('from'),
+    to: day('to'),
+    type: pick('type', ['spending', 'flexible', 'fixed', 'income', 'transfers', 'ignored'] as const),
     account: id('account'),
-    category: id('category'),
+    // "none" stands for what still needs a category
+    category: params.get('category') === 'none' ? 'none' : id('category'),
     review: pick('review', ['unreviewed', 'reviewed', 'skipped'] as const),
     q: params.get('q') ?? '',
   }
@@ -63,6 +73,11 @@ export function useTransactionFilters() {
     setParams(
       (prev) => {
         const next = new URLSearchParams(prev)
+        // Choosing a month replaces a range of days
+        if ('month' in changes) {
+          next.delete('from')
+          next.delete('to')
+        }
         for (const [key, value] of Object.entries(changes)) {
           if (value === null || value === '' || (key === 'sort' && value === 'newest')) next.delete(key)
           else next.set(key, value)
@@ -72,7 +87,7 @@ export function useTransactionFilters() {
       { replace },
     )
   }
-  const narrowed = filters.month !== null || filters.type !== null || filters.account !== null || filters.category !== null || filters.review !== null
+  const narrowed = filters.month !== null || filters.from !== null || filters.to !== null || filters.type !== null || filters.account !== null || filters.category !== null || filters.review !== null
 
   return { filters, sort, set, narrowed }
 }
@@ -80,12 +95,14 @@ export function useTransactionFilters() {
 /** The filters as the server's search takes them */
 function asQuery(f: Filters): SearchQuery {
   return {
-    from: f.month ? `${f.month}-01` : undefined,
-    to: f.month ? `${f.month}-${daysInMonth(f.month)}` : undefined,
+    from: f.month ? `${f.month}-01` : (f.from ?? undefined),
+    to: f.month ? `${f.month}-${daysInMonth(f.month)}` : (f.to ?? undefined),
     accountId: f.account ?? undefined,
-    categoryId: f.category ?? undefined,
+    categoryId: f.category && f.category !== 'none' ? f.category : undefined,
+    uncategorized: f.category === 'none' || undefined,
     type: f.type ? TYPES[f.type] : undefined,
     isFixed: f.type === 'fixed' ? true : f.type === 'flexible' ? false : undefined,
+    ignored: f.type === 'ignored' || undefined,
     review: f.review ? REVIEWS[f.review] : undefined,
     q: f.q.trim() || undefined,
   }

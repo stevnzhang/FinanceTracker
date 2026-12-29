@@ -1,6 +1,5 @@
 import { useId, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { SettingsLink } from '../../app/AppShell'
 import { Button } from '../../design/Button'
 import { CategoryIcon } from '../../design/CategoryIcon'
 import { monthLabel, monthShort } from '../../design/dates'
@@ -49,8 +48,8 @@ export function HomePage() {
   const accounts = useAccounts()
   const categories = useCategories()
   const waitingImports = useInboxCount({ from, to })
-  // The review card is for the phone, on this month only
-  const reviewing = !desktop && isCurrent
+  // The review card is for this month only
+  const reviewing = isCurrent
   const review = useNoteworthy(today, reviewing)
   const [drill, setDrill] = useState<Drill | null>(null)
 
@@ -88,6 +87,7 @@ export function HomePage() {
     )
     body = (
       <div aria-busy={waiting} className={'flex flex-col gap-4 transition-opacity md:gap-5 ' + (waiting ? 'opacity-60' : '')}>
+        {desktop && reviewing && review.data && <ReviewLink desktop noteworthy={review.data.items.length} unreviewed={review.data.unreviewed} />}
         {desktop ? (
           <section className={CARD + ' grid gap-x-11 gap-y-6 px-7 py-6 lg:grid-cols-5'}>
             <div className={chart ? 'lg:col-span-2' : 'lg:col-span-5'}>{figures}</div>
@@ -115,7 +115,17 @@ export function HomePage() {
           </div>
         </div>
         {desktop && (
-          <DrillDown drill={drill} onClose={() => setDrill(null)} month={month} from={from} to={to} today={today} summary={summary.data} categories={names} />
+          <DrillDown
+            drill={drill}
+            onClose={() => setDrill(null)}
+            amount={drill ? figure(drill, summary.data) : 0}
+            subtitle={monthLabel(`${month}-01`)}
+            link={drill ? transactionsLink(drill, month) : ''}
+            from={from}
+            to={to}
+            today={today}
+            categories={names}
+          />
         )}
       </div>
     )
@@ -136,19 +146,16 @@ export function HomePage() {
       ) : (
         <header className="flex h-header items-center justify-between">
           {picker}
-          <div className="flex gap-2">
-            {!blank && (
-              <Link
-                to="/transactions"
-                state={{ search: true }}
-                aria-label="Search"
-                className="flex size-touch items-center justify-center rounded-full border border-border-control bg-surface text-text-secondary"
-              >
-                <Icon name="search" size={18} />
-              </Link>
-            )}
-            <SettingsLink />
-          </div>
+          {!blank && (
+            <Link
+              to="/transactions"
+              state={{ search: true }}
+              aria-label="Search"
+              className="flex size-touch items-center justify-center rounded-full border border-border-control bg-surface text-text-secondary"
+            >
+              <Icon name="search" size={18} />
+            </Link>
+          )}
         </header>
       )}
       {body}
@@ -193,6 +200,12 @@ function DesktopHeader({ blank, children }: { blank: boolean; children: ReactNod
       </div>
     </header>
   )
+}
+
+/** The figure that was clicked, as the server worked it out */
+function figure(drill: Drill, s: Summary) {
+  if (drill.kind === 'category') return s.spendingByCategory.find((c) => c.categoryId === drill.id)?.amount ?? 0
+  return drill.kind === 'uncategorized' ? 0 : { flexible: s.flexibleSpending, fixed: s.fixedSpending, total: s.spending, income: s.income }[drill.kind]
 }
 
 type FiguresProps = { summary: Summary; trend: TrendMonth | undefined; month: string; today: string; onOpen: (drill: Drill) => void }
@@ -354,7 +367,7 @@ function Balances({ accounts, balances }: BalancesProps) {
 }
 
 /** Before there is anything to add up: the one next thing to do */
-function GettingStarted({ hasAccounts }: { hasAccounts: boolean }) {
+export function GettingStarted({ hasAccounts }: { hasAccounts: boolean }) {
   const desktop = useIsDesktop()
   const quickAdd = useQuickAdd()
   const navigate = useNavigate()

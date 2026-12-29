@@ -39,7 +39,7 @@ type EditTransactionProps = {
   onClose: () => void
 }
 
-/** Phone: the whole screen to change a transaction; nothing is focused until you tap what to change, and Save sends only what changed */
+/** The whole screen to change a transaction, or a panel when opened from a figure on desktop; nothing is focused until you tap what to change, and Save sends only what changed */
 export function EditTransaction({ transaction: t, names, edits, onClose }: EditTransactionProps) {
   const formId = useId()
   const today = useToday()

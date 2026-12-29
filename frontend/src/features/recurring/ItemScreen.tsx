@@ -122,7 +122,7 @@ export function ItemScreen({ item, onBack }: { item: Item; onBack: () => void })
 
 function Mark({ name, label }: { name: IconName; label: string }) {
   return (
-    <span title={label} className="flex">
+    <span data-tooltip={label} className="flex">
       <Icon name={name} size={16} />
       <span className="sr-only">{label}</span>
     </span>

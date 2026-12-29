@@ -1324,6 +1324,28 @@
             }
           },
           {
+            "name": "uncategorized",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "ignored",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "purchasesFrom",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
             "name": "sort",
             "in": "query",
             "schema": {
@@ -1440,6 +1462,28 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "uncategorized",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "ignored",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "purchasesFrom",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         ],
         "responses": {
@@ -1535,6 +1579,28 @@
             "in": "query",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "uncategorized",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "ignored",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "purchasesFrom",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -3639,6 +3705,131 @@
         }
       }
     },
+    "/api/reports/spending": {
+      "get": {
+        "tags": [
+          "Reports"
+        ],
+        "operationId": "GetSpendingReport",
+        "parameters": [
+          {
+            "name": "by",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/PeriodKind"
+            }
+          },
+          {
+            "name": "day",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "today",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "includeBills",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpendingReportResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/reports/spending/periods": {
+      "get": {
+        "tags": [
+          "Reports"
+        ],
+        "operationId": "GetSpendingPeriods",
+        "parameters": [
+          {
+            "name": "by",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PeriodKind"
+            }
+          },
+          {
+            "name": "today",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SpendingPeriod"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/budgets": {
       "get": {
         "tags": [
@@ -5220,6 +5411,33 @@
           }
         }
       },
+      "FrequentPayee": {
+        "required": [
+          "payeeId",
+          "count",
+          "average",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "payeeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "average": {
+            "type": "number",
+            "format": "double"
+          },
+          "total": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
       "HealthResponse": {
         "required": [
           "status"
@@ -5839,6 +6057,48 @@
           }
         }
       },
+      "LargestPurchase": {
+        "required": [
+          "transactionId",
+          "date",
+          "payeeId",
+          "categoryId",
+          "isSplit",
+          "amount"
+        ],
+        "type": "object",
+        "properties": {
+          "transactionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "payeeId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "categoryId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "isSplit": {
+            "type": "boolean"
+          },
+          "amount": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
       "LastImport": {
         "required": [
           "date",
@@ -6290,6 +6550,14 @@
             "type": "string"
           }
         }
+      },
+      "PeriodKind": {
+        "enum": [
+          "Week",
+          "Month",
+          "Year",
+          null
+        ]
       },
       "PeriodSummaryResponse": {
         "required": [
@@ -6892,6 +7160,165 @@
           },
           "keepSignedIn": {
             "type": "boolean"
+          }
+        }
+      },
+      "SpendingCategory": {
+        "required": [
+          "categoryId",
+          "amount",
+          "share",
+          "change"
+        ],
+        "type": "object",
+        "properties": {
+          "categoryId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "amount": {
+            "type": "number",
+            "format": "double"
+          },
+          "share": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "change": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "SpendingPeriod": {
+        "required": [
+          "from",
+          "to",
+          "income",
+          "spending"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "income": {
+            "type": "number",
+            "format": "double"
+          },
+          "spending": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "SpendingReportResponse": {
+        "required": [
+          "from",
+          "to",
+          "income",
+          "bills",
+          "spending",
+          "saved",
+          "total",
+          "totalChange",
+          "categories",
+          "uncategorizedCount",
+          "uncategorizedAmount",
+          "ignoredCount",
+          "ignoredAmount",
+          "transferCount",
+          "largest",
+          "frequent"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "income": {
+            "type": "number",
+            "format": "double"
+          },
+          "bills": {
+            "type": "number",
+            "format": "double"
+          },
+          "spending": {
+            "type": "number",
+            "format": "double"
+          },
+          "saved": {
+            "type": "number",
+            "format": "double"
+          },
+          "total": {
+            "type": "number",
+            "format": "double"
+          },
+          "totalChange": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SpendingCategory"
+            }
+          },
+          "uncategorizedCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "uncategorizedAmount": {
+            "type": "number",
+            "format": "double"
+          },
+          "ignoredCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "ignoredAmount": {
+            "type": "number",
+            "format": "double"
+          },
+          "transferCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "largest": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LargestPurchase"
+            }
+          },
+          "frequent": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FrequentPayee"
+            }
           }
         }
       },

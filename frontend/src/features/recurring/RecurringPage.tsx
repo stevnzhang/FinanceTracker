@@ -50,12 +50,14 @@ export function RecurringPage() {
       {item && <ItemScreen key={item.key} item={item} onBack={() => show(null)} />}
       {/* Only hidden, so the search, sort and opened lists are still there on the way back */}
       <div hidden={!!item} className="mx-auto flex w-full max-w-3xl flex-col gap-3 pb-4 md:max-w-none md:gap-5">
-        <header className="flex h-header items-center md:hidden">
-          <Link to={screen === 'Inactive' ? '/recurring?tab=all' : screen ? '/recurring' : '/'} className="flex min-h-11 items-center text-body font-medium text-accent no-underline">
-            ‹ {screen ? 'Recurring' : 'Home'}
-          </Link>
-        </header>
-        <h1 className="text-title font-semibold">{screen ?? 'Recurring'}</h1>
+        {screen && (
+          <header className="flex h-header items-center">
+            <Link to={screen === 'Inactive' ? '/recurring?tab=all' : '/recurring'} className="flex min-h-11 items-center text-body font-medium text-accent no-underline">
+              ‹ Recurring
+            </Link>
+          </header>
+        )}
+        <h1 className={'text-title font-semibold ' + (screen ? '' : 'flex h-header items-center md:h-auto')}>{screen ?? 'Recurring'}</h1>
         {recurring.isError && !data ? (
           <LoadError busy={recurring.isFetching} onRetry={() => void recurring.refetch()} />
         ) : !data ? (

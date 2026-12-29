@@ -25,8 +25,19 @@ public static class PeriodSummaryEndpoint
         if (from > to)
             return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["to"] = ["The end date must not be before the start date"] });
 
-        // Equity never counts; transfers count only as saved, from an account that doesn't count as saving into one that does
-        var totals = (await db.Database.SqlQueryRaw<TotalsRow>($$"""
+        var totals = await TotalsAsync(db, from, to);
+        var categories = await CategoriesAsync(db, from, to);
+
+        List<CategoryAmount> ByKind(string kind) =>
+            categories.Where(c => c.Kind == kind).Select(c => new CategoryAmount(c.CategoryId, c.Amount)).ToList();
+
+        return TypedResults.Ok(new PeriodSummaryResponse(from, to, totals.Income, totals.Spending, totals.FixedSpending,
+            totals.FlexibleSpending, totals.LeftOver, totals.Saved, totals.SavingsRate, ByKind("Expense"), ByKind("Income")));
+    }
+
+    // Equity never counts; transfers count only as saved, from an account that doesn't count as saving into one that does
+    internal static async Task<TotalsRow> TotalsAsync(AppDbContext db, DateOnly from, DateOnly to) =>
+        (await db.Database.SqlQueryRaw<TotalsRow>($$"""
             SELECT "Income", "Spending", "FixedSpending", "Spending" - "FixedSpending" AS "FlexibleSpending",
                    "Income" - "Spending" AS "LeftOver", "Saved", "Saved" / NULLIF("Income", 0) AS "SavingsRate"
               FROM (SELECT coalesce(sum("Amount") FILTER (WHERE "Kind" = 'Income'), 0) AS "Income",
@@ -38,24 +49,19 @@ public static class PeriodSummaryEndpoint
                      WHERE "Date" BETWEEN @from AND @to AND {{LedgerReportLines.Counted}}) AS totals
             """, Parameters(from, to)).ToListAsync()).Single();
 
-        var categories = await db.Database.SqlQueryRaw<CategoryRow>($$"""
-            SELECT "CategoryId", "Kind", CASE WHEN "Kind" = 'Expense' THEN -sum("Amount") ELSE sum("Amount") END AS "Amount"
+    /// <summary>Each category's total in the period, largest first</summary>
+    internal static Task<List<CategoryRow>> CategoriesAsync(AppDbContext db, DateOnly from, DateOnly to) =>
+        db.Database.SqlQueryRaw<CategoryRow>($$"""
+            SELECT "CategoryId", "Kind", bool_or("IsFixed") AS "IsFixed", CASE WHEN "Kind" = 'Expense' THEN -sum("Amount") ELSE sum("Amount") END AS "Amount"
               FROM {{LedgerReportLines.View}}
              WHERE "Date" BETWEEN @from AND @to AND "Kind" IN ('Income', 'Expense') AND {{LedgerReportLines.Counted}}
              GROUP BY "CategoryId", "Kind"
-             ORDER BY "Amount" DESC
+             ORDER BY "Amount" DESC, "CategoryId"
             """, Parameters(from, to)).ToListAsync();
-
-        List<CategoryAmount> ByKind(string kind) =>
-            categories.Where(c => c.Kind == kind).Select(c => new CategoryAmount(c.CategoryId, c.Amount)).ToList();
-
-        return TypedResults.Ok(new PeriodSummaryResponse(from, to, totals.Income, totals.Spending, totals.FixedSpending,
-            totals.FlexibleSpending, totals.LeftOver, totals.Saved, totals.SavingsRate, ByKind("Expense"), ByKind("Income")));
-    }
 
     private static object[] Parameters(DateOnly from, DateOnly to) => [new NpgsqlParameter("from", from), new NpgsqlParameter("to", to)];
 
-    private sealed class TotalsRow
+    internal sealed class TotalsRow
     {
         public decimal Income { get; init; }
         public decimal Spending { get; init; }
@@ -66,9 +72,10 @@ public static class PeriodSummaryEndpoint
         public decimal? SavingsRate { get; init; }
     }
 
-    private sealed class CategoryRow
+    internal sealed class CategoryRow
     {
         public Guid? CategoryId { get; init; }
+        public bool IsFixed { get; init; }
         public string Kind { get; init; } = "";
         public decimal Amount { get; init; }
     }

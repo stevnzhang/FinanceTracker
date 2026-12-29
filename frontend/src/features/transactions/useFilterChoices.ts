@@ -7,7 +7,10 @@ const fitsType = (c: Category, type: TypeFilter | null) =>
   type === null ||
   (type === 'income' && c.kind === 'Income') ||
   (type === 'transfers' && c.kind === 'Transfer') ||
-  (c.kind === 'Expense' && (type === 'spending' || (type === 'fixed' && c.isFixed) || (type === 'flexible' && !c.isFixed)))
+  (c.kind === 'Expense' && (type === 'spending' || type === 'ignored' || (type === 'fixed' && c.isFixed) || (type === 'flexible' && !c.isFixed)))
+
+// Offered only while chosen, as from a link on Spending
+const UNCATEGORIZED = { id: 'none', name: 'Uncategorized', icon: 'misc', kind: 'Expense', isFixed: false } as Category
 
 export type SetFilters = ReturnType<typeof useTransactionFilters>['set']
 
@@ -17,6 +20,7 @@ export const TYPE_OPTIONS: { value: TypeFilter; label: string }[] = [
   { value: 'fixed', label: 'Fixed spending' },
   { value: 'income', label: 'Income' },
   { value: 'transfers', label: 'Transfers' },
+  { value: 'ignored', label: 'Ignored' },
 ]
 
 export const REVIEW_OPTIONS: { value: ReviewFilter; label: string }[] = [
@@ -31,6 +35,7 @@ export function useFilterChoices(filters: Filters, set: SetFilters) {
   const categories = useCategories().data ?? []
   // Archived and merged ones are left out unless one is already chosen, as from an old link
   const usable = categories.filter((c) => (c.role === null && !c.archived && !c.mergedIntoId) || c.id === filters.category)
+  if (filters.category === UNCATEGORIZED.id) usable.unshift(UNCATEGORIZED)
   const of = (kind: Category['kind']) => usable.filter((c) => c.kind === kind && fitsType(c, filters.type))
 
   const pickType = (type: TypeFilter | null) => {

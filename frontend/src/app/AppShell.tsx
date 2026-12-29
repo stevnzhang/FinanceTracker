@@ -1,24 +1,15 @@
 import { useState } from 'react'
-import { Link, NavLink, Outlet, useLocation } from 'react-router'
+import { NavLink, Outlet, useLocation } from 'react-router'
 import { Icon } from '../design/Icon'
-import type { IconName } from '../design/icons'
 import { NAV_BADGE } from '../design/patterns'
 import { ToastHost } from '../design/Toast'
 import { useInboxCount } from '../features/inbox/useInbox'
 import { QuickAddProvider } from '../features/quick-add/QuickAddProvider'
 import { useQuickAdd } from '../features/quick-add/useQuickAdd'
+import { countText, INBOX_PATH, MORE, MORE_ROWS, SETTINGS, SIDEBAR, TABS, type Place } from './places'
 import { Shortcuts } from './Shortcuts'
 import { useLiveUpdates } from './useLiveUpdates'
 
-// The four places plus Settings, in the same order on desktop and phone
-const PLACES: { path: string; label: string; icon: IconName }[] = [
-  { path: '/', label: 'Home', icon: 'home' },
-  { path: '/transactions', label: 'Transactions', icon: 'transactions' },
-  { path: '/inbox', label: 'Inbox', icon: 'inbox' },
-  { path: '/accounts', label: 'Accounts', icon: 'accounts' },
-]
-const INBOX = '/inbox'
-const SETTINGS = { path: '/settings', label: 'Settings', icon: 'settings' as const }
 const COLLAPSED_KEY = 'nav-collapsed'
 
 export function AppShell() {
@@ -62,24 +53,20 @@ function Sidebar() {
       }
     >
       <div className="mb-3 flex h-8 items-center px-3 text-heading font-bold">{collapsed ? 'F' : 'Finance'}</div>
-      {PLACES.map((p) => (
+      {SIDEBAR.map((p) => (
         <NavLink
           key={p.path}
           to={p.path}
           end={p.path === '/'}
-          aria-label={p.path === INBOX && waiting > 0 ? `${p.label}, ${waiting} waiting` : p.label}
+          aria-label={p.path === INBOX_PATH && waiting > 0 ? `${p.label}, ${waiting} waiting` : p.label}
           data-tooltip={collapsed ? p.label : undefined}
           className={item}
         >
           <Icon name={p.icon} />
-          {!collapsed && <span className={p.path === INBOX && waiting > 0 ? 'flex-1' : ''}>{p.label}</span>}
-          {p.path === INBOX && waiting > 0 && <span className={NAV_BADGE + (collapsed ? ' absolute top-0.5 right-1' : '')}>{countText(waiting)}</span>}
+          {!collapsed && <span className={p.path === INBOX_PATH && waiting > 0 ? 'flex-1' : ''}>{p.label}</span>}
+          {p.path === INBOX_PATH && waiting > 0 && <span className={NAV_BADGE + (collapsed ? ' absolute top-0.5 right-1' : '')}>{countText(waiting)}</span>}
         </NavLink>
       ))}
-      <NavLink to="/recurring" aria-label="Recurring" data-tooltip={collapsed ? 'Recurring' : undefined} className={item}>
-        <Icon name="calendar" />
-        {!collapsed && <span>Recurring</span>}
-      </NavLink>
       <div className="flex-1" />
       <NavLink to={SETTINGS.path} aria-label={SETTINGS.label} data-tooltip={collapsed ? SETTINGS.label : undefined} className={item}>
         <Icon name={SETTINGS.icon} />
@@ -98,61 +85,50 @@ function Sidebar() {
   )
 }
 
-// Screens with their own phone header, for buttons beside Settings
-const OWN_HEADER = ['/', '/transactions']
+// Screens with their own phone header, for buttons at the top right
+const OWN_HEADER = ['/', '/transactions', '/recurring']
 
-/** Phone: page title with Settings as a ⚙ at the top right of every tab; inner screens draw their own back link */
+/** Phone: page title on every tab and More screen; inner screens draw their own back link */
 function PhoneHeader() {
   const { pathname } = useLocation()
-  const current = [...PLACES, SETTINGS].find((p) => p.path === pathname)
+  const current = [...TABS, ...MORE_ROWS].find((p) => p.path === pathname)
   if (!current || OWN_HEADER.includes(pathname)) return null
 
   return (
-    <header className="flex h-header items-center justify-between px-4 md:hidden">
+    <header className="flex h-header items-center px-4 md:hidden">
       <h1 className="text-title font-semibold">{current.label}</h1>
-      {pathname !== SETTINGS.path && <SettingsLink />}
     </header>
   )
 }
 
-/** The round ⚙ at the top right of a phone screen */
-export function SettingsLink() {
-  return (
-    <Link
-      to={SETTINGS.path}
-      aria-label="Settings"
-      className="flex size-touch items-center justify-center rounded-full border border-border-control bg-surface text-text-secondary"
-    >
-      <Icon name="settings" size={18} />
-    </Link>
-  )
-}
-
-/** The waiting count as the badge shows it */
-const countText = (count: number) => (count > 99 ? '99+' : String(count))
-
-/** Phone: Home · Transactions · ( + ) · Inbox · Accounts */
+/** Phone: Home · Transactions · ( + ) · Spending · More */
 function TabBar() {
-  const tab = ({ isActive }: { isActive: boolean }) =>
-    'flex h-12 flex-col items-center justify-center gap-0.5 text-micro no-underline ' +
-    (isActive ? 'font-semibold text-accent' : 'text-text-muted')
-  const [first, second, ...rest] = PLACES
+  const { pathname } = useLocation()
+  const [first, second, ...rest] = TABS
   const quickAdd = useQuickAdd()
   const waiting = useInboxCount().data ?? 0
+  // More stays lit on the screens it leads to
+  const underMore = MORE_ROWS.some((p) => pathname === p.path || pathname.startsWith(p.path + '/'))
 
-  const link = (p: (typeof PLACES)[number]) => (
-    <NavLink
-      key={p.path}
-      to={p.path}
-      end={p.path === '/'}
-      aria-label={p.path === INBOX && waiting > 0 ? `${p.label}, ${waiting} waiting` : undefined}
-      className={(state) => 'relative ' + tab(state)}
-    >
-      <Icon name={p.icon} size={22} />
-      {p.label}
-      {p.path === INBOX && waiting > 0 && <span className={NAV_BADGE + ' absolute top-0 right-3'}>{countText(waiting)}</span>}
-    </NavLink>
-  )
+  const link = (p: Place) => {
+    const badge = p === MORE && waiting > 0
+    return (
+      <NavLink
+        key={p.path}
+        to={p.path}
+        end={p.path === '/'}
+        aria-label={badge ? `${p.label}, ${waiting} waiting` : undefined}
+        className={({ isActive }) =>
+          'relative flex h-12 flex-col items-center justify-center gap-0.5 text-micro no-underline ' +
+          (isActive || (p === MORE && underMore) ? 'font-semibold text-accent' : 'text-text-muted')
+        }
+      >
+        <Icon name={p.icon} size={22} />
+        {p.label}
+        {badge && <span className={NAV_BADGE + ' absolute top-0 right-3'}>{countText(waiting)}</span>}
+      </NavLink>
+    )
+  }
 
   return (
     <nav

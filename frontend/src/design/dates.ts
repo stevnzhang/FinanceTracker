@@ -69,6 +69,11 @@ export function shortDay(day: string, today: string): string {
   return format(day, { month: 'short', day: 'numeric', ...yearIfOther(day, today) })
 }
 
+/** Two days as a range: "Jan 5 – Jan 20" */
+export function rangeLabel(from: string, to: string, today: string): string {
+  return `${shortDay(from, today)} – ${shortDay(to, today)}`
+}
+
 /** When a change was saved, in the given time zone: "Today, 3:42 PM", "Yesterday, 8:15 PM" or "Jan 27, 9:03 AM" */
 export function changedAt(instant: string, timeZone: string, today: string): string {
   const moment = new Date(instant)
