@@ -19,7 +19,7 @@ public sealed class BankSyncGate : SemaphoreSlim
 /// <summary>Brings in a bank's balances and posted charges, which count at once, and keeps its pending ones aside</summary>
 internal sealed partial class BankSync(
     AppDbContext db, PlaidClient plaid, IDataProtectionProvider protection, LedgerImports ledger, LedgerInbox inbox,
-    LedgerMerges merges, LedgerBankAccounts banks, MergeFinder finder, BankSyncGate gate, TimeProvider clock, ILogger<BankSync> logger)
+    LedgerMerges merges, LedgerRules ledgerRules, LedgerBankAccounts banks, MergeFinder finder, BankSyncGate gate, TimeProvider clock, ILogger<BankSync> logger)
 {
     public static IDataProtector Protector(IDataProtectionProvider protection) => protection.CreateProtector("Plaid.AccessToken");
 
@@ -210,7 +210,8 @@ internal sealed partial class BankSync(
     /// <summary>
     /// Gives each synced charge its payee and category, yours first and then the bank's, so it counts. Left waiting: what may repeat
     /// an entry of yours, an unclear transfer you haven't named yet, and money in with no category. A payment from one account that
-    /// arrives on a card becomes a transfer without being named, even when the two are at different banks
+    /// arrives on a card becomes a transfer without being named, even when the two are at different banks. Your rules then run on
+    /// each arriving charge that is no transfer
     /// </summary>
     private async Task SettleAsync(IReadOnlySet<Guid> accountIds, CancellationToken ct)
     {
@@ -247,9 +248,19 @@ internal sealed partial class BankSync(
             .Where(p => unnamed.Contains(p.Payment.Id) && unnamed.Contains(p.Arrival.Id))
             .SelectMany(p => new[] { (p.Payment.Id, Other: p.Arrival), (p.Arrival.Id, Other: p.Payment) }).ToDictionary(x => x.Id, x => x.Other);
 
+        var book = await ledgerRules.LoadAsync(ct);
         var rows = charges.Where(x => otherSide.ContainsKey(x.Charge.Id) || accountIds.Contains(x.Charge.AccountId))
             .Select(x => otherSide.TryGetValue(x.Charge.Id, out var other)
                 ? x with { Guess = x.Guess with { CategoryId = null, TransferAccountId = other.AccountId } } : x)
+            .Select(x =>
+            {
+                // A rule runs once, so never again on a charge that already counts
+                var (guess, rule) = x.Charge.Arriving
+                    ? Matching.WithRules(x.Guess, book, Descriptions.LearnedName(x.Record.CleanedDescription), x.Charge.Amount,
+                        x.Charge.AccountId, x.Charge.Date, payees, categories)
+                    : (x.Guess, RuleDecision.None);
+                return (x.Charge, x.Record, Guess: guess, Rule: rule);
+            })
             .Where(x => x.Guess.CategoryId != null || x.Guess.TransferAccountId != null
                 || (x.Charge.Amount < 0 && x.Record.BankCategory != PlaidCategories.Transfer))
             .ToList();
@@ -264,7 +275,8 @@ internal sealed partial class BankSync(
         {
             var lines = step.Where(x => !joined.Contains(x.Charge.Id))
                 .Select(x => new ConfirmLine(x.Charge.Id, x.Guess.PayeeName, x.Guess.CategoryId,
-                    Descriptions.LearnedName(x.Record.CleanedDescription), x.Guess.TransferAccountId, Notes: x.Charge.Notes))
+                    Descriptions.LearnedName(x.Record.CleanedDescription), x.Guess.TransferAccountId,
+                    Teaches: x.Rule.CategoryId == null && x.Rule.PayeeName == null, Notes: x.Charge.Notes, Ignore: x.Rule.Ignore))
                 .ToList();
             var receipt = await inbox.ConfirmAsync(lines, clock.GetUtcNow(), ct, automatic: true);
             joined.UnionWith(receipt.Transfers.Select(t => t.OtherTransactionId).OfType<Guid>());

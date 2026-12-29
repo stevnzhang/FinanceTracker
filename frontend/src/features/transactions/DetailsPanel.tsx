@@ -6,7 +6,7 @@ import { CategoryIcon } from '../../design/CategoryIcon'
 import { DatePicker } from '../../design/DatePicker'
 import { entryDate } from '../../design/dates'
 import { iconOf } from '../../design/icons'
-import { Field, Input } from '../../design/Input'
+import { Field } from '../../design/Input'
 import { DROPDOWN_BUTTON } from '../../design/Menu'
 import { Money } from '../../design/Money'
 import { Picker, type PickerOption } from '../../design/Picker'
@@ -14,10 +14,11 @@ import { FromYourBank } from '../inbox/FromYourBank'
 import { useToday } from '../ledger/useLedger'
 import { TransferFields } from '../quick-add/TransferFields'
 import { useAccountChoices } from '../quick-add/useQuickAddData'
-import { describe, type RowNames } from './rowText'
+import { describe, ruleFrom, type RowNames } from './rowText'
 import { linesOf, requestLines, sameLines, splitProblem, startSplit, toCents, type SplitLine } from './split'
-import { ReviewedBox } from './ReviewedBox'
+import type { IgnoreLevel, RuleBody } from '../rules/useRules'
 import { SplitEditor } from './SplitEditor'
+import { TransactionActions } from './TransactionActions'
 import { TransactionHistory } from './TransactionHistory'
 import { transferBody, type EntryChange, type TransactionEdits, type TransferChange } from './useTransactionEdits'
 import type { Transaction } from './useTransactions'
@@ -30,13 +31,15 @@ type DetailsPanelProps = {
   onClose: () => void
   /** Opens with the category already split in two */
   startSplit?: boolean
+  /** Opens the rule form, which the page holds so it stays when the row leaves the list */
+  onAddRule: (initial: Partial<RuleBody>) => void
 }
 
 /**
  * Desktop: a transaction's date, account, notes and history beside the list. Changes wait for Save, like the phone's edit screen;
  * a field left alone follows the row, so a change made in the row meanwhile is never undone
  */
-export function DetailsPanel({ transaction: t, names, edits, onClose, startSplit: splitting = false }: DetailsPanelProps) {
+export function DetailsPanel({ transaction: t, names, edits, onClose, onAddRule, startSplit: splitting = false }: DetailsPanelProps) {
   const formId = useId()
   const titleId = useId()
   const today = useToday()
@@ -49,6 +52,7 @@ export function DetailsPanel({ transaction: t, names, edits, onClose, startSplit
   const [fromId, setFromId] = useState<string | null>(null)
   const [toId, setToId] = useState<string | null>(null)
   const [reviewed, setReviewed] = useState<boolean | null>(null)
+  const [ignore, setIgnore] = useState<IgnoreLevel | null>(null)
   const [note, setNote] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   // Untouched, the lines and amount follow the row like the other fields
@@ -75,6 +79,8 @@ export function DetailsPanel({ transaction: t, names, edits, onClose, startSplit
   const move: TransferChange = {}
   if (shown.date !== t.date) entry.date = move.date = shown.date
   if (shown.notes !== t.notes) entry.notes = move.notes = shown.notes
+  const ignored = ignore ?? t.ignored ?? 'None'
+  if (!sides && ignored !== (t.ignored ?? 'None')) entry.ignored = ignored
   if (sides) {
     if (shown.fromId !== sides.fromAccountId) move.fromAccountId = shown.fromId
     if (shown.toId !== sides.toAccountId) move.toAccountId = shown.toId
@@ -110,15 +116,28 @@ export function DetailsPanel({ transaction: t, names, edits, onClose, startSplit
     onClose()
   }
 
-  const save = async (e: FormEvent) => {
-    e.preventDefault()
-    if (!changed || !valid || busy) return
+  const commit = async () => {
     setBusy(true)
     const saved =
       !edited || (await (sides ? edits.changeTransfer(t, move, `Saved ${text.payee}`) : edits.changeEntry(t, entry, `Saved ${text.payee}`)))
     const noted = !saved || !marked || (await edits.review([t.id], reviewed ? 'Reviewed' : 'Unreviewed', edited ? undefined : `Saved ${text.payee}`))
     setBusy(false)
-    if (saved && noted) onClose()
+    return saved && noted
+  }
+
+  const save = async (e: FormEvent) => {
+    e.preventDefault()
+    if (changed && valid && !busy && (await commit())) onClose()
+  }
+
+  // Changes are saved first, so the rule never meets an unsaved edit
+  const addRule = async () => {
+    if (changed && !(await commit())) return
+    onAddRule({ ...ruleFrom(t, names), amount: total / 100, accountId: shown.accountId, categoryId: split ? null : (lines[0]?.categoryId ?? null) })
+    if (changed) return onClose()
+    // A field set back to what it was must follow the row again, or the next Save would undo the rule
+    setIgnore(null)
+    setDraft(null)
   }
 
   const remove = async () => {
@@ -161,18 +180,11 @@ export function DetailsPanel({ transaction: t, names, edits, onClose, startSplit
         )}
         {!sides && (
           <div className="flex flex-col gap-1.5 text-label text-text-muted">
-            <span className="font-medium">{split ? 'Split' : 'Category'}</span>
-            {split ? (
-              <SplitEditor transaction={t} lines={lines} total={total} direction={direction} onChange={setDraft} />
-            ) : (
-              <span className="flex items-center gap-2 text-body text-text">
-                {category && <CategoryIcon icon={iconOf(category)} kind={iconKind(category)} size="menu" />}
-                <span className="min-w-0 flex-1 truncate">{category?.name ?? 'Uncategorized'}</span>
-                <Button variant="quiet" size="small" onClick={() => setDraft(startSplit(lines[0].categoryId, amount))}>
-                  Split
-                </Button>
-              </span>
-            )}
+            <span className="font-medium">Category</span>
+            <span className="flex items-center gap-2 text-body text-text">
+              {!split && category && <CategoryIcon icon={iconOf(category)} kind={iconKind(category)} size="menu" />}
+              <span className="min-w-0 flex-1 truncate">{split ? 'Split' : (category?.name ?? 'Uncategorized')}</span>
+            </span>
           </div>
         )}
         {text.locked ? (
@@ -209,10 +221,25 @@ export function DetailsPanel({ transaction: t, names, edits, onClose, startSplit
         ) : (
           <AccountField label="Account" title="Account" options={entryOptions} value={pick(shown.accountId)} onChange={setAccountId} />
         )}
-        <Field label="Notes">
-          <Input value={note ?? t.notes ?? ''} onChange={(e) => setNote(e.target.value)} placeholder="Optional" />
-        </Field>
-        <ReviewedBox status={t.review} checked={reviewed ?? t.review === 'Reviewed'} onChange={setReviewed} />
+        <TransactionActions
+          note={note ?? t.notes ?? ''}
+          onNote={setNote}
+          charge={
+            sides
+              ? undefined
+              : {
+                  onCreateRule: busy || (changed && !valid) ? undefined : () => void addRule(),
+                  onSplit: () => setDraft(startSplit(lines[0].categoryId, amount)),
+                  splitEditor: split && <SplitEditor transaction={t} lines={lines} total={total} direction={direction} onChange={setDraft} />,
+                  splitStarted: split && t.lines.length === 1,
+                  ignored,
+                  onIgnore: setIgnore,
+                }
+          }
+          status={t.review}
+          reviewed={reviewed ?? t.review === 'Reviewed'}
+          onReviewed={setReviewed}
+        />
         {edits.problem && (
           <p role="alert" className="text-caption text-warning">
             Not saved: {edits.problem.message}

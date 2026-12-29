@@ -478,6 +478,92 @@ namespace FinanceTracker.Api.Platform.Database.Migrations
                         });
                 });
 
+            modelBuilder.Entity("FinanceTracker.Api.Modules.Ledger.Domain.CategorizationRule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly?>("After")
+                        .HasColumnType("date");
+
+                    b.Property<decimal?>("Amount")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)");
+
+                    b.Property<string>("AmountMatch")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<decimal?>("AmountTo")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)");
+
+                    b.Property<Guid?>("CategoryId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Direction")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("Ignore")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("Keyword")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("NameMatch")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<Guid?>("PayeeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId");
+
+                    b.HasIndex("CategoryId");
+
+                    b.HasIndex("PayeeId");
+
+                    b.ToTable("CategorizationRules", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_CategorizationRules_Amount", "\"Amount\" >= 0 AND \"Amount\" = round(\"Amount\", 2)");
+
+                            t.HasCheckConstraint("CK_CategorizationRules_AmountMatch", "\"AmountMatch\" IN ('Equal', 'Between', 'Less', 'Greater')");
+
+                            t.HasCheckConstraint("CK_CategorizationRules_AmountTo", "(\"AmountMatch\" = 'Between') = (\"AmountTo\" IS NOT NULL) AND \"AmountTo\" >= \"Amount\" AND \"AmountTo\" = round(\"AmountTo\", 2)");
+
+                            t.HasCheckConstraint("CK_CategorizationRules_Direction", "\"Direction\" IN ('Any', 'Out', 'In')");
+
+                            t.HasCheckConstraint("CK_CategorizationRules_Ignore", "\"Ignore\" IN ('None', 'Budget', 'Everything')");
+
+                            t.HasCheckConstraint("CK_CategorizationRules_NameMatch", "\"NameMatch\" IN ('Contains', 'Exactly')");
+
+                            t.HasCheckConstraint("CK_CategorizationRules_NameOrAmount", "\"Keyword\" IS NOT NULL OR \"Amount\" IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_CategorizationRules_SetsSomething", "\"CategoryId\" IS NOT NULL OR \"PayeeId\" IS NOT NULL OR \"Ignore\" <> 'None'");
+                        });
+                });
+
             modelBuilder.Entity("FinanceTracker.Api.Modules.Ledger.Domain.Category", b =>
                 {
                     b.Property<Guid>("Id")
@@ -918,6 +1004,24 @@ namespace FinanceTracker.Api.Platform.Database.Migrations
                     b.HasOne("FinanceTracker.Api.Modules.Ingestion.Domain.ImportRecord", null)
                         .WithMany()
                         .HasForeignKey("DuplicateOfRecordId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("FinanceTracker.Api.Modules.Ledger.Domain.CategorizationRule", b =>
+                {
+                    b.HasOne("FinanceTracker.Api.Modules.Ledger.Domain.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("FinanceTracker.Api.Modules.Ledger.Domain.Category", null)
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("FinanceTracker.Api.Modules.Ledger.Domain.Payee", null)
+                        .WithMany()
+                        .HasForeignKey("PayeeId")
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 

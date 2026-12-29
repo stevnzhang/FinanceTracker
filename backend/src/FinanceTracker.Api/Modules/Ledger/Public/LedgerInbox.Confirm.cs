@@ -66,6 +66,8 @@ public sealed partial class LedgerInbox
                 throw new LedgerRuleException("payeeName", "Pick an active payee");
             if (!automatic)
                 transaction.Mark(ReviewStatus.Reviewed);
+            // A rule ignores a charge only as it arrives, so what you chose on one already counting stays
+            var arriving = transaction.IsWaiting;
             if (other is null)
             {
                 transaction.CheckCurrentAccount(accounts[transaction.AccountId]);
@@ -74,6 +76,8 @@ public sealed partial class LedgerInbox
                 else
                     transaction.Confirm(payee, category);
                 transaction.SetReviewNotes(line.Notes);
+                if (arriving && line.Ignore != IgnoredFrom.None)
+                    transaction.Ignore(line.Ignore);
             }
             else if (isPaired)
                 AddPairedNotes(transaction, line.Notes, transactions.Values);

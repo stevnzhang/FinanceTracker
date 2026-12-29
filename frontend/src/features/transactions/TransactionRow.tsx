@@ -9,6 +9,7 @@ import { moneyText } from '../../design/moneyText'
 import { SortHeader } from '../../design/SortHeader'
 import { AccountCell, AmountCell, CategoryCell, DateCell, PayeeCell, TransferCell, type RowEditor } from './EditCells'
 import { describe, type RowNames, type RowText } from './rowText'
+import { IGNORE_LABELS } from '../rules/useRules'
 import type { Transaction } from './useTransactions'
 
 export type { RowNames } from './rowText'
@@ -38,7 +39,19 @@ export type PressHandlers = Pick<HTMLAttributes<HTMLElement>, 'onPointerDown' | 
 /** The amount: a transfer is neutral, and unsigned when it is shown once between two accounts */
 function Amount({ transaction: t, text, accountChosen }: { transaction: Transaction; text: RowText; accountChosen: boolean }) {
   if (text.transfer && !accountChosen) return <Money amount={Math.abs(t.amount)} transfer className="font-medium" />
-  return <Money amount={t.amount} signed transfer={text.neutral} className="font-semibold" />
+  return <Money amount={t.amount} signed transfer={text.neutral} muted={isIgnored(t)} className="font-semibold" />
+}
+
+const isIgnored = (t: Transaction) => !!t.ignored && t.ignored !== 'None'
+
+/** The small mark on an ignored row, saying from what */
+function IgnoredMark({ transaction: t, className = '' }: { transaction: Transaction; className?: string }) {
+  const label = `Ignored ${IGNORE_LABELS[t.ignored ?? 'None'].toLowerCase()}`
+  return (
+    <span role="img" aria-label={label} data-tooltip={label} className={'flex shrink-0 text-text-muted ' + className}>
+      <Icon name="ignored" size={16} />
+    </span>
+  )
 }
 
 /** Ticking rows: the box takes the icon's place on the row under the pointer, and on every row once one is ticked */
@@ -122,6 +135,7 @@ export function TransactionTableRow({ transaction: t, names, accountChosen, date
             <Icon name="note" size={16} />
           </span>
         )}
+        {isIgnored(t) && <IgnoredMark transaction={t} />}
         {edit && !text.locked && <DateCell transaction={t} editor={edit} label={text.payee} />}
       </span>
       {edit && text.split ? (
@@ -210,6 +224,7 @@ export function TransactionListRow({ transaction: t, names, accountChosen, date,
           {text.transfer ? text.account : `${text.category} · ${text.account}`}
         </span>
       </span>
+      {isIgnored(t) && <IgnoredMark transaction={t} className="-mr-1.5" />}
       <Amount transaction={t} text={text} accountChosen={accountChosen} />
       {/* Rows that can't open keep the space, so amounts stay lined up */}
       {onOpen && (

@@ -31,7 +31,7 @@ public static partial class InboxEndpoints
 
     /// <summary>Every waiting import of a file not undone, in the section it belongs to, by payee then newest first; payees and categories are worked out now</summary>
     private static async Task<Ok<InboxResponse>> GetInbox(
-        AppDbContext db, LedgerInbox ledger, LedgerImports imports, MergeFinder finder, TimeProvider clock, CancellationToken ct)
+        AppDbContext db, LedgerInbox ledger, LedgerRules rules, LedgerImports imports, MergeFinder finder, TimeProvider clock, CancellationToken ct)
     {
         var waiting = await ledger.WaitingAsync(ct);
         var waitingIds = waiting.Select(w => w.Id).ToList();
@@ -40,6 +40,7 @@ public static partial class InboxEndpoints
         var payees = await ledger.PayeesAsync(ct);
         var categories = await ledger.CategoriesAsync(ct);
         var accounts = await ledger.ActiveAccountIdsAsync(ct);
+        var book = await rules.LoadAsync(ct);
 
         var earlierIds = records.Values.Where(r => r.Outcome == ImportOutcome.PossibleDuplicate && r.DuplicateOfRecordId != null)
             .Select(r => r.DuplicateOfRecordId!.Value).ToList();
@@ -52,7 +53,7 @@ public static partial class InboxEndpoints
         {
             if (!records.TryGetValue(w.Id, out var record))
                 continue;
-            var s = Matching.Suggest(record.CleanedDescription, record.BankCategory, payees, categories, w.AccountId, accounts, record.MerchantName);
+            var s = Suggested(record, w, payees, categories, accounts, book).Guess;
             var item = new InboxItem(w.Id, w.AccountId, w.AccountName, w.Date, w.Amount, record.Description,
                 s.PayeeId, s.PayeeName, s.IsNewPayee, s.CategoryId, s.TransferAccountId, s.Reason, w.Notes);
 
@@ -92,6 +93,14 @@ public static partial class InboxEndpoints
         return TypedResults.Ok(new InboxResponse(needsYou, duplicates, merges, looksRight, await LastImportAsync(db, imports, clock, ct)));
     }
 
+    /// <summary>One waiting row's payee and category, with what your rules decide</summary>
+    private static (Suggestion Guess, RuleDecision Rule) Suggested(
+        ImportRecord record, WaitingTransaction waiting, IReadOnlyList<InboxPayee> payees, IReadOnlyList<InboxCategory> categories,
+        IReadOnlySet<Guid> accounts, RuleBook book) =>
+        Matching.WithRules(
+            Matching.Suggest(record.CleanedDescription, record.BankCategory, payees, categories, waiting.AccountId, accounts, record.MerchantName),
+            book, Descriptions.LearnedName(record.CleanedDescription), waiting.Amount, waiting.AccountId, waiting.Date, payees, categories);
+
     private static YourEntry ToYourEntry(ProvisionalEntry e) =>
         new(e.Id, e.PayeeName, e.CategoryName, e.IsSplit, e.TransferAccountName, e.Date, e.AccountName, e.Amount);
 
@@ -117,7 +126,7 @@ public static partial class InboxEndpoints
 
     /// <summary>Confirms the imports as one step and teaches the app from each; nothing changes if one can't be confirmed</summary>
     private static async Task<Results<Ok<ConfirmResponse>, ValidationProblem>> Confirm(
-        ConfirmRequest request, AppDbContext db, LedgerInbox ledger, TimeProvider clock, CancellationToken ct)
+        ConfirmRequest request, AppDbContext db, LedgerInbox ledger, LedgerRules rules, TimeProvider clock, CancellationToken ct)
     {
         if (request?.Items is not { Count: > 0 and <= MaxConfirm } items)
             return Problem("items", $"Choose 1 to {MaxConfirm} transactions");
@@ -129,8 +138,22 @@ public static partial class InboxEndpoints
         if (records.Count != items.Count)
             return Problem("items", "Some of those transactions can't be reviewed");
 
-        var lines = items.Select(i => new ConfirmLine(i.TransactionId, i.PayeeName, i.CategoryId,
-            Descriptions.LearnedName(records[i.TransactionId].CleanedDescription), i.TransferAccountId, i.Teaches, i.Notes)).ToList();
+        var waiting = (await ledger.WaitingAsync(ct)).ToDictionary(w => w.Id);
+        var (payees, categories) = (await ledger.PayeesAsync(ct), await ledger.CategoriesAsync(ct));
+        var accounts = await ledger.ActiveAccountIdsAsync(ct);
+        var book = await rules.LoadAsync(ct);
+        var lines = items.Select(i =>
+        {
+            var rule = i.TransferAccountId == null && waiting.TryGetValue(i.TransactionId, out var w)
+                ? Suggested(records[i.TransactionId], w, payees, categories, accounts, book).Rule
+                : RuleDecision.None;
+            // What you kept of a rule's choice is the rule's, not something to learn
+            var keptCategory = rule.CategoryId != null && rule.CategoryId == i.CategoryId;
+            var keptPayee = rule.PayeeName != null && string.Equals(rule.PayeeName, i.PayeeName?.Trim(), StringComparison.OrdinalIgnoreCase);
+            return new ConfirmLine(i.TransactionId, i.PayeeName!, i.CategoryId,
+                keptPayee ? "" : Descriptions.LearnedName(records[i.TransactionId].CleanedDescription),
+                i.TransferAccountId, i.Teaches && !keptCategory, i.Notes, rule.Ignore);
+        }).ToList();
         var receipt = await ledger.ConfirmAsync(lines, clock.GetUtcNow(), ct);
         await db.SaveChangesAsync(ct);
         return TypedResults.Ok(new ConfirmResponse(

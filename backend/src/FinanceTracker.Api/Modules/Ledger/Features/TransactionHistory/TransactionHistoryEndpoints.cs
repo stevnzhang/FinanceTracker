@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace FinanceTracker.Api.Modules.Ledger.Features.TransactionHistory;
 
-public enum HistoryChangeKind { Added, Deleted, Restored, Date, Amount, Payee, Category, Account, From, To, Notes, Split }
+public enum HistoryChangeKind { Added, Deleted, Restored, Date, Amount, Payee, Category, Account, From, To, Notes, Split, Ignored }
 
 /// <summary>One part of a split, by category name</summary>
 public sealed record HistoryLine(string? Category, decimal Amount);
@@ -93,6 +93,8 @@ public static class TransactionHistoryEndpoints
             changes.Add(new(HistoryChangeKind.From, Name(before.FromId), Name(after.FromId)));
         if (before.ToId != after.ToId)
             changes.Add(new(HistoryChangeKind.To, Name(before.ToId), Name(after.ToId)));
+        if (before.Ignored != after.Ignored)
+            changes.Add(new(HistoryChangeKind.Ignored, before.Ignored.ToString(), after.Ignored.ToString()));
         if (before.Notes != after.Notes)
             changes.Add(new(HistoryChangeKind.Notes, before.Notes, after.Notes));
         return changes;
@@ -116,7 +118,7 @@ public static class TransactionHistoryEndpoints
     /// <summary>What a transaction or transfer looked like after a save, as the screens show it</summary>
     private sealed record View(
         bool Exists, bool Deleted, DateOnly? Date, decimal? Amount, Guid? PayeeId, List<ViewLine> Lines,
-        Guid? AccountId, Guid? FromId, Guid? ToId, string? Notes)
+        Guid? AccountId, Guid? FromId, Guid? ToId, string? Notes, IgnoredFrom Ignored = IgnoredFrom.None)
     {
         public static readonly View None = new(false, false, null, null, null, [], null, null, null, null);
 
@@ -173,7 +175,8 @@ public static class TransactionHistoryEndpoints
                 .OrderBy(f => int.Parse(Get(f.Value, nameof(TransactionLine.Position)) ?? "0", CultureInfo.InvariantCulture))
                 .Select(f => new ViewLine(Id(f.Value, nameof(TransactionLine.CategoryId)), Amount(f.Value, nameof(TransactionLine.Amount)) ?? 0))
                 .ToList();
-            return new(true, deleted, date, amount, Id(first.Fields, nameof(Transaction.PayeeId)), lines, accountId, null, null, notes);
+            Enum.TryParse(Get(first.Fields, nameof(Transaction.Ignored)), out IgnoredFrom ignored);
+            return new(true, deleted, date, amount, Id(first.Fields, nameof(Transaction.PayeeId)), lines, accountId, null, null, notes, ignored);
         }
 
         private static string? Get(Dictionary<string, string?> fields, string name) => fields.GetValueOrDefault(name);

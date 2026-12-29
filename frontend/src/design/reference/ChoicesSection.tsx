@@ -2,6 +2,7 @@ import { useToday } from '../../features/ledger/useLedger'
 import { Button } from '../Button'
 import { CategoryIcon } from '../CategoryIcon'
 import { Checkbox } from '../Checkbox'
+import { Switch } from '../Switch'
 import { DatePicker } from '../DatePicker'
 import { entryDate } from '../dates'
 import { FilterChip } from '../FilterChip'
@@ -110,6 +111,12 @@ export function ChoicesSection() {
         <Labelled label="SortHeader · a table column that sorts; each click moves on, and off again" stretch>
           <SortHeaderDemo />
       <TooltipDemo />
+        </Labelled>
+        <Labelled label="Switch · at the end of a row" stretch>
+          <label className="flex cursor-pointer items-center justify-between gap-3">
+            Reviewed
+            <Switch checked={on} onChange={setOn} />
+          </label>
         </Labelled>
         <Labelled label="Checkbox · the whole label is the tap target" stretch>
           <div className="flex flex-col gap-3">

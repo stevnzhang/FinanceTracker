@@ -107,6 +107,8 @@ public static class CategoryEndpoints
             payee.MoveDefaultCategory(target);
         foreach (var line in await db.Set<TransactionLine>().Where(l => l.CategoryId == id).ToListAsync())
             line.MoveToCategory(target);
+        foreach (var rule in await db.Set<CategorizationRule>().Where(r => r.CategoryId == id).ToListAsync())
+            rule.MoveToCategory(target);
         await db.SaveChangesAsync();
         return TypedResults.Ok(CategoryResponse.From(target));
     }

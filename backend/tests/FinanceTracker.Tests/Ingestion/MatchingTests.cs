@@ -1,4 +1,5 @@
 using FinanceTracker.Api.Modules.Ingestion.Domain;
+using FinanceTracker.Api.Modules.Ledger.Domain;
 using FinanceTracker.Api.Modules.Ledger.Public;
 
 namespace FinanceTracker.Tests.Ingestion;
@@ -105,6 +106,20 @@ public class MatchingTests
         Assert.Equal((Food, SuggestionReason.FromBank), (fromBank.CategoryId, fromBank.Reason));
         var none = Suggest("CINEMA 5", "Entertainment", plain);
         Assert.Equal((null, SuggestionReason.None), (none.CategoryId, none.Reason));
+    }
+
+    [Fact]
+    public void R16_A_rule_comes_before_the_payees_usual_category_and_the_banks()
+    {
+        var usual = Payee("Chipotle", Food, "CHIPOTLE");
+        var saved = CategorizationRule.Create(Guid.NewGuid());
+        saved.SetConditions("chipotle", null, null, null);
+        var rules = new RuleBook([(saved, Fun, null)]);
+
+        var (guess, rule) = Matching.WithRules(Suggest("CHIPOTLE SF", "Dining Out", usual), rules, "CHIPOTLE SF", -5m, Guid.NewGuid(), new(2027, 1, 5), [usual], Categories);
+
+        Assert.Equal((Fun, SuggestionReason.Rule, InboxSection.LooksRight), (guess.CategoryId, guess.Reason, guess.Section));
+        Assert.Equal(Fun, rule.CategoryId);
     }
 
     [Fact]

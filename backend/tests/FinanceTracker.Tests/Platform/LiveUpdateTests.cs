@@ -46,6 +46,21 @@ public class LiveUpdateTests(ApiFixture fixture)
     }
 
     [Fact]
+    public async Task A_rule_preview_announces_nothing()
+    {
+        var (app, browser) = await fixture.CreateIsolatedAppAsync();
+        await using var _ = app;
+        using var __ = browser;
+        using var desktop = await OpenAsync(browser, "desktop");
+
+        (await browser.GetAsync("/api/rules/preview?keyword=Bistro&ignore=Budget")).EnsureSuccessStatusCode();
+
+        var next = NextEventAsync(desktop);
+        await Task.Delay(300);
+        Assert.False(next.IsCompleted);
+    }
+
+    [Fact]
     public async Task Listening_needs_sign_in()
     {
         using var browser = fixture.CreateBrowser();

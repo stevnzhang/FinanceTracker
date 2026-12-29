@@ -11,11 +11,11 @@ public sealed record LineResponse(Guid Id, Guid? CategoryId, decimal Amount);
 /// <summary>BankName is set on a connected bank's own charge, whose amount and date can't be changed</summary>
 public sealed record TransactionResponse(
     Guid Id, Guid AccountId, DateOnly Date, decimal Amount, Guid? PayeeId, string? Notes, decimal? OriginalAmount, string? OriginalCurrency,
-    int DayOrder, Guid? TransferGroupId, Guid? TransferAccountId, List<LineResponse> Lines, ReviewStatus Review, string? BankName = null)
+    int DayOrder, Guid? TransferGroupId, Guid? TransferAccountId, List<LineResponse> Lines, ReviewStatus Review, string? BankName = null, IgnoredFrom Ignored = IgnoredFrom.None)
 {
     public static TransactionResponse From(Transaction t) =>
         new(t.Id, t.AccountId, t.Date, t.Amount, t.PayeeId, t.Notes, t.OriginalAmount, t.OriginalCurrency,
-            t.DayOrder, t.TransferGroupId, t.TransferAccountId, t.Lines.Select(l => new LineResponse(l.Id, l.CategoryId, l.Amount)).ToList(), t.Review, t.BankName);
+            t.DayOrder, t.TransferGroupId, t.TransferAccountId, t.Lines.Select(l => new LineResponse(l.Id, l.CategoryId, l.Amount)).ToList(), t.Review, t.BankName, t.Ignored);
 }
 
 public sealed record CreateTransactionRequest(
@@ -24,7 +24,7 @@ public sealed record CreateTransactionRequest(
 
 public sealed record UpdateTransactionRequest(
     Guid AccountId, DateOnly Date, decimal Amount, Guid? PayeeId, string? Notes, decimal? OriginalAmount, string? OriginalCurrency,
-    List<LineInput> Lines);
+    List<LineInput> Lines, IgnoredFrom? Ignored = null);
 
 /// <summary>
 /// The transaction to go just before, or the one to go just after, on any day; with neither, the end of the given day.
@@ -110,6 +110,8 @@ public static class TransactionEndpoints
         var (payeeBefore, categoryBefore) = (transaction.PayeeId, transaction.Lines.Count() == 1 ? transaction.Lines.Single().CategoryId : null);
         transaction.UpdateCategorized(currentAccount, details, categories,
             await LedgerQueries.NextDayOrderAsync(db, request.Date), clock.GetUtcNow());
+        if (request.Ignored is { } ignored)
+            transaction.Ignore(ignored);
         if (transaction.IsSynced)
             await merges.RememberAsync(transaction, payeeBefore, categoryBefore, categories, ct);
         await db.SaveChangesAsync();

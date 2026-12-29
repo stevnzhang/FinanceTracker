@@ -1256,6 +1256,321 @@
         }
       }
     },
+    "/api/rules": {
+      "get": {
+        "tags": [
+          "Rules"
+        ],
+        "operationId": "ListRules",
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RuleResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Rules"
+        ],
+        "operationId": "CreateRule",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRuleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/rules/preview": {
+      "get": {
+        "tags": [
+          "Rules"
+        ],
+        "operationId": "PreviewRule",
+        "parameters": [
+          {
+            "name": "keyword",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "amount",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          {
+            "name": "accountId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "categoryId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "payeeName",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ignore",
+            "in": "query",
+            "schema": {
+              "default": "None",
+              "$ref": "#/components/schemas/IgnoredFrom"
+            }
+          },
+          {
+            "name": "nameMatch",
+            "in": "query",
+            "schema": {
+              "default": "Contains",
+              "$ref": "#/components/schemas/NameMatch"
+            }
+          },
+          {
+            "name": "amountMatch",
+            "in": "query",
+            "schema": {
+              "default": "Equal",
+              "$ref": "#/components/schemas/AmountMatch"
+            }
+          },
+          {
+            "name": "amountTo",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          {
+            "name": "direction",
+            "in": "query",
+            "schema": {
+              "default": "Any",
+              "$ref": "#/components/schemas/MoneyDirection"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RulePreview"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/rules/{id}": {
+      "put": {
+        "tags": [
+          "Rules"
+        ],
+        "operationId": "UpdateRule",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RuleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Rules"
+        ],
+        "operationId": "DeleteRule",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/rules/{id}/restore": {
+      "post": {
+        "tags": [
+          "Rules"
+        ],
+        "operationId": "RestoreRule",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
     "/api/transactions/search": {
       "get": {
         "tags": [
@@ -4506,6 +4821,14 @@
           }
         }
       },
+      "AmountMatch": {
+        "enum": [
+          "Equal",
+          "Between",
+          "Less",
+          "Greater"
+        ]
+      },
       "BackupStatusResponse": {
         "required": [
           "on",
@@ -5217,6 +5540,22 @@
           }
         }
       },
+      "CreateRuleRequest": {
+        "required": [
+          "id",
+          "rule"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "rule": {
+            "$ref": "#/components/schemas/RuleRequest"
+          }
+        }
+      },
       "CreateTransactionRequest": {
         "required": [
           "id",
@@ -5528,7 +5867,8 @@
           "From",
           "To",
           "Notes",
-          "Split"
+          "Split",
+          "Ignored"
         ]
       },
       "HistoryEntry": {
@@ -5627,6 +5967,13 @@
         "items": {
           "$ref": "#/components/schemas/IFormFile"
         }
+      },
+      "IgnoredFrom": {
+        "enum": [
+          "None",
+          "Budget",
+          "Everything"
+        ]
       },
       "ImportAccount": {
         "required": [
@@ -6314,6 +6661,13 @@
           }
         }
       },
+      "MoneyDirection": {
+        "enum": [
+          "Any",
+          "Out",
+          "In"
+        ]
+      },
       "MonthTrendResponse": {
         "required": [
           "months",
@@ -6421,6 +6775,12 @@
             "$ref": "#/components/schemas/MoveTransactionRequest"
           }
         }
+      },
+      "NameMatch": {
+        "enum": [
+          "Contains",
+          "Exactly"
+        ]
       },
       "NoteworthyItem": {
         "required": [
@@ -7089,6 +7449,193 @@
           "Skipped"
         ]
       },
+      "RulePreview": {
+        "required": [
+          "matches",
+          "changes",
+          "first"
+        ],
+        "type": "object",
+        "properties": {
+          "matches": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "changes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "first": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TransactionResponse"
+            }
+          }
+        }
+      },
+      "RuleRequest": {
+        "required": [
+          "keyword",
+          "amount",
+          "accountId",
+          "after",
+          "categoryId",
+          "payeeName",
+          "ignore"
+        ],
+        "type": "object",
+        "properties": {
+          "keyword": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "amount": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "accountId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "after": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "categoryId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "payeeName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "ignore": {
+            "$ref": "#/components/schemas/IgnoredFrom"
+          },
+          "nameMatch": {
+            "$ref": "#/components/schemas/NameMatch"
+          },
+          "amountMatch": {
+            "$ref": "#/components/schemas/AmountMatch"
+          },
+          "amountTo": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "direction": {
+            "$ref": "#/components/schemas/MoneyDirection"
+          }
+        }
+      },
+      "RuleResponse": {
+        "required": [
+          "id",
+          "keyword",
+          "nameMatch",
+          "amount",
+          "amountMatch",
+          "amountTo",
+          "direction",
+          "accountId",
+          "after",
+          "categoryId",
+          "payeeId",
+          "payeeName",
+          "ignore"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "keyword": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nameMatch": {
+            "$ref": "#/components/schemas/NameMatch"
+          },
+          "amount": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "amountMatch": {
+            "$ref": "#/components/schemas/AmountMatch"
+          },
+          "amountTo": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "direction": {
+            "$ref": "#/components/schemas/MoneyDirection"
+          },
+          "accountId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "after": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "categoryId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "payeeId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "payeeName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "ignore": {
+            "$ref": "#/components/schemas/IgnoredFrom"
+          }
+        }
+      },
       "SessionResponse": {
         "required": [
           "signedIn",
@@ -7327,7 +7874,8 @@
           "UsualForPayee",
           "FromBank",
           "NewPayee",
-          "None"
+          "None",
+          "Rule"
         ]
       },
       "TrackedBy": {
@@ -7450,6 +7998,9 @@
               "null",
               "string"
             ]
+          },
+          "ignored": {
+            "$ref": "#/components/schemas/IgnoredFrom"
           }
         }
       },
@@ -7909,6 +8460,16 @@
             "items": {
               "$ref": "#/components/schemas/LineInput"
             }
+          },
+          "ignored": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/IgnoredFrom"
+              }
+            ]
           }
         }
       },
@@ -8072,6 +8633,9 @@
     },
     {
       "name": "Payees"
+    },
+    {
+      "name": "Rules"
     },
     {
       "name": "Transactions"

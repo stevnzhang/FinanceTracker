@@ -52,6 +52,9 @@ export function TextBoxesSection() {
         <Field label="Amount · field size">
           <AmountInput size="field" value={small} onChange={setSmall} />
         </Field>
+        <Field label="Amount · quiet, for a row">
+          <AmountInput size="quiet" value={small} onChange={setSmall} />
+        </Field>
         <Field label="SearchField · list search, the icon inside the box">
           <SearchField placeholder="Search payee, notes, amount" />
         </Field>

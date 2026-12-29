@@ -9,7 +9,6 @@ import { entryDate } from '../../design/dates'
 import { FullScreen } from '../../design/FullScreen'
 import { Icon } from '../../design/Icon'
 import { iconOf } from '../../design/icons'
-import { Input } from '../../design/Input'
 import { DROPDOWN_BUTTON_QUIET } from '../../design/Menu'
 import { Money } from '../../design/Money'
 import { moneyText } from '../../design/moneyText'
@@ -23,10 +22,11 @@ import { CategoryGrid } from '../quick-add/CategoryGrid'
 import { PayeeField } from '../quick-add/PayeeField'
 import { TransferFields } from '../quick-add/TransferFields'
 import { payeeNamed, useAccountChoices } from '../quick-add/useQuickAddData'
-import { rowLabel } from './rowText'
+import { rowLabel, ruleFrom } from './rowText'
 import { linesOf, requestLines, sameLines, splitProblem, startSplit, toCents, type SplitLine } from './split'
-import { ReviewedBox } from './ReviewedBox'
+import type { RuleBody } from '../rules/useRules'
 import { SplitEditor } from './SplitEditor'
+import { TransactionActions } from './TransactionActions'
 import { TransactionHistory } from './TransactionHistory'
 import type { RowNames } from './TransactionRow'
 import { transferBody, type EntryChange, type TransactionEdits, type TransferChange } from './useTransactionEdits'
@@ -37,10 +37,12 @@ type EditTransactionProps = {
   names: RowNames
   edits: TransactionEdits
   onClose: () => void
+  /** Opens the rule form, which the page holds so it stays when the row leaves the list */
+  onAddRule: (initial: Partial<RuleBody>) => void
 }
 
 /** The whole screen to change a transaction, or a panel when opened from a figure on desktop; nothing is focused until you tap what to change, and Save sends only what changed */
-export function EditTransaction({ transaction: t, names, edits, onClose }: EditTransactionProps) {
+export function EditTransaction({ transaction: t, names, edits, onClose, onAddRule }: EditTransactionProps) {
   const formId = useId()
   const today = useToday()
   const choices = useAccountChoices(today)
@@ -66,6 +68,7 @@ export function EditTransaction({ transaction: t, names, edits, onClose }: EditT
   const [note, setNote] = useState(t.notes ?? '')
   const [reviewed, setReviewed] = useState(t.review === 'Reviewed')
   const [busy, setBusy] = useState(false)
+  const [ignored, setIgnored] = useState(t.ignored ?? 'None')
   const [picking, setPicking] = useState(false)
 
   const all = categories.data ?? []
@@ -99,11 +102,11 @@ export function EditTransaction({ transaction: t, names, edits, onClose }: EditT
     onClose()
   }
 
-  const save = async (e: FormEvent) => {
-    e.preventDefault()
-    if (!canSave || value === null || signed === null) return
+  // What Save would send; null when nothing was changed
+  const pending = () => {
+    if (value === null || signed === null) return null
     const notes = note.trim() || null
-    let saving: Promise<boolean> | null = null
+    let saving: (() => Promise<boolean>) | null = null
     if (transfer && sides) {
       const change: TransferChange = {}
       if (fromId !== sides.fromAccountId) change.fromAccountId = fromId
@@ -111,12 +114,12 @@ export function EditTransaction({ transaction: t, names, edits, onClose }: EditT
       if (value !== sides.amount) change.amount = value
       if (date !== t.date) change.date = date
       if (notes !== t.notes) change.notes = notes
-      if (Object.keys(change).length) saving = edits.changeTransfer(t, change, `Saved transfer of ${moneyText(value)}`)
+      if (Object.keys(change).length) saving = () => edits.changeTransfer(t, change, `Saved transfer of ${moneyText(value)}`)
     } else {
       const change: EntryChange = {}
       const name = payee.name.trim()
       const payeeId = payee.id ?? payeeNamed(payees.data ?? [], name)?.id ?? null
-      if (payeeId === null || payeeId !== t.payeeId) change.payee = { id: payeeId, name }
+      if (payeeId !== t.payeeId || (payeeId === null && name !== '')) change.payee = { id: payeeId, name }
       if (lines || wasSplit) {
         const next = lines ? requestLines(lines, total, direction) : [{ categoryId, amount: signed }]
         if (signed !== t.amount || !sameLines(t, next)) {
@@ -130,15 +133,36 @@ export function EditTransaction({ transaction: t, names, edits, onClose }: EditT
       if (accountId !== t.accountId) change.accountId = accountId
       if (date !== t.date) change.date = date
       if (notes !== t.notes) change.notes = notes
-      if (Object.keys(change).length) saving = edits.changeEntry(t, change, `Saved ${name} ${moneyText(signed, { signed: true })}`)
+      if (ignored !== (t.ignored ?? 'None')) change.ignored = ignored
+      if (Object.keys(change).length) saving = () => edits.changeEntry(t, change, `Saved ${name} ${moneyText(signed, { signed: true })}`)
     }
     const marked = reviewed !== (t.review === 'Reviewed')
-    if (!saving && !marked) return onClose()
+    return saving || marked ? { saving, marked } : null
+  }
+  const changes = pending()
+  const dirty = value === null || changes !== null
+
+  const commit = async () => {
+    if (!changes) return true
+    const { saving, marked } = changes
     setBusy(true)
-    const saved = !saving || (await saving)
+    const saved = !saving || (await saving())
     const noted = !saved || !marked || (await edits.review([t.id], reviewed ? 'Reviewed' : 'Unreviewed', saving ? undefined : `Saved ${rowLabel(t, names)}`))
     setBusy(false)
-    if (saved && noted) onClose()
+    return saved && noted
+  }
+
+  const save = async (e: FormEvent) => {
+    e.preventDefault()
+    if (canSave && (await commit())) onClose()
+  }
+
+  // Changes are saved first, so the rule never meets an unsaved edit
+  const addRule = async () => {
+    if (dirty && !(await commit())) return
+    const from = ruleFrom(t, names)
+    onAddRule({ keyword: payee.name.trim() || from.keyword, amount: value, accountId, categoryId: lines ? null : categoryId })
+    if (dirty) onClose()
   }
 
   const remove = async () => {
@@ -220,20 +244,9 @@ export function EditTransaction({ transaction: t, names, edits, onClose }: EditT
               desktop={false}
             />
             {lines ? (
-              <div className="flex flex-col gap-2 px-3.5 py-3">
-                <span className="text-body text-text-muted">Split</span>
-                <SplitEditor
-                  transaction={t}
-                  lines={lines}
-                  total={total}
-                  direction={direction}
-                  onChange={(next) => {
-                    if (next.length > 1) return setLines(next)
-                    setCategoryId(next[0].categoryId)
-                    setLines(null)
-                    setPicking(false)
-                  }}
-                />
+              <div className={FORM_ROW}>
+                <span className={FORM_ROW_LABEL}>Category</span>
+                <span className="px-4 text-field">Split</span>
               </div>
             ) : (
               <div className={FORM_ROW}>
@@ -250,16 +263,6 @@ export function EditTransaction({ transaction: t, names, edits, onClose }: EditT
                     <Icon name="chevronDown" size={18} className={'text-chevron transition-transform ' + (picking ? 'rotate-180' : '')} />
                   </span>
                 </button>
-                <Button
-                  variant="quiet"
-                  size="small"
-                  onClick={() => {
-                    setLines(startSplit(categoryId, amount))
-                    setPicking(false)
-                  }}
-                >
-                  Split
-                </Button>
               </div>
             )}
             {picking && !lines && (
@@ -308,12 +311,43 @@ export function EditTransaction({ transaction: t, names, edits, onClose }: EditT
             </span>
           )}
         </div>
-        <label className={FORM_ROW}>
-          <span className={FORM_ROW_LABEL}>Notes</span>
-          <Input quiet value={note} onChange={(e) => setNote(e.target.value)} placeholder="Optional" />
-        </label>
-        <ReviewedBox status={t.review} checked={reviewed} onChange={setReviewed} className="min-h-14! px-4" />
       </div>
+
+      <TransactionActions
+        note={note}
+        onNote={setNote}
+        charge={
+          transfer
+            ? undefined
+            : {
+                onCreateRule: busy || (dirty && !canSave) ? undefined : () => void addRule(),
+                onSplit: () => {
+                  setLines(startSplit(categoryId, amount))
+                  setPicking(false)
+                },
+                splitEditor: lines && (
+                  <SplitEditor
+                    transaction={t}
+                    lines={lines}
+                    total={total}
+                    direction={direction}
+                    onChange={(next) => {
+                      if (next.length > 1) return setLines(next)
+                      setCategoryId(next[0].categoryId)
+                      setLines(null)
+                      setPicking(false)
+                    }}
+                  />
+                ),
+                splitStarted: !!lines && !wasSplit,
+                ignored,
+                onIgnore: setIgnored,
+              }
+        }
+        status={t.review}
+        reviewed={reviewed}
+        onReviewed={setReviewed}
+      />
 
       {edits.problem && (
         <p role="alert" className="text-caption text-warning">

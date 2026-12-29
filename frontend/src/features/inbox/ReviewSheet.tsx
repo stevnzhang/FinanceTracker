@@ -32,7 +32,7 @@ export function ReviewSheet({ item, view, onClose }: ReviewSheetProps) {
   const shown = renamed(item, payee.name, view.payees, view.categories, view.accounts)
   const categoryId = picked ?? shown.categoryId
   const accountId = pickedAccount ?? shown.transferAccountId
-  const filledFrom = picked ? null : shown.reason === 'UsualForPayee' ? shown.payeeName : shown.reason === 'FromBank' ? 'your bank' : null
+  const filledFrom = picked ? null : shown.reason === 'UsualForPayee' ? shown.payeeName : shown.reason === 'FromBank' ? 'your bank' : shown.reason === 'Rule' ? 'a rule' : null
 
   const choice = transfer ? accountId && accountChoice(accountId) : categoryId && categoryChoice(categoryId)
   const mates = view.matesOf(item).filter((m) => !choice || canTake(m, choice))

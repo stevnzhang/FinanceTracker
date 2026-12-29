@@ -114,6 +114,31 @@ internal sealed class TransactionTable : IEntityTypeConfiguration<Transaction>
     }
 }
 
+internal sealed class CategorizationRuleTable : IEntityTypeConfiguration<CategorizationRule>
+{
+    public void Configure(EntityTypeBuilder<CategorizationRule> rule)
+    {
+        rule.ToTable("CategorizationRules", table =>
+        {
+            table.HasCheckConstraint("CK_CategorizationRules_Amount", "\"Amount\" >= 0 AND \"Amount\" = round(\"Amount\", 2)");
+            table.HasCheckConstraint("CK_CategorizationRules_AmountTo", "(\"AmountMatch\" = 'Between') = (\"AmountTo\" IS NOT NULL) AND \"AmountTo\" >= \"Amount\" AND \"AmountTo\" = round(\"AmountTo\", 2)");
+            table.HasCheckConstraint("CK_CategorizationRules_NameOrAmount", "\"Keyword\" IS NOT NULL OR \"Amount\" IS NOT NULL");
+            table.HasCheckConstraint("CK_CategorizationRules_SetsSomething", "\"CategoryId\" IS NOT NULL OR \"PayeeId\" IS NOT NULL OR \"Ignore\" <> 'None'");
+        });
+        rule.ConfigureRecord();
+        rule.Property(r => r.Keyword).HasMaxLength(CategorizationRule.MaxKeywordLength);
+        rule.Property(r => r.Amount).HasPrecision(19, 4);
+        rule.Property(r => r.AmountTo).HasPrecision(19, 4);
+        rule.StoreAsName(r => r.NameMatch, nameof(CategorizationRule.NameMatch));
+        rule.StoreAsName(r => r.AmountMatch, nameof(CategorizationRule.AmountMatch));
+        rule.StoreAsName(r => r.Direction, nameof(CategorizationRule.Direction));
+        rule.StoreAsName(r => r.Ignore, nameof(CategorizationRule.Ignore));
+        rule.HasOne<Account>().WithMany().HasForeignKey(r => r.AccountId).OnDelete(DeleteBehavior.Restrict);
+        rule.HasOne<Category>().WithMany().HasForeignKey(r => r.CategoryId).OnDelete(DeleteBehavior.Restrict);
+        rule.HasOne<Payee>().WithMany().HasForeignKey(r => r.PayeeId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
 internal sealed class TransactionLineTable : IEntityTypeConfiguration<TransactionLine>
 {
     public void Configure(EntityTypeBuilder<TransactionLine> line)

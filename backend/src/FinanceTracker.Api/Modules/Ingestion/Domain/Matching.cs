@@ -4,7 +4,7 @@ using FinanceTracker.Api.Modules.Ledger.Public;
 namespace FinanceTracker.Api.Modules.Ingestion.Domain;
 
 /// <summary>Why a category was suggested</summary>
-public enum SuggestionReason { UsualForPayee, FromBank, NewPayee, None }
+public enum SuggestionReason { UsualForPayee, FromBank, NewPayee, None, Rule }
 
 /// <summary>Where an imported row sits in the Inbox</summary>
 public enum InboxSection { NeedsYou, LooksRight }
@@ -13,7 +13,7 @@ public enum InboxSection { NeedsYou, LooksRight }
 public sealed record Suggestion(
     Guid? PayeeId, string PayeeName, bool IsNewPayee, bool IsSure, Guid? CategoryId, SuggestionReason Reason, Guid? TransferAccountId = null)
 {
-    public InboxSection Section => IsSure && Reason == SuggestionReason.UsualForPayee ? InboxSection.LooksRight : InboxSection.NeedsYou;
+    public InboxSection Section => IsSure && Reason is SuggestionReason.UsualForPayee or SuggestionReason.Rule ? InboxSection.LooksRight : InboxSection.NeedsYou;
 }
 
 /// <summary>Works out the payee and category of an imported row from what the app has learned</summary>
@@ -33,6 +33,29 @@ public static class Matching
         // The bank's merchant name may already be one of your payees, and is tidier than its text for a new one
         var named = FromText(Descriptions.Clean(merchantName), bankCategory, payees, categories, accountId, activeAccountIds);
         return named.IsNewPayee ? named with { PayeeName = merchantName } : named;
+    }
+
+    /// <summary>
+    /// Puts what your rules decide over the guess: a rule's category is certain, and a payee it names brings that payee's usual
+    /// category when no rule sets one. A guess that is a transfer stays as it is, rules and all
+    /// </summary>
+    public static (Suggestion Guess, RuleDecision Rule) WithRules(
+        Suggestion guess, RuleBook rules, string? bankName, decimal amount, Guid accountId, DateOnly date,
+        IReadOnlyList<InboxPayee> payees, IReadOnlyList<InboxCategory> categories)
+    {
+        if (guess.TransferAccountId != null || categories.Any(c => c.IsTransfer && c.Id == guess.CategoryId))
+            return (guess, RuleDecision.None);
+        var rule = rules.Decide(bankName, guess.PayeeName, amount, accountId, date);
+        if (rule.PayeeName is { } name)
+        {
+            var named = payees.FirstOrDefault(p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase));
+            guess = guess with { PayeeId = named?.Id, PayeeName = name, IsNewPayee = named is null };
+            if (named?.UsualCategoryId is { } usual && categories.Any(c => c.Id == usual))
+                guess = guess with { CategoryId = usual, Reason = SuggestionReason.UsualForPayee };
+        }
+        if (rule.CategoryId is { } category)
+            guess = guess with { CategoryId = category, IsSure = true, Reason = SuggestionReason.Rule };
+        return (guess, rule);
     }
 
     private static Suggestion FromText(

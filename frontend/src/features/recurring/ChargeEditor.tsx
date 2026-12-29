@@ -3,13 +3,14 @@ import { api } from '../../app/apiClient'
 import { LoadError } from '../../design/LoadError'
 import { checked } from '../ledger/apiResult'
 import { useAccounts, useCategories, usePayees } from '../ledger/useLedger'
+import type { RuleBody } from '../rules/useRules'
 import { EditTransaction } from '../transactions/EditTransaction'
 import { useTransactionEdits } from '../transactions/useTransactionEdits'
 
 const byId = <T extends { id: string }>(list: T[]) => new Map(list.map((x) => [x.id, x]))
 
 /** The Transactions edit screen over one charge of an item */
-export function ChargeEditor({ id, onClose }: { id: string; onClose: () => void }) {
+export function ChargeEditor({ id, onClose, onAddRule }: { id: string; onClose: () => void; onAddRule: (initial: Partial<RuleBody>) => void }) {
   const accounts = useAccounts()
   const categories = useCategories()
   const payees = usePayees()
@@ -29,6 +30,7 @@ export function ChargeEditor({ id, onClose }: { id: string; onClose: () => void 
       names={{ accounts: byId(accounts.data), categories: byId(categories.data), payees: byId(payees.data) }}
       edits={edits}
       onClose={onClose}
+      onAddRule={onAddRule}
     />
   )
 }

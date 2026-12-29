@@ -436,6 +436,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListRules"];
+        put?: never;
+        post: operations["CreateRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rules/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PreviewRule"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rules/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["UpdateRule"];
+        post?: never;
+        delete: operations["DeleteRule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rules/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RestoreRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/transactions/search": {
         parameters: {
             query?: never;
@@ -1425,6 +1489,8 @@ export interface components {
             /** Format: double */
             amount: number;
         };
+        /** @enum {unknown} */
+        AmountMatch: "Equal" | "Between" | "Less" | "Greater";
         BackupStatusResponse: {
             on: boolean;
             /** Format: date-time */
@@ -1610,6 +1676,11 @@ export interface components {
             /** Format: uuid */
             defaultCategoryId: null | string;
         };
+        CreateRuleRequest: {
+            /** Format: uuid */
+            id: string;
+            rule: components["schemas"]["RuleRequest"];
+        };
         CreateTransactionRequest: {
             /** Format: uuid */
             id: string;
@@ -1689,7 +1760,7 @@ export interface components {
             lines?: null | components["schemas"]["HistoryLine"][];
         };
         /** @enum {unknown} */
-        HistoryChangeKind: "Added" | "Deleted" | "Restored" | "Date" | "Amount" | "Payee" | "Category" | "Account" | "From" | "To" | "Notes" | "Split";
+        HistoryChangeKind: "Added" | "Deleted" | "Restored" | "Date" | "Amount" | "Payee" | "Category" | "Account" | "From" | "To" | "Notes" | "Split" | "Ignored";
         HistoryEntry: {
             /** Format: date-time */
             changedAt: string;
@@ -1715,6 +1786,8 @@ export interface components {
         /** Format: binary */
         IFormFile: string;
         IFormFileCollection: components["schemas"]["IFormFile"][];
+        /** @enum {unknown} */
+        IgnoredFrom: "None" | "Budget" | "Everything";
         ImportAccount: {
             /** Format: uuid */
             id: string;
@@ -1916,6 +1989,8 @@ export interface components {
             previousAmount: number;
             bankNameChange: null | components["schemas"]["BankNameChangeDto"];
         };
+        /** @enum {unknown} */
+        MoneyDirection: "Any" | "Out" | "In";
         MonthTrendResponse: {
             months: components["schemas"]["TrendMonth"][];
             /** Format: date */
@@ -1942,6 +2017,8 @@ export interface components {
             day: components["schemas"]["TransactionResponse"][];
             undo: components["schemas"]["MoveTransactionRequest"];
         };
+        /** @enum {unknown} */
+        NameMatch: "Contains" | "Exactly";
         NoteworthyItem: {
             transaction: components["schemas"]["TransactionResponse"];
             reason: components["schemas"]["NoteworthyReason"];
@@ -2116,6 +2193,53 @@ export interface components {
         };
         /** @enum {unknown} */
         ReviewStatus: "Unreviewed" | "Reviewed" | "Skipped";
+        RulePreview: {
+            /** Format: int32 */
+            matches: number;
+            /** Format: int32 */
+            changes: number;
+            first: components["schemas"]["TransactionResponse"][];
+        };
+        RuleRequest: {
+            keyword: null | string;
+            /** Format: double */
+            amount: null | number;
+            /** Format: uuid */
+            accountId: null | string;
+            /** Format: date */
+            after: null | string;
+            /** Format: uuid */
+            categoryId: null | string;
+            payeeName: null | string;
+            ignore: components["schemas"]["IgnoredFrom"];
+            nameMatch?: components["schemas"]["NameMatch"];
+            amountMatch?: components["schemas"]["AmountMatch"];
+            /** Format: double */
+            amountTo?: null | number;
+            direction?: components["schemas"]["MoneyDirection"];
+        };
+        RuleResponse: {
+            /** Format: uuid */
+            id: string;
+            keyword: null | string;
+            nameMatch: components["schemas"]["NameMatch"];
+            /** Format: double */
+            amount: null | number;
+            amountMatch: components["schemas"]["AmountMatch"];
+            /** Format: double */
+            amountTo: null | number;
+            direction: components["schemas"]["MoneyDirection"];
+            /** Format: uuid */
+            accountId: null | string;
+            /** Format: date */
+            after: null | string;
+            /** Format: uuid */
+            categoryId: null | string;
+            /** Format: uuid */
+            payeeId: null | string;
+            payeeName: null | string;
+            ignore: components["schemas"]["IgnoredFrom"];
+        };
         SessionResponse: {
             signedIn: boolean;
             passwordSet: boolean;
@@ -2188,7 +2312,7 @@ export interface components {
             frequent: components["schemas"]["FrequentPayee"][];
         };
         /** @enum {unknown} */
-        SuggestionReason: "UsualForPayee" | "FromBank" | "NewPayee" | "None";
+        SuggestionReason: "UsualForPayee" | "FromBank" | "NewPayee" | "None" | "Rule";
         /** @enum {unknown} */
         TrackedBy: "Transactions" | "Balance";
         TransactionPage: {
@@ -2220,6 +2344,7 @@ export interface components {
             lines: components["schemas"]["LineResponse"][];
             review: components["schemas"]["ReviewStatus"];
             bankName?: null | string;
+            ignored?: components["schemas"]["IgnoredFrom"];
         };
         /** @enum {unknown} */
         TransactionSort: "Newest" | "Oldest" | "AmountHighToLow" | "AmountLowToHigh";
@@ -2341,6 +2466,7 @@ export interface components {
             originalAmount: null | number;
             originalCurrency: null | string;
             lines: components["schemas"]["LineInput"][];
+            ignored?: null | components["schemas"]["IgnoredFrom"];
         };
         UpdateTransferRequest: {
             /** Format: uuid */
@@ -3446,6 +3572,223 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PayeeResponse"];
                 };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ListRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleResponse"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateRuleRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    PreviewRule: {
+        parameters: {
+            query?: {
+                keyword?: string;
+                amount?: number;
+                accountId?: string;
+                after?: string;
+                categoryId?: string;
+                payeeName?: string;
+                ignore?: components["schemas"]["IgnoredFrom"];
+                nameMatch?: components["schemas"]["NameMatch"];
+                amountMatch?: components["schemas"]["AmountMatch"];
+                amountTo?: number;
+                direction?: components["schemas"]["MoneyDirection"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RulePreview"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RuleRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DeleteRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    RestoreRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Bad Request */
             400: {

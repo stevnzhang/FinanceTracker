@@ -134,6 +134,8 @@ public static class PayeeEndpoints
             transaction.MoveToPayee(target);
         foreach (var bankName in await db.Set<PayeeBankName>().Where(b => b.PayeeId == id).ToListAsync())
             bankName.PayeeId = target.Id;
+        foreach (var rule in await db.Set<CategorizationRule>().Where(r => r.PayeeId == id).ToListAsync())
+            rule.MoveToPayee(target);
         await db.SaveChangesAsync();
         return TypedResults.Ok(PayeeResponse.From(target));
     }

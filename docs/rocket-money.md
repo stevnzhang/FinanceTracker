@@ -42,7 +42,7 @@ Premium can rearrange the Dashboard [HC 2677184]. A Watchlist of categories, mer
 
 **Its website** [site app, seen 2026-12-27 with the owner signed in; nothing personal kept]:
 - **Recurring:** tabs Upcoming, All Recurring, Calendar. Upcoming has a 14-day strip with a small card under each day (icon and exact amount, pay and card payments too), then Next 7 days and Coming later, each with a count and total. All is grouped by type with a yearly total, search, sort and Show inactive. Calendar is a Sunday-first month with paid ticks. An item's menu: View history, Edit details (type, category, frequency, next amount, next date), Remove from list. Paychecks are listed too.
-- **Rules:** name contains a keyword, amount, account, date after; at least one past match is needed. Then change category, rename, assign to bill, ignore or tax deductible. "These will apply to N transactions": past ones change.
+- **Rules:** name contains a keyword, amount, account, date after; at least one past match is needed. Then change category, rename, assign to bill, ignore or tax deductible. "These will apply to N transactions": past ones change. Seen 2026-12-28: two steps. **If**, a tick box per condition with every match listed live beside them: name contains or exactly matches; amount equal to, between, less than or greater than, with a transaction type (Any and two more); account; date after. **Then**, a tick box per action, and Save Rule.
 - **Transactions:** rows have note and ignore buttons, and an ignored amount is grey. Details: date, name, amount, category, note, history, Tax deductible, Ignore, Split, Add rule.
 - **Spending:** Last month, This month, Custom; six months of income and spending bars; Include bills; a donut; categories with share, change and amount; Non-spending; needs categorization; a summary (income, bills, spending, saved); three largest purchases.
 - **Budgets:** month arrows; Basics (Earnings, Bills & Utilities) and Categories (Everything Else plus any added), each with budgeted, actual and remaining. Spending budget excludes bills. Left for savings = earnings − bills − spending budget. Left to spend, and how much that is per day.
@@ -55,7 +55,7 @@ Premium can rearrange the Dashboard [HC 2677184]. A Watchlist of categories, mer
 - Linked through Plaid. Accounts update once every 24 hours; **Sync Account** is Premium [HC 1315287].
 - First load takes up to 15 minutes, sometimes 24 hours [HC 934349].
 - Status is Healthy, Temporary, Delayed or Needs Connection, which has a Reconnect button [HC 4918001].
-- "Pending transactions may not appear" and can make a balance "look off" [HC 4918001].
+- "Pending transactions may not appear" and can make a balance "look off" [HC 4918001]. When one does, it is listed with a Pending tag and counts at once in Spending and in Budgets (checked on the website 2026-12-28).
 - Most investment accounts send only a balance, no transactions [HC 1315287].
 - Unlinking permanently deletes that bank's history, edits and rules [HC 6372348].
 - Hiding an account takes it out of the budget, with or without its past data [HC 10770751].
@@ -138,7 +138,7 @@ Canceling subscriptions, bill negotiation, its savings accounts, credit score, t
 | Account balance | The bank's number | The bank's number (R52) | Built (D288) |
 | Review | Noteworthy cards, then the rest | The same on the phone, from a card on Home (R59); Inbox for what is missing; Review filter in Transactions (R58) | Built (D299, D300) |
 | Amount and date | No editing seen | Locked on bank charges (R54) | Built (D291) |
-| Pending charges | May not appear | Top of Transactions, not counted (R47) | Built (D292) |
+| Pending charges | Listed and counted at once | Top of Transactions, not counted (R47) | Decided: count at once (D317), not built |
 | Bank removes a charge | Not documented | Goes by itself (R48) | Built (D292) |
 | Categories | 23 expense, 2 earnings, 5 ignored | Our own list plus Utilities, Home and Donations; yours first, then Plaid's (R55) | Built (D293, D298) |
 | Card payments | Filed as Credit Card Payment, not counted | Filed as Credit card payment, and joined with the same amount arriving on the card (R56, R57) | Built (D295, D297) |
@@ -146,8 +146,8 @@ Canceling subscriptions, bill negotiation, its savings accounts, credit score, t
 | Category picker | Search, group chips, 3-column grid, Create Category first | `CategoryGrid` in a sheet | Open. Suggest: copy the layout in our style |
 | Disconnecting a bank | Deletes its history | Keeps it | Decided: keep ours (R53) |
 | Money paid back by friends | Same category as the expense, or Reimbursements | Same category as the expense (R06) | Built (D308) |
-| Ignore | Two levels | None | Decided: copy (D303); totals built (R60), the button is not |
-| Rules | Name and/or amount, five actions | Bank name gives payee and usual category (R16) | Decided: copy, keep learning from fixes (D305) |
+| Ignore | Two levels | Two levels, from transaction details or a rule, with an Ignored filter | Built (D303, R60) |
+| Rules | Name and/or amount, five actions | One screen instead of two steps (D318): name, amount, direction, account, date after; category, rename or ignore; learning from fixes kept | Built (D305, R61–R64); no tags, bills or tax deductible |
 | Tags | Yes | None (F-TAG-01) | Open. Suggest: copy |
 | Transfers | A category on each side | Two linked transactions (R07) | Decided: keep ours |
 | Budgets | From income, with bills and Everything Else | A limit per category (R45) | Decided: copy (D306) |
@@ -158,7 +158,6 @@ Canceling subscriptions, bill negotiation, its savings accounts, credit score, t
 | Net worth | Switches for checking and home | Every account counts (R35) | Open |
 
 ## Still unknown: check on the phone
-1. Is a pending charge listed, and does it change **Current spend**? The owner guesses it isn't listed.
-2. Every reason the review cards give.
-3. Which rule wins when two disagree?
-4. Does an unused budget carry into the next month?
+1. Every reason the review cards give.
+2. Which rule wins when two disagree?
+3. Does an unused budget carry into the next month?

@@ -10,6 +10,7 @@ import { CategoriesSection } from './CategoriesSection'
 import { DataSection } from './DataSection'
 import { GeneralSection } from './GeneralSection'
 import { PayeesSection } from './PayeesSection'
+import { RulesSection } from './RulesSection'
 import { SecuritySection } from './SecuritySection'
 import { ShortcutsSection } from './ShortcutsSection'
 
@@ -33,6 +34,13 @@ const SECTIONS: Section[] = [
     description:
       'When a bank description matches, the payee and its usual category are filled in for you. Fixing a category in the Inbox updates this list.',
     Body: PayeesSection,
+  },
+  {
+    id: 'rules',
+    title: 'Rules',
+    hint: 'File charges like one you picked',
+    icon: 'filter',
+    Body: RulesSection,
   },
   {
     id: 'banks',

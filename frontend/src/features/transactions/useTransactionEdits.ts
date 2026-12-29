@@ -23,6 +23,7 @@ export type EntryChange = {
   lines?: EntryBody['lines']
   payee?: { id: string | null; name: string }
   notes?: string | null
+  ignored?: components['schemas']['IgnoredFrom']
 }
 
 export type TransferChange = Partial<TransferBody>
@@ -40,6 +41,7 @@ function entryBody(t: Transaction): EntryBody {
     notes: t.notes,
     originalAmount: t.originalAmount,
     originalCurrency: t.originalCurrency,
+    ignored: t.ignored,
     lines: t.lines.map((l) => ({ categoryId: l.categoryId, amount: l.amount })),
   }
 }
@@ -54,7 +56,7 @@ export function transferBody(t: Transaction): TransferBody {
 /** The row as it will be once saved, shown before the server answers */
 function asEntry(t: Transaction, b: EntryBody): Transaction {
   const lines = b.lines.map((l, i) => ({ id: t.lines[i]?.id ?? crypto.randomUUID(), categoryId: l.categoryId, amount: l.amount }))
-  return { ...t, accountId: b.accountId, date: b.date, amount: b.amount, payeeId: b.payeeId ?? null, notes: b.notes ?? null, lines }
+  return { ...t, accountId: b.accountId, date: b.date, amount: b.amount, payeeId: b.payeeId ?? null, notes: b.notes ?? null, lines, ignored: b.ignored ?? t.ignored }
 }
 
 /** A transfer side as it will be once saved; a side whose account moved stays on the same end */
@@ -194,6 +196,7 @@ export function useTransactionEdits() {
       if (change.accountId) body.accountId = change.accountId
       if (change.date) body.date = change.date
       if (change.notes !== undefined) body.notes = change.notes
+      if (change.ignored) body.ignored = change.ignored
       await putEntry(t, body)
       toast(message, () => {
         onUndo?.()

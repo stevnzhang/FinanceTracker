@@ -15,6 +15,8 @@ import { useAccountChoices, type Category } from '../quick-add/useQuickAddData'
 import type { RowEditor } from './EditCells'
 import { DetailsPanel } from './DetailsPanel'
 import { EditTransaction } from './EditTransaction'
+import { RuleDialog } from '../rules/RuleDialog'
+import type { RuleBody } from '../rules/useRules'
 import { PhoneFilterBar } from './PhoneFilters'
 import { canChange, rowLabel, type RowNames } from './rowText'
 import { TransactionListRow, TransactionTableHeader, TransactionTableRow } from './TransactionRow'
@@ -69,6 +71,7 @@ export function TransactionsPage() {
   const choices = useAccountChoices(today)
   const edits = useTransactionEdits()
   const [editing, setEditing] = useState<Transaction | null>(null)
+  const [ruleFor, setRuleFor] = useState<Partial<RuleBody> | null>(null)
   // split counts each Split… from a row, so the panel starts again with the editor open
   const [opened, setOpened] = useState<{ key: string; split: number } | null>(null)
   // Ticks belong to the filters they were made under, so what a bar marks is always what was on screen
@@ -185,6 +188,9 @@ export function TransactionsPage() {
       </div>
     )
 
+  // A phone editor left open behind the form still holds the old values, so saving a rule closes it
+  const ruleForm = ruleFor && <RuleDialog initial={ruleFor} onClose={() => setRuleFor(null)} onSaved={() => setEditing(null)} />
+
   if (!desktop) {
     let rows
     if (failed && !list.data) rows = <LoadError className={LIST_CARD + ' px-3.5 py-4'} busy={list.isFetching} onRetry={retry} />
@@ -247,7 +253,8 @@ export function TransactionsPage() {
             <TransactionListRow transaction={drag.ghost.t} names={names} accountChosen={accountChosen} lifted />
           </div>
         )}
-        {editing && names && <EditTransaction key={editing.id} transaction={editing} names={names} edits={edits} onClose={() => setEditing(null)} />}
+        {editing && names && <EditTransaction key={editing.id} transaction={editing} names={names} edits={edits} onClose={() => setEditing(null)} onAddRule={setRuleFor} />}
+        {ruleForm}
       </div>
     )
   }
@@ -341,9 +348,11 @@ export function TransactionsPage() {
             names={names}
             edits={edits}
             onClose={() => setOpened(null)}
+            onAddRule={setRuleFor}
           />
         )}
       </div>
+      {ruleForm}
       {ticked.size > 0 && <ReviewBar count={ticked.size} busy={marking} onMark={(status) => void mark(status)} onClear={() => setTicked([])} />}
       <p aria-live="assertive" className="sr-only">
         {status}

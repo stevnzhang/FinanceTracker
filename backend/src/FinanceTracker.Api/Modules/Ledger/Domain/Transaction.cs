@@ -168,6 +168,28 @@ public sealed partial class Transaction : Record
         Ignored = from;
     }
 
+    /// <summary>Sets what a rule decides, keeping a split's lines and the review status; true when anything changed</summary>
+    public bool ApplyRule(Category? category, Payee? payee, IgnoredFrom ignore)
+    {
+        var changed = false;
+        if (category is not null && Lines.Count() == 1 && Lines.Single().CategoryId != category.Id)
+        {
+            Lines.Single().Set(category.Id, Amount);
+            changed = true;
+        }
+        if (payee is not null && PayeeId != payee.Id)
+        {
+            PayeeId = payee.Id;
+            changed = true;
+        }
+        if (ignore != IgnoredFrom.None && Ignored != ignore)
+        {
+            Ignore(ignore);
+            changed = true;
+        }
+        return changed;
+    }
+
     /// <summary>Used when its payee is merged into another</summary>
     public void MoveToPayee(Payee into) => PayeeId = into.Id;
 

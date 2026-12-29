@@ -82,6 +82,14 @@ export function describe(t: Transaction, names: RowNames): RowText {
   }
 }
 
+/** A new rule starts from the charge's name, amount, account and category */
+export const ruleFrom = (t: Transaction, names: RowNames) => ({
+  keyword: (t.payeeId && names.payees.get(t.payeeId)?.name) || t.bankName || '',
+  amount: Math.abs(t.amount),
+  accountId: t.accountId,
+  categoryId: t.lines.length === 1 ? t.lines[0].categoryId : null,
+})
+
 /** What the list says a row is, for messages such as "Moved Bistro" */
 export const rowLabel = (t: Transaction, names: RowNames) => describe(t, names).payee
 

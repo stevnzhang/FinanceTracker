@@ -8,6 +8,8 @@ using FinanceTracker.Api.Modules.Ingestion.Features.BankConnections;
 using FinanceTracker.Api.Modules.Ingestion.Features.Inbox;
 using FinanceTracker.Api.Modules.Ledger.Domain;
 using FinanceTracker.Api.Modules.Ledger.Features.ManageAccounts;
+using FinanceTracker.Api.Modules.Ledger.Features.ManagePayees;
+using FinanceTracker.Api.Modules.Ledger.Features.ManageRules;
 using FinanceTracker.Api.Modules.Ledger.Features.ManageTransactions;
 using FinanceTracker.Api.Modules.Ledger.Features.SearchTransactions;
 using FinanceTracker.Api.Modules.Reporting.Features.AccountBalances;
@@ -488,6 +490,102 @@ public class BankConnectionTests(ApiFixture fixture)
         Assert.Equal(paid.TransferGroupId, arrived.TransferGroupId);
         var january = await s.Browser.SendOkAsync<PeriodSummaryResponse>(HttpMethod.Get, "/api/reports/summary?from=2027-01-01&to=2027-01-31");
         Assert.Equal((0m, 0m), (january.Spending, january.Income));
+    }
+
+    private static async Task<RuleResponse> RuleAsync(
+        HttpClient browser, string name, Guid? category = null, string? payee = null, IgnoredFrom ignore = IgnoredFrom.None) =>
+        await browser.SendOkAsync<RuleResponse>(HttpMethod.Post, "/api/rules",
+            new CreateRuleRequest(Guid.NewGuid(), new(name, null, null, null, category, payee, ignore)));
+
+    private static async Task<TransactionResponse> ChargeOfAsync(Setup s, decimal amount) =>
+        (await s.Browser.TransactionsAsync(s.AccountId)).Single(t => t.Amount == amount);
+
+    [Fact]
+    public async Task R63_a_rule_finds_the_banks_text_and_changes_a_reviewed_charge_as_counted()
+    {
+        var s = await MatchedAsync(FakePlaid.Charge("a", 6.50m, category: "FOOD_AND_DRINK_COFFEE"), FakePlaid.Charge("b", 8m, category: "FOOD_AND_DRINK_COFFEE"),
+            FakePlaid.Charge("odd", 9m, text: "SQ *ODD THING"));
+        await using var _ = s.App;
+        var groceries = (await s.Browser.CategoryAsync("Groceries")).Id;
+        var reviewed = await ChargeOfAsync(s, -6.50m);
+        await s.Browser.SendOkAsync<ReviewResponse>(HttpMethod.Post, "/api/transactions/review", new ReviewRequest([reviewed.Id], ReviewStatus.Reviewed));
+        // Renamed, so only the bank's text still says what the rule looks for
+        var other = await s.Browser.SendOkAsync<PayeeResponse>(HttpMethod.Post, "/api/payees", new CreatePayeeRequest(Guid.NewGuid(), "Corner", null));
+        await s.Browser.SendOkAsync<TransactionResponse>(HttpMethod.Put, $"/api/transactions/{reviewed.Id}", reviewed.ToUpdate() with { PayeeId = other.Id });
+        var payeesBefore = (await s.Browser.PayeesAsync()).Select(p => (p.Id, p.DefaultCategoryId, string.Join(",", p.BankNames))).Order().ToList();
+
+        var request = new RuleRequest("blue bottle", null, null, null, groceries, null, IgnoredFrom.None);
+        var preview = await s.Browser.SendOkAsync<RulePreview>(HttpMethod.Get, $"/api/rules/preview?keyword=blue%20bottle&categoryId={groceries}");
+        await RuleAsync(s.Browser, "blue bottle", groceries);
+
+        Assert.Equal((2, 2), (preview.Matches, preview.Changes));
+        var changed = (await s.Browser.TransactionsAsync(s.AccountId)).Where(t => t.BankName != null && t.Lines.Single().CategoryId == groceries).ToList();
+        Assert.Equal([-8m, -6.50m], changed.Select(t => t.Amount).Order());
+        Assert.Equal(ReviewStatus.Reviewed, changed.Single(t => t.Id == reviewed.Id).Review);
+        Assert.Equal(ReviewStatus.Unreviewed, changed.Single(t => t.Id != reviewed.Id).Review);
+        Assert.Equal(payeesBefore, (await s.Browser.PayeesAsync()).Select(p => (p.Id, p.DefaultCategoryId, string.Join(",", p.BankNames))).Order().ToList());
+    }
+
+    [Fact]
+    public async Task R64_an_arriving_charge_runs_the_rules_once_and_teaches_nothing()
+    {
+        var s = await MatchedAsync(FakePlaid.Charge("first", 6.50m, category: "FOOD_AND_DRINK_COFFEE"),
+            FakePlaid.Charge("odd-0", 1m, text: "SQ *ODD THING"));
+        await using var _ = s.App;
+        var (groceries, shopping) = ((await s.Browser.CategoryAsync("Groceries")).Id, (await s.Browser.CategoryAsync("Shopping")).Id);
+        await RuleAsync(s.Browser, "blue bottle", groceries, ignore: IgnoredFrom.Budget);
+        await RuleAsync(s.Browser, "odd", payee: "Odd Shop");
+
+        s.Plaid.Next([FakePlaid.Charge("second", 8m, category: "FOOD_AND_DRINK_COFFEE"), FakePlaid.Charge("odd", 9m, text: "SQ *ODD THING")]);
+        await SyncAsync(s);
+
+        var filed = await ChargeOfAsync(s, -8m);
+        Assert.Equal((groceries, IgnoredFrom.Budget, ReviewStatus.Unreviewed), (filed.Lines.Single().CategoryId!.Value, filed.Ignored, filed.Review));
+        var payee = (await s.Browser.PayeesAsync()).Single(p => p.Id == filed.PayeeId);
+        Assert.NotEqual(groceries, payee.DefaultCategoryId);
+        var odd = await ChargeOfAsync(s, -9m);
+        var renamed = (await s.Browser.PayeesAsync()).Single(p => p.Id == odd.PayeeId);
+        Assert.Equal(("Odd Shop", (Guid?)null, 0), (renamed.Name, renamed.DefaultCategoryId, renamed.BankNames.Count));
+
+        await s.Browser.SendOkAsync<TransactionResponse>(HttpMethod.Put, $"/api/transactions/{filed.Id}",
+            filed.ToUpdate() with { Lines = [new(shopping, -8m)], Ignored = IgnoredFrom.None });
+        s.Plaid.Next([]);
+        await SyncAsync(s);
+
+        var kept = await ChargeOfAsync(s, -8m);
+        Assert.Equal((shopping, IgnoredFrom.None), (kept.Lines.Single().CategoryId!.Value, kept.Ignored));
+    }
+
+    [Fact]
+    public async Task R64_the_newest_rule_wins_and_a_rule_only_learns_nothing_from_a_new_name()
+    {
+        var s = await MatchedAsync(FakePlaid.Charge("first", 6.50m));
+        await using var _ = s.App;
+        var (groceries, shopping) = ((await s.Browser.CategoryAsync("Groceries")).Id, (await s.Browser.CategoryAsync("Shopping")).Id);
+        await RuleAsync(s.Browser, "blue", groceries, ignore: IgnoredFrom.Budget);
+        await RuleAsync(s.Browser, "bottle", shopping, payee: "Coffee Bar");
+
+        s.Plaid.Next([FakePlaid.Charge("second", 8m)]);
+        await SyncAsync(s);
+
+        var filed = await ChargeOfAsync(s, -8m);
+        Assert.Equal((shopping, IgnoredFrom.Budget), (filed.Lines.Single().CategoryId!.Value, filed.Ignored));
+        var payee = (await s.Browser.PayeesAsync()).Single(p => p.Id == filed.PayeeId);
+        Assert.Equal(("Coffee Bar", (Guid?)null, 0), (payee.Name, payee.DefaultCategoryId, payee.BankNames.Count));
+    }
+
+    [Fact]
+    public async Task R64_a_payment_that_pairs_with_your_card_is_a_transfer_whatever_the_rules_say()
+    {
+        var (s, card) = await CheckingAndCardAsync(FakePlaid.Charge("seed", 5m, text: "CHASE CARD AUTOPAY"));
+        await using var _ = s.App;
+        await RuleAsync(s.Browser, "autopay", (await s.Browser.CategoryAsync("Shopping")).Id, ignore: IgnoredFrom.Everything);
+
+        s.Plaid.Next([Payment("out", 50m), OnCard("in", -50m)]);
+        await SyncAsync(s);
+
+        var paid = await ChargeOfAsync(s, -50m);
+        Assert.Equal((card, IgnoredFrom.None), (paid.TransferAccountId!.Value, paid.Ignored));
     }
 
     private static async Task<List<TransactionResponse>> WithStatusAsync(HttpClient browser, ReviewStatus status) =>

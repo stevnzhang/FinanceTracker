@@ -22,6 +22,9 @@ export function MoneySection() {
       <Row label="Transfer">
         <Money amount={-500} signed transfer />
       </Row>
+      <Row label="Ignored">
+        <Money amount={-42.5} signed muted />
+      </Row>
       <Row label="Zero">
         <Money amount={0} signed />
       </Row>

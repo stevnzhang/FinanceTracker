@@ -10,6 +10,8 @@ import { ToastHost } from '../../design/Toast'
 import { useIsDesktop } from '../../design/useIsDesktop'
 import { useAccounts, usePayees } from '../ledger/useLedger'
 import type { Category } from '../quick-add/useQuickAddData'
+import { RuleDialog } from '../rules/RuleDialog'
+import type { RuleBody } from '../rules/useRules'
 import { EditTransaction } from '../transactions/EditTransaction'
 import { MoreRows, ProblemLine } from '../transactions/TransactionListParts'
 import { canChange, type RowNames } from '../transactions/rowText'
@@ -86,6 +88,7 @@ function Rows({ drill, from, to, today, categories }: { drill: Drill; from: stri
   const payees = usePayees()
   const edits = useTransactionEdits()
   const [editing, setEditing] = useState<Transaction | null>(null)
+  const [ruleFor, setRuleFor] = useState<Partial<RuleBody> | null>(null)
 
   if (list.isError || accounts.isError || payees.isError)
     return (
@@ -110,6 +113,8 @@ function Rows({ drill, from, to, today, categories }: { drill: Drill; from: stri
   const names: RowNames = { accounts: new Map(accounts.data.map((a) => [a.id, a])), payees: new Map(payees.data.map((p) => [p.id, p])), categories }
   const rows = list.data.pages
     .flatMap((p) => p.items)
+    // The figure leaves these out, so its list does too
+    .filter((t) => drill.kind === 'ignored' || t.ignored !== 'Everything')
     .flatMap((t) => t.lines.filter((l) => counts(drill, l.categoryId, categories)).map((line) => ({ t, line })))
   return (
     <div className="flex flex-col divide-y divide-divider border-t border-divider">
@@ -149,7 +154,8 @@ function Rows({ drill, from, to, today, categories }: { drill: Drill; from: stri
       {list.hasNextPage && (
         <MoreRows loading={list.isFetchingNextPage} failed={list.isFetchNextPageError} onMore={() => void list.fetchNextPage()} />
       )}
-      {editing && <EditTransaction key={editing.id} transaction={editing} names={names} edits={edits} onClose={() => setEditing(null)} />}
+      {editing && <EditTransaction key={editing.id} transaction={editing} names={names} edits={edits} onClose={() => setEditing(null)} onAddRule={setRuleFor} />}
+      {ruleFor && <RuleDialog initial={ruleFor} onClose={() => setRuleFor(null)} onSaved={() => setEditing(null)} />}
     </div>
   )
 }

@@ -4,6 +4,7 @@ import { LoadError } from '../../design/LoadError'
 import { MORE_ROW } from '../../design/patterns'
 import { SkeletonRow } from '../../design/Skeleton'
 import { useDrill } from '../home/useHome'
+import type { RuleBody } from '../rules/useRules'
 import { EditTransaction } from '../transactions/EditTransaction'
 import { ProblemLine } from '../transactions/TransactionListParts'
 import { TransactionListRow, type RowNames } from '../transactions/TransactionRow'
@@ -20,10 +21,12 @@ type NeedsCategoryProps = {
   names: RowNames
   /** Opens the whole list */
   onAll: () => void
+  /** The page holds the rule form, as this list goes once nothing needs a category */
+  onAddRule: (initial: Partial<RuleBody>) => void
 }
 
 /** The newest few that need a category; a row opens to be edited, and saving a category brings up the next */
-export function NeedsCategory({ count, from, to, today, names, onAll }: NeedsCategoryProps) {
+export function NeedsCategory({ count, from, to, today, names, onAll, onAddRule }: NeedsCategoryProps) {
   const list = useDrill({ kind: 'uncategorized' }, from, to)
   const edits = useTransactionEdits()
   const [editing, setEditing] = useState<Transaction | null>(null)
@@ -53,7 +56,19 @@ export function NeedsCategory({ count, from, to, today, names, onAll }: NeedsCat
           See all {count}
         </button>
       )}
-      {editing && <EditTransaction key={editing.id} transaction={editing} names={names} edits={edits} onClose={() => setEditing(null)} />}
+      {editing && (
+        <EditTransaction
+          key={editing.id}
+          transaction={editing}
+          names={names}
+          edits={edits}
+          onClose={() => setEditing(null)}
+          onAddRule={(initial) => {
+            setEditing(null)
+            onAddRule(initial)
+          }}
+        />
+      )}
     </>
   )
 }

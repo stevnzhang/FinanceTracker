@@ -18,6 +18,8 @@ import { GettingStarted } from '../home/HomePage'
 import { transactionsLink, type Drill } from '../home/useHome'
 import { useAccounts, useCategories, usePayees, useToday } from '../ledger/useLedger'
 import type { Category } from '../quick-add/useQuickAddData'
+import { RuleDialog } from '../rules/RuleDialog'
+import type { RuleBody } from '../rules/useRules'
 import { FrequentList, FrequentRows } from './FrequentSpend'
 import { NeedsCategory } from './NeedsCategory'
 import { PeriodStrip } from './PeriodStrip'
@@ -72,6 +74,7 @@ export function SpendingPage() {
   const payees = usePayees()
   const { list, frequentOpen, payeeId, openList, openFrequent, openPayee, closeList, closePayee } = useOpenList()
   const [spendOpen, setSpendOpen] = useState(false)
+  const [ruleFor, setRuleFor] = useState<Partial<RuleBody> | null>(null)
 
   const queries = [periods, report, accounts, categories, payees]
   const title = desktop && <h1 className="text-title font-semibold">Spending</h1>
@@ -186,6 +189,7 @@ export function SpendingPage() {
                   today={today}
                   names={{ accounts: new Map(accounts.data.map((a) => [a.id, a])), categories: names, payees: payeeNames }}
                   onAll={() => openList({ kind: 'uncategorized' })}
+                  onAddRule={setRuleFor}
                 />
               </div>
             </Titled>
@@ -282,6 +286,7 @@ export function SpendingPage() {
         today={today}
         categories={names}
       />
+      {ruleFor && <RuleDialog initial={ruleFor} onClose={() => setRuleFor(null)} />}
     </div>
   )
 }

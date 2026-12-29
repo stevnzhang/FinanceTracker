@@ -9,6 +9,7 @@ import { Money } from '../../design/Money'
 import { Skeleton } from '../../design/Skeleton'
 import { checked } from '../ledger/apiResult'
 import { useTimeZone, useToday } from '../ledger/useLedger'
+import { IGNORE_LABELS, type IgnoreLevel } from '../rules/useRules'
 import type { Transaction } from './useTransactions'
 
 type Change = components['schemas']['HistoryChange']
@@ -76,6 +77,8 @@ function ChangeText({ change: c, transfer, today }: { change: Change; transfer: 
       return c.kind
     case 'Notes':
       return !c.from ? 'Notes added' : !c.to ? 'Notes removed' : 'Notes changed'
+    case 'Ignored':
+      return `Ignored: ${IGNORE_LABELS[c.from as IgnoreLevel]} → ${IGNORE_LABELS[c.to as IgnoreLevel]}`
     case 'Amount':
       return (
         <>

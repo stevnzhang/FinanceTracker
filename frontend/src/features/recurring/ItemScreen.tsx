@@ -16,6 +16,8 @@ import { Skeleton } from '../../design/Skeleton'
 import { useIsDesktop } from '../../design/useIsDesktop'
 import { useToast } from '../../design/useToast'
 import { useToday } from '../ledger/useLedger'
+import { RuleDialog } from '../rules/RuleDialog'
+import type { RuleBody } from '../rules/useRules'
 import { ChargeEditor } from './ChargeEditor'
 import { ItemEditDialog } from './ItemEditDialog'
 import { FREQUENCY_LABELS, isNeutral, TYPE_LABELS, useItemLooks, useRecurringActions, useRecurringHistory, type Item } from './useRecurring'
@@ -28,6 +30,7 @@ export function ItemScreen({ item, onBack }: { item: Item; onBack: () => void })
   const history = useRecurringHistory(item.key)
   const [editing, setEditing] = useState(false)
   const [charge, setCharge] = useState<string | null>(null)
+  const [ruleFor, setRuleFor] = useState<Partial<RuleBody> | null>(null)
   const data = history.data
   const neutral = isNeutral(item.type)
   const facts = [FREQUENCY_LABELS[item.frequency], looks.accountName(item.accountId), item.transferAccountId ? '' : looks.categoryName(item.categoryId)]
@@ -115,7 +118,8 @@ export function ItemScreen({ item, onBack }: { item: Item; onBack: () => void })
         </>
       )}
       <ItemEditDialog item={editing ? item : null} onClose={() => setEditing(false)} />
-      {charge && <ChargeEditor key={charge} id={charge} onClose={() => setCharge(null)} />}
+      {charge && <ChargeEditor key={charge} id={charge} onClose={() => setCharge(null)} onAddRule={setRuleFor} />}
+      {ruleFor && <RuleDialog initial={ruleFor} onClose={() => setRuleFor(null)} onSaved={() => setCharge(null)} />}
     </div>
   )
 }

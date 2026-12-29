@@ -3,8 +3,10 @@ using System.Net.Http.Json;
 using FinanceTracker.Api.Modules.Ingestion.Domain;
 using FinanceTracker.Api.Modules.Ingestion.Features.ImportFiles;
 using FinanceTracker.Api.Modules.Ingestion.Features.Inbox;
+using FinanceTracker.Api.Modules.Ledger.Domain;
 using FinanceTracker.Api.Modules.Ledger.Features.ManageCategories;
 using FinanceTracker.Api.Modules.Ledger.Features.ManagePayees;
+using FinanceTracker.Api.Modules.Ledger.Features.ManageRules;
 using FinanceTracker.Api.Modules.Ledger.Features.ManageTransactions;
 using FinanceTracker.Tests.Ledger;
 using FinanceTracker.Tests.Platform;
@@ -56,6 +58,30 @@ public class InboxTests(ApiFixture fixture)
         api.SendOkAsync<ConfirmResponse>(HttpMethod.Post, "/api/inbox/confirm", new ConfirmRequest([.. items]));
 
     private static UndoConfirmRequest ToUndo(ConfirmResponse r) => new(r.TransactionIds, r.CreatedPayeeIds, r.UsualChanges, r.BankNameChanges, r.Transfers);
+
+    [Fact]
+    public async Task R64_A_rule_files_a_rows_suggestion_and_confirming_it_teaches_nothing()
+    {
+        var (api, account, _, header) = await ArrangeAsync();
+        using var __ = api;
+        // Letters only, since a bank name leaves out words holding digits
+        var tag = string.Concat(Guid.NewGuid().ToString("N").Take(8).Select(c => (char)('A' + Convert.ToInt32(c.ToString(), 16))));
+        var category = await api.CreateCategoryAsync();
+        var shop = await api.SendOkAsync<PayeeResponse>(HttpMethod.Post, "/api/payees", new CreatePayeeRequest(Guid.NewGuid(), $"Old {tag}", null));
+        await api.CreateTransactionAsync(LedgerApi.NewTransaction(account, -1m, date: new DateOnly(2054, 1, 1)) with { PayeeId = shop.Id });
+        await api.SendOkAsync<RuleResponse>(HttpMethod.Post, "/api/rules",
+            new CreateRuleRequest(Guid.NewGuid(), new(tag, null, null, null, category.Id, null, IgnoredFrom.Everything)));
+        await ImportAsync(api, account, header, $"1/5/2054,{tag} KIOSK,-5.00,a");
+
+        var item = Assert.Single(await MineAsync(api, account));
+        Assert.Equal((category.Id, SuggestionReason.Rule), (item.CategoryId!.Value, item.Reason));
+        await ConfirmAsync(api, new ConfirmItem(item.TransactionId, item.PayeeName, item.CategoryId));
+
+        var filed = (await ChangedAsync(api, account)).Single(t => t.Id == item.TransactionId);
+        Assert.Equal((category.Id, IgnoredFrom.Everything), (filed.Lines.Single().CategoryId!.Value, filed.Ignored));
+        var payee = (await api.PayeesAsync()).Single(p => p.Id == filed.PayeeId);
+        Assert.Equal((null, 0), (payee.DefaultCategoryId, payee.BankNames.Count));
+    }
 
     [Fact]
     public async Task R40_Rows_in_a_section_sort_by_payee_then_newest_first()

@@ -6,8 +6,8 @@ type AmountInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'o
   onChange: (value: string) => void
   /** Shown before the dollar sign: − for money out, + for money in, nothing for transfers */
   sign?: '−' | '+' | ''
-  /** large: the amount an entry form is about; field: the height of other inputs; big: centered and underlined at the top of an edit screen */
-  size?: 'large' | 'field' | 'big'
+  /** large: the amount an entry form is about; field: the height of other inputs; quiet: field without a border until hovered or focused, for a row; big: centered and underlined at the top of an edit screen */
+  size?: 'large' | 'field' | 'quiet' | 'big'
   /** Shown at the right end of the box, such as a suggested amount */
   suffix?: ReactNode
 }
@@ -17,6 +17,7 @@ const BOX = 'rounded-lg border border-border-control bg-surface px-4 focus-withi
 const SIZES = {
   large: BOX + 'h-16 text-title md:h-14',
   field: BOX + 'h-13 text-field font-semibold md:h-11 md:px-3.5',
+  quiet: 'h-11 rounded-md border border-transparent px-2 text-field font-semibold hover:border-border-control focus-within:border-2 focus-within:border-accent',
   big: 'mx-auto h-16 border-b-2 border-border-control text-figure font-bold focus-within:border-accent',
 } as const
 

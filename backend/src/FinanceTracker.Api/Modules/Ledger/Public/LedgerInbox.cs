@@ -13,14 +13,16 @@ public sealed record InboxPayee(
 public sealed record InboxCategory(Guid Id, string Name, bool IsIncome, bool IsTransfer = false);
 
 /// <summary>An import waiting for review, or a synced charge without a category</summary>
-public sealed record WaitingTransaction(Guid Id, Guid AccountId, string AccountName, DateOnly Date, decimal Amount, int DayOrder, string? Notes);
+public sealed record WaitingTransaction(
+    Guid Id, Guid AccountId, string AccountName, DateOnly Date, decimal Amount, int DayOrder, string? Notes, bool Arriving);
 
 /// <summary>A few words about a transaction, to show next to one waiting</summary>
 public sealed record TransactionSummary(
     Guid Id, DateOnly Date, string AccountName, string? PayeeName, string? CategoryName, bool IsWaiting);
 
 /// <summary>One import being reviewed, with a category or with an account it is a transfer to or from; the bank name is what the payee learns, unless the line teaches nothing</summary>
-public sealed record ConfirmLine(Guid TransactionId, string PayeeName, Guid? CategoryId, string BankName, Guid? TransferAccountId = null, bool Teaches = true, string? Notes = null);
+public sealed record ConfirmLine(Guid TransactionId, string PayeeName, Guid? CategoryId, string BankName, Guid? TransferAccountId = null, bool Teaches = true, string? Notes = null,
+    IgnoredFrom Ignore = IgnoredFrom.None);
 
 public sealed record UsualChange(Guid PayeeId, Guid? PreviousCategoryId, Guid? PreviousTransferAccountId = null);
 
@@ -75,7 +77,7 @@ public sealed partial class LedgerInbox(AppDbContext db)
             .OrderByDescending(t => t.Date).ThenBy(t => t.DayOrder).ThenBy(t => t.CreatedAt)
             .ToListAsync(ct);
         var accounts = await LedgerQueries.AccountLabelsAsync(db, ct);
-        return waiting.Select(t => new WaitingTransaction(t.Id, t.AccountId, accounts.GetValueOrDefault(t.AccountId, ""), t.Date, t.Amount, t.DayOrder, t.Notes)).ToList();
+        return waiting.Select(t => new WaitingTransaction(t.Id, t.AccountId, accounts.GetValueOrDefault(t.AccountId, ""), t.Date, t.Amount, t.DayOrder, t.Notes, t.IsWaiting)).ToList();
     }
 
     public Task<int> WaitingCountAsync(DateOnly? from, DateOnly? to, CancellationToken ct) =>

@@ -34,7 +34,8 @@ MoSCoW applies to the **budgeting release**. Every feature has a stable ID; test
 | F-ACC-01 | Accounts: name, type (checking/savings/credit card/cash/Venmo…), Asset/Liability class, institution, currency, "counts as saving" flag (R10), "manual only" flag (R31), archive at zero balance, delete while it has no transactions besides its opening balance; name, last 4, bank, starting balance and date editable (D215); two may share a name when their last 4 digits differ (D248); dragged into any order (D249) |
 | F-CAT-01 | Categories, managed in Settings: add, rename, pick an icon, kind (Income/Expense/Transfer/Equity), fixed/flexible flag on Expense categories (R05), archive the ones you don't use (hidden from pickers, history kept), merge (R17) |
 | F-PAY-01 | Payees: create, rename, merge, default category |
-| F-RUL-01 | Categorization rules: a payee's bank names plus its usual category (D92), the longest matching name wins (R40); never override manual choices |
+| F-RUL-01 | Categorization rules made from a transaction (R61–R64): name, amount, direction, account and date conditions; set category, payee name or ignore; change every past match and each arriving charge. Payee bank names and usual category still learn from fixes (D92, R40) |
+| F-TXN-06 | Ignore a transaction from the budget or from everything (R60), with an Ignored filter |
 | F-TXN-01 | Transactions: create, edit, delete (soft); drag to reorder, even onto another day (R30) |
 | F-TXN-03 | Transfers between accounts (linked pairs) |
 | F-TXN-04 | Search by payee/description; filter by date, account, category, kind, status; sort by date and amount; efficient loading of long histories. *Desktop is always newest first, and its only sort is by amount from the column header; the phone's Sort sheet also offers Oldest first (D146). No status filter: Transactions only holds confirmed transactions (D184).* |
