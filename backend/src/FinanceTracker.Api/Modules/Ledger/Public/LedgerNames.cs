@@ -9,7 +9,7 @@ public sealed record LedgerPayee(Guid Id, string Name, Guid? MergedIntoId);
 public sealed record LedgerAccount(Guid Id, string Name, bool IsLiability);
 
 /// <summary>Kind is Income, Expense, Transfer or Equity, as in the report lines</summary>
-public sealed record LedgerCategory(Guid Id, string Name, string Kind, bool Merged);
+public sealed record LedgerCategory(Guid Id, string Name, string Kind, Guid? MergedIntoId);
 
 /// <summary>Names and facts other modules show or group by</summary>
 public static class LedgerNames
@@ -22,6 +22,6 @@ public static class LedgerNames
 
     public static async Task<List<LedgerCategory>> CategoriesAsync(AppDbContext db, CancellationToken ct) =>
         (await db.Set<Category>().Select(c => new { c.Id, c.Name, c.Kind, c.MergedIntoId }).ToListAsync(ct))
-            .Select(c => new LedgerCategory(c.Id, c.Name, c.Kind.ToString(), c.MergedIntoId != null))
+            .Select(c => new LedgerCategory(c.Id, c.Name, c.Kind.ToString(), c.MergedIntoId))
             .ToList();
 }

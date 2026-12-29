@@ -84,6 +84,7 @@ public sealed class LedgerMerges(AppDbContext db)
         {
             var account = await db.Set<Account>().SingleAsync(a => a.Id == entry.AccountId, ct);
             entry.UndoMergeBankRecord(account, receipt.PreviousDate, receipt.PreviousAmount, await NextDayOrderAsync(receipt.PreviousDate, ct));
+            await LedgerQueries.SetOtherSidePendingAsync(db, [entry], ct);
         }
 
         if (!revertBankName || receipt.BankNameChange is not { } change)

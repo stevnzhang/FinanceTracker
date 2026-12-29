@@ -11,7 +11,7 @@ public class LiveUpdateTests(ApiFixture fixture) : IClassFixture<ApiFixture>
     [Fact]
     public async Task A_save_reaches_the_other_open_pages_but_not_the_one_that_made_it()
     {
-        var (app, browser) = await fixture.CreateIsolatedAppAsync();
+        var (app, browser) = await fixture.CreateOwnAppAsync();
         await using var _ = app;
         using var __ = browser;
         using var phone = await OpenAsync(browser, "phone");
@@ -31,7 +31,7 @@ public class LiveUpdateTests(ApiFixture fixture) : IClassFixture<ApiFixture>
     [Fact]
     public async Task Reading_and_refused_saves_send_nothing()
     {
-        var (app, browser) = await fixture.CreateIsolatedAppAsync();
+        var (app, browser) = await fixture.CreateOwnAppAsync();
         await using var _ = app;
         using var __ = browser;
         using var desktop = await OpenAsync(browser, "desktop");
@@ -47,7 +47,7 @@ public class LiveUpdateTests(ApiFixture fixture) : IClassFixture<ApiFixture>
     [Fact]
     public async Task A_rule_preview_announces_nothing()
     {
-        var (app, browser) = await fixture.CreateIsolatedAppAsync();
+        var (app, browser) = await fixture.CreateOwnAppAsync();
         await using var _ = app;
         using var __ = browser;
         using var desktop = await OpenAsync(browser, "desktop");
@@ -70,7 +70,7 @@ public class LiveUpdateTests(ApiFixture fixture) : IClassFixture<ApiFixture>
     [Fact]
     public async Task Open_pages_do_not_hold_up_a_shutdown()
     {
-        var (app, browser) = await fixture.CreateIsolatedAppAsync();
+        var (app, browser) = await fixture.CreateOwnAppAsync();
         await using var _ = app;
         using var __ = browser;
         using var desktop = await OpenAsync(browser, "desktop");

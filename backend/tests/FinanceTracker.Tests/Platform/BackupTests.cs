@@ -80,18 +80,84 @@ public class BackupScheduleTests
     }
 }
 
-/// <summary>Real backups and restores with pg_dump and pg_restore, which must be installed on this PC</summary>
-public class BackupTests(ApiFixture fixture) : IClassFixture<ApiFixture>, IDisposable
+/// <summary>Real backups with pg_dump and pg_restore, which must be installed on this PC; the tests are in two classes so they run in parallel</summary>
+public abstract class BackupTestBase(ApiFixture fixture) : IClassFixture<ApiFixture>, IDisposable
 {
-    private const string Passphrase = "test passphrase";
-    private readonly string _folder = Directory.CreateTempSubdirectory("financetracker-backups-").FullName;
+    protected ApiFixture Fixture { get; } = fixture;
+
+    protected const string Passphrase = "test passphrase";
+    protected readonly string _folder = Directory.CreateTempSubdirectory("financetracker-backups-").FullName;
 
     public void Dispose() => Directory.Delete(_folder, recursive: true);
 
+    // Being cut off by the restore is expected, so it just connects again
+    protected static async Task KeepConnectingAsync(string database, CancellationToken stop)
+    {
+        while (!stop.IsCancellationRequested)
+        {
+            try
+            {
+                await using var connection = new Npgsql.NpgsqlConnection(database);
+                await connection.OpenAsync(CancellationToken.None);
+                await using var command = new Npgsql.NpgsqlCommand("SELECT 1", connection);
+                await command.ExecuteScalarAsync(CancellationToken.None);
+            }
+            catch (Npgsql.NpgsqlException)
+            {
+                await Task.Delay(5, CancellationToken.None);
+            }
+        }
+    }
+
+    protected DatabaseBackups Backups(string database, TimeProvider? clock = null, string passphrase = Passphrase) =>
+        new(database,
+            new BackupOptions { Folder = _folder, Passphrase = passphrase, ToolsFolder = PostgresTools.Folder },
+            clock ?? TimeProvider.System,
+            NullLogger<DatabaseBackups>.Instance);
+
+    protected async Task StartAppAsync(string database)
+    {
+        await using var app = new WebApplicationFactory<Program>().WithWebHostBuilder(host => host
+            .UseSetting("ConnectionStrings:Default", database)
+            .UseSetting("Backups:Folder", _folder)
+            .UseSetting("Backups:Passphrase", Passphrase)
+            .UseSetting("Backups:ToolsFolder", PostgresTools.Folder));
+        app.CreateClient().Dispose(); // starts the app, which migrates
+    }
+
+    protected async Task SetPasswordAsync(string database, string password)
+    {
+        await using var db = Fixture.CreateDb(database);
+        await PasswordReset.SetPasswordAsync(db, password, TimeProvider.System);
+    }
+
+    protected async Task<bool> PasswordWorksAsync(string database, string password)
+    {
+        await using var db = Fixture.CreateDb(database);
+        var owner = await db.Owner.SingleAsync();
+        return new PasswordHasher<Owner>().VerifyHashedPassword(owner, owner.PasswordHash!, password)
+            != PasswordVerificationResult.Failed;
+    }
+
+    protected string Touch(BackupFile file)
+    {
+        File.WriteAllText(Path.Combine(_folder, file.Name), "old backup");
+        return file.Name;
+    }
+
+    protected sealed class FixedClock(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
+    }
+}
+
+/// <summary>Restoring a backup</summary>
+public class BackupRestoreTests(ApiFixture fixture) : BackupTestBase(fixture)
+{
     [Fact]
     public async Task Restoring_a_backup_brings_back_the_data_and_saves_the_data_from_before()
     {
-        var database = await fixture.CopyDatabaseAsync();
+        var database = await Fixture.CopyDatabaseAsync();
         await SetPasswordAsync(database, "password at backup time");
         var backups = Backups(database);
         var backup = await backups.CreateAsync(BackupReason.Daily);
@@ -105,20 +171,9 @@ public class BackupTests(ApiFixture fixture) : IClassFixture<ApiFixture>, IDispo
     }
 
     [Fact]
-    public async Task Backup_file_is_encrypted_with_the_passphrase()
-    {
-        var database = await fixture.CopyDatabaseAsync();
-
-        var backup = await Backups(database).CreateAsync(BackupReason.Daily);
-
-        var file = await File.ReadAllBytesAsync(Path.Combine(_folder, backup));
-        Assert.Equal("PGDMP"u8.ToArray(), BackupEncryption.Decrypt(file, Passphrase)[..5]); // pg_dump's custom format
-    }
-
-    [Fact]
     public async Task Restore_with_the_wrong_passphrase_changes_nothing()
     {
-        var database = await fixture.CopyDatabaseAsync();
+        var database = await Fixture.CopyDatabaseAsync();
         await SetPasswordAsync(database, "password at backup time");
         var backup = await Backups(database).CreateAsync(BackupReason.Daily);
         await SetPasswordAsync(database, "current password");
@@ -129,35 +184,9 @@ public class BackupTests(ApiFixture fixture) : IClassFixture<ApiFixture>, IDispo
     }
 
     [Fact]
-    public async Task Backups_older_than_30_days_are_deleted_after_a_new_backup_succeeds()
-    {
-        var database = await fixture.CopyDatabaseAsync();
-        var now = DateTimeOffset.Parse("2026-12-14T18:00Z");
-        var old = Touch(BackupFile.Create(now.AddDays(-31), BackupReason.Daily));
-        var recent = Enumerable.Range(20, 10).Select(days => Touch(BackupFile.Create(now.AddDays(-days), BackupReason.Daily))).ToList();
-
-        var created = await Backups(database, new FixedClock(now)).CreateAsync(BackupReason.Daily);
-
-        Assert.Equal([created, .. recent], Backups(database).List().Select(file => file.Name));
-        Assert.False(File.Exists(Path.Combine(_folder, old)));
-    }
-
-    [Fact]
-    public async Task The_newest_10_backups_are_kept_however_old_so_a_new_PCs_first_backup_leaves_those_copied_to_it()
-    {
-        var database = await fixture.CopyDatabaseAsync();
-        var now = DateTimeOffset.Parse("2026-12-14T18:00Z");
-        var copied = Enumerable.Range(35, 10).Select(days => Touch(BackupFile.Create(now.AddDays(-days), BackupReason.Daily))).ToList();
-
-        var created = await Backups(database, new FixedClock(now)).CreateAsync(BackupReason.Daily);
-
-        Assert.Equal([created, .. copied.Take(9)], Backups(database).List().Select(file => file.Name));
-    }
-
-    [Fact]
     public async Task Restoring_an_old_backup_does_not_delete_it()
     {
-        var database = await fixture.CopyDatabaseAsync();
+        var database = await Fixture.CopyDatabaseAsync();
         var now = DateTimeOffset.UtcNow;
         var old = await Backups(database, new FixedClock(now.AddDays(-60))).CreateAsync(BackupReason.Daily);
         foreach (var days in Enumerable.Range(1, 12))
@@ -171,13 +200,13 @@ public class BackupTests(ApiFixture fixture) : IClassFixture<ApiFixture>, IDispo
     [Fact]
     public async Task Restore_works_while_the_app_keeps_connecting_and_after_an_earlier_one_was_cut_off()
     {
-        var database = await fixture.CopyDatabaseAsync();
+        var database = await Fixture.CopyDatabaseAsync();
         await SetPasswordAsync(database, "password at backup time");
         var backup = await Backups(database).CreateAsync(BackupReason.Daily);
         await SetPasswordAsync(database, "password changed later");
         var name = new Npgsql.NpgsqlConnectionStringBuilder(database).Database;
         // A restore cut off before its last step leaves the replaced database behind
-        await using (var connection = new Npgsql.NpgsqlConnection(fixture.ConnectionString))
+        await using (var connection = new Npgsql.NpgsqlConnection(Fixture.ConnectionString))
         {
             await connection.OpenAsync();
             await using var command = new Npgsql.NpgsqlCommand($"CREATE DATABASE \"{name}_replaced\"", connection);
@@ -198,39 +227,20 @@ public class BackupTests(ApiFixture fixture) : IClassFixture<ApiFixture>, IDispo
 
         Npgsql.NpgsqlConnection.ClearAllPools();
         Assert.True(await PasswordWorksAsync(database, "password at backup time"));
-        await using var check = fixture.CreateDb();
+        await using var check = Fixture.CreateDb();
         Assert.Equal([name!], await check.Database.SqlQueryRaw<string>("SELECT datname::text AS \"Value\" FROM pg_database")
             .Where(d => d.StartsWith(name!)).ToListAsync());
-    }
-
-    // Being cut off by the restore is expected, so it just connects again
-    private static async Task KeepConnectingAsync(string database, CancellationToken stop)
-    {
-        while (!stop.IsCancellationRequested)
-        {
-            try
-            {
-                await using var connection = new Npgsql.NpgsqlConnection(database);
-                await connection.OpenAsync(CancellationToken.None);
-                await using var command = new Npgsql.NpgsqlCommand("SELECT 1", connection);
-                await command.ExecuteScalarAsync(CancellationToken.None);
-            }
-            catch (Npgsql.NpgsqlException)
-            {
-                await Task.Delay(5, CancellationToken.None);
-            }
-        }
     }
 
     [Fact]
     public async Task Restore_command_works_when_the_database_cannot_be_migrated()
     {
-        var database = await fixture.CopyDatabaseAsync();
+        var database = await Fixture.CopyDatabaseAsync();
         await SetPasswordAsync(database, "password at backup time");
         var backup = await Backups(database).CreateAsync(BackupReason.Daily);
         await SetPasswordAsync(database, "password changed later");
         // Without its history every migration runs again, and the first one fails on tables that exist
-        await using (var db = fixture.CreateDb(database))
+        await using (var db = Fixture.CreateDb(database))
             await db.Database.ExecuteSqlRawAsync("DELETE FROM \"__EFMigrationsHistory\"");
 
         var typed = Console.In;
@@ -248,12 +258,53 @@ public class BackupTests(ApiFixture fixture) : IClassFixture<ApiFixture>, IDispo
 
         Assert.True(await PasswordWorksAsync(database, "password at backup time"));
     }
+}
+
+/// <summary>Making and keeping backups</summary>
+public class BackupTests(ApiFixture fixture) : BackupTestBase(fixture)
+{
+    [Fact]
+    public async Task Backup_file_is_encrypted_with_the_passphrase()
+    {
+        var database = await Fixture.CopyDatabaseAsync();
+
+        var backup = await Backups(database).CreateAsync(BackupReason.Daily);
+
+        var file = await File.ReadAllBytesAsync(Path.Combine(_folder, backup));
+        Assert.Equal("PGDMP"u8.ToArray(), BackupEncryption.Decrypt(file, Passphrase)[..5]); // pg_dump's custom format
+    }
+
+    [Fact]
+    public async Task Backups_older_than_30_days_are_deleted_after_a_new_backup_succeeds()
+    {
+        var database = await Fixture.CopyDatabaseAsync();
+        var now = DateTimeOffset.Parse("2026-12-14T18:00Z");
+        var old = Touch(BackupFile.Create(now.AddDays(-31), BackupReason.Daily));
+        var recent = Enumerable.Range(20, 10).Select(days => Touch(BackupFile.Create(now.AddDays(-days), BackupReason.Daily))).ToList();
+
+        var created = await Backups(database, new FixedClock(now)).CreateAsync(BackupReason.Daily);
+
+        Assert.Equal([created, .. recent], Backups(database).List().Select(file => file.Name));
+        Assert.False(File.Exists(Path.Combine(_folder, old)));
+    }
+
+    [Fact]
+    public async Task The_newest_10_backups_are_kept_however_old_so_a_new_PCs_first_backup_leaves_those_copied_to_it()
+    {
+        var database = await Fixture.CopyDatabaseAsync();
+        var now = DateTimeOffset.Parse("2026-12-14T18:00Z");
+        var copied = Enumerable.Range(35, 10).Select(days => Touch(BackupFile.Create(now.AddDays(-days), BackupReason.Daily))).ToList();
+
+        var created = await Backups(database, new FixedClock(now)).CreateAsync(BackupReason.Daily);
+
+        Assert.Equal([created, .. copied.Take(9)], Backups(database).List().Select(file => file.Name));
+    }
 
     [Fact]
     public async Task Existing_database_is_backed_up_before_a_migration()
     {
-        var database = await fixture.CreateDatabaseAsync();
-        await using (var db = fixture.CreateDb(database))
+        var database = await Fixture.CreateDatabaseAsync();
+        await using (var db = Fixture.CreateDb(database))
             await db.GetService<IMigrator>().MigrateAsync(db.Database.GetMigrations().First());
 
         await StartAppAsync(database);
@@ -264,7 +315,7 @@ public class BackupTests(ApiFixture fixture) : IClassFixture<ApiFixture>, IDispo
     [Fact]
     public async Task New_empty_database_is_not_backed_up_before_its_first_migration()
     {
-        var database = await fixture.CreateDatabaseAsync();
+        var database = await Fixture.CreateDatabaseAsync();
 
         await StartAppAsync(database);
 
@@ -274,7 +325,7 @@ public class BackupTests(ApiFixture fixture) : IClassFixture<ApiFixture>, IDispo
     [Fact]
     public async Task D214_Backing_up_now_saves_a_backup_that_shows_as_the_newest()
     {
-        var (app, browser) = await fixture.CreateIsolatedAppAsync(
+        var (app, browser) = await Fixture.CreateOwnAppAsync(
             ("Backups:Folder", _folder), ("Backups:Passphrase", Passphrase), ("Backups:ToolsFolder", PostgresTools.Folder ?? ""));
         await using var _ = app;
         using var __ = browser;
@@ -292,53 +343,12 @@ public class BackupTests(ApiFixture fixture) : IClassFixture<ApiFixture>, IDispo
     [Fact]
     public async Task D214_With_backups_off_there_is_no_newest_backup_and_none_can_be_made()
     {
-        using var browser = await fixture.CreateSignedInBrowserAsync();
+        using var browser = await Fixture.CreateSignedInBrowserAsync();
 
         var newest = await browser.GetFromJsonAsync<BackupStatusResponse>("/api/backups/newest");
 
         Assert.Equal(new BackupStatusResponse(false, null, null), newest);
         Assert.Equal(HttpStatusCode.BadRequest, (await browser.SendAsync(HttpMethod.Post, "/api/backups")).StatusCode);
-    }
-
-    private DatabaseBackups Backups(string database, TimeProvider? clock = null, string passphrase = Passphrase) =>
-        new(database,
-            new BackupOptions { Folder = _folder, Passphrase = passphrase, ToolsFolder = PostgresTools.Folder },
-            clock ?? TimeProvider.System,
-            NullLogger<DatabaseBackups>.Instance);
-
-    private async Task StartAppAsync(string database)
-    {
-        await using var app = new WebApplicationFactory<Program>().WithWebHostBuilder(host => host
-            .UseSetting("ConnectionStrings:Default", database)
-            .UseSetting("Backups:Folder", _folder)
-            .UseSetting("Backups:Passphrase", Passphrase)
-            .UseSetting("Backups:ToolsFolder", PostgresTools.Folder));
-        app.CreateClient().Dispose(); // starts the app, which migrates
-    }
-
-    private async Task SetPasswordAsync(string database, string password)
-    {
-        await using var db = fixture.CreateDb(database);
-        await PasswordReset.SetPasswordAsync(db, password, TimeProvider.System);
-    }
-
-    private async Task<bool> PasswordWorksAsync(string database, string password)
-    {
-        await using var db = fixture.CreateDb(database);
-        var owner = await db.Owner.SingleAsync();
-        return new PasswordHasher<Owner>().VerifyHashedPassword(owner, owner.PasswordHash!, password)
-            != PasswordVerificationResult.Failed;
-    }
-
-    private string Touch(BackupFile file)
-    {
-        File.WriteAllText(Path.Combine(_folder, file.Name), "old backup");
-        return file.Name;
-    }
-
-    private sealed class FixedClock(DateTimeOffset now) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => now;
     }
 }
 

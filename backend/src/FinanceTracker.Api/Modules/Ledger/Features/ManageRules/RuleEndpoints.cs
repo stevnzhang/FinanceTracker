@@ -142,7 +142,7 @@ public static class RuleEndpoints
         var plain = rule.Keyword?.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
         var pattern = rule.NameMatch == NameMatch.Exactly ? plain ?? "" : $"%{plain}%";
         var payees = db.Set<Payee>().Where(p => EF.Functions.ILike(p.Name, pattern, "\\")).Select(p => p.Id);
-        var builtIn = db.Set<Category>().Where(c => c.Role != null).Select(c => (Guid?)c.Id);
+        var builtIn = db.Set<Category>().Where(c => c.Role != null || c.Kind == CategoryKind.Transfer).Select(c => (Guid?)c.Id);
         var open = db.Set<Account>().Where(a => a.ArchivedAt == null).Select(a => a.Id);
         var (amount, accountId, after) = (rule.Amount, rule.AccountId, rule.After);
 

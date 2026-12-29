@@ -147,10 +147,7 @@ public sealed partial class LedgerInbox
             return new ConfirmedTransfer(transaction.Id, paired.Id, false);
         }
 
-        var leg = Transaction.NewTransferLeg(groupId);
-        leg.SetTransferLeg(other, own, transaction.Date, -transaction.Amount, transaction.Notes, transferCategory,
-            await LedgerQueries.NextDayOrderWithPendingAsync(db, transaction.Date));
-        leg.Mark(transaction.Review);
+        var leg = transaction.OtherSide(other, own, transferCategory, await LedgerQueries.NextDayOrderWithPendingAsync(db, transaction.Date));
         db.Add(leg);
         return new ConfirmedTransfer(transaction.Id, leg.Id, true);
     }

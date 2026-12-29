@@ -50,33 +50,34 @@ public static class MonthBudgetEndpoints
     {
         if (MonthlyAmounts.FirstDay(month) > MonthlyAmounts.FirstDay(today))
             return Refused("month", "The month must not be after today");
-        return TypedResults.Ok(await MonthAsync(month, today, db, ct));
+        return TypedResults.Ok(await MonthAsync(month, today, await MonthlyAmounts.LedgerStartAsync(db, ct), db, ct));
     }
 
     /// <summary>The last twelve months, oldest first, from the one the ledger starts in</summary>
     private static async Task<Ok<List<BudgetMonth>>> ListMonths(DateOnly today, AppDbContext db, CancellationToken ct)
     {
         var current = MonthlyAmounts.FirstDay(today);
-        var start = await MonthlyAmounts.LedgerStartAsync(db, ct) is { } day ? MonthlyAmounts.FirstDay(day) : current;
+        var ledgerStart = await MonthlyAmounts.LedgerStartAsync(db, ct);
+        var start = ledgerStart is { } day ? MonthlyAmounts.FirstDay(day) : current;
         var months = new List<BudgetMonth>();
         // shortcut: works out each month on its own, about five small queries each; one query over all months if this gets slow
         for (var month = current.AddMonths(-11); month <= current; month = month.AddMonths(1))
         {
             if (month < start && month != current)
                 continue;
-            var total = (await MonthAsync(month, today, db, ct)).Total;
+            var total = (await MonthAsync(month, today, ledgerStart, db, ct)).Total;
             months.Add(new BudgetMonth(month, total.Budgeted, total.Actual));
         }
         return TypedResults.Ok(months);
     }
 
-    private static async Task<MonthBudgetResponse> MonthAsync(DateOnly month, DateOnly today, AppDbContext db, CancellationToken ct)
+    private static async Task<MonthBudgetResponse> MonthAsync(DateOnly month, DateOnly today, DateOnly? ledgerStart, AppDbContext db, CancellationToken ct)
     {
         var first = MonthlyAmounts.FirstDay(month);
         var current = MonthlyAmounts.FirstDay(today);
         var end = first == current ? today : first.AddMonths(1).AddDays(-1);
 
-        var spending = await SpendingAsync(db, first, end, ct);
+        var spending = await MonthlyAmounts.SpendingAsync(db, first, end, ct);
         var spent = spending.Where(s => s.CategoryId != null).ToDictionary(s => s.CategoryId!.Value, s => s.Spent);
         // A limit on a fixed cost is already inside Bills
         var limits = await FlexibleLimitsAsync(db, first, spent.ContainsKey, ct);
@@ -92,7 +93,6 @@ public static class MonthBudgetEndpoints
             """,
             new NpgsqlParameter("from", first.AddMonths(-Usual.MonthCount)),
             new NpgsqlParameter("to", end)).ToDictionaryAsync(m => m.Month, ct);
-        var ledgerStart = await MonthlyAmounts.LedgerStartAsync(db, ct);
         var before = ledgerStart is { } start ? Usual.MonthsBefore(first, start) : [];
         var amounts = (await db.Set<BudgetAmount>().Where(a => a.Month <= first).ToListAsync(ct))
             .GroupBy(a => a.Kind)
@@ -153,7 +153,7 @@ public static class MonthBudgetEndpoints
             return Refused("amount", problem);
 
         var month = MonthlyAmounts.CurrentMonth(clock);
-        var spent = (await SpendingAsync(db, month, DateOnly.FromDateTime(clock.GetLocalNow().DateTime), ct)).Select(s => s.CategoryId).ToHashSet();
+        var spent = (await MonthlyAmounts.SpendingAsync(db, month, DateOnly.FromDateTime(clock.GetLocalNow().DateTime), ct)).Select(s => s.CategoryId).ToHashSet();
         var limited = (await FlexibleLimitsAsync(db, month, id => spent.Contains(id), ct)).Sum(l => l.Limit);
         return TypedResults.Ok(await StoreAsync(db, BudgetKind.Spending, month, request.Amount + limited, ct));
     }
@@ -161,16 +161,6 @@ public static class MonthBudgetEndpoints
     private static Task<LimitChange> StoreAsync(AppDbContext db, BudgetKind kind, DateOnly month, decimal? amount, CancellationToken ct) =>
         MonthlyAmounts.SetAsync(db, db.Set<BudgetAmount>().Where(a => a.Kind == kind), month, amount,
             () => new BudgetAmount { Id = Guid.CreateVersion7(), Kind = kind, Month = month, Amount = amount }, ct);
-
-    /// <summary>What each category spent, most first</summary>
-    private static Task<List<CategorySpent>> SpendingAsync(AppDbContext db, DateOnly from, DateOnly to, CancellationToken ct) =>
-        db.Database.SqlQueryRaw<CategorySpent>($$"""
-            SELECT "CategoryId", "IsFixed", -sum("Amount") AS "Spent"
-              FROM {{LedgerReportLines.View}}
-             WHERE "Kind" = 'Expense' AND "Date" BETWEEN @from AND @to AND {{LedgerReportLines.Budgeted}}
-             GROUP BY "CategoryId", "IsFixed"
-             ORDER BY "Spent" DESC
-            """, new NpgsqlParameter("from", from), new NpgsqlParameter("to", to)).ToListAsync(ct);
 
     private static async Task<List<(Guid CategoryId, decimal Limit, bool IsFixed)>> FlexibleLimitsAsync(
         AppDbContext db, DateOnly month, Func<Guid, bool> spentIn, CancellationToken ct) =>
@@ -185,13 +175,6 @@ public static class MonthBudgetEndpoints
 
     private static ValidationProblem Refused(string field, string message) =>
         TypedResults.ValidationProblem(new Dictionary<string, string[]> { [field] = [message] });
-
-    private sealed class CategorySpent
-    {
-        public Guid? CategoryId { get; init; }
-        public bool IsFixed { get; init; }
-        public decimal Spent { get; init; }
-    }
 
     private sealed class MonthTotals
     {

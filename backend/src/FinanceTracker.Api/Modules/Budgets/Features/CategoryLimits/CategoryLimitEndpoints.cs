@@ -3,7 +3,6 @@ using FinanceTracker.Api.Modules.Ledger.Public;
 using FinanceTracker.Api.Platform.Database;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
 
 namespace FinanceTracker.Api.Modules.Budgets.Features.CategoryLimits;
 
@@ -30,14 +29,8 @@ public static class CategoryLimitEndpoints
     {
         var first = MonthlyAmounts.FirstDay(month);
         var end = first.AddMonths(1).AddDays(-1);
-        var spending = await db.Database.SqlQueryRaw<Spending>($$"""
-            SELECT "CategoryId", -sum("Amount") AS "Spent"
-              FROM {{LedgerReportLines.View}}
-             WHERE "Kind" = 'Expense' AND "CategoryId" IS NOT NULL AND "Date" BETWEEN @from AND @to AND {{LedgerReportLines.Budgeted}}
-             GROUP BY "CategoryId"
-            """,
-            new NpgsqlParameter("from", first),
-            new NpgsqlParameter("to", today < end ? today : end)).ToDictionaryAsync(s => s.CategoryId, s => s.Spent, ct);
+        var spending = (await MonthlyAmounts.SpendingAsync(db, first, today < end ? today : end, ct))
+            .Where(s => s.CategoryId != null).ToDictionary(s => s.CategoryId!.Value, s => s.Spent);
 
         return TypedResults.Ok((await InMonthAsync(db, first, spending.ContainsKey, ct)).Select(l =>
         {
@@ -83,10 +76,4 @@ public static class CategoryLimitEndpoints
 
     private static ValidationProblem Refused(string field, string message) =>
         TypedResults.ValidationProblem(new Dictionary<string, string[]> { [field] = [message] });
-
-    private sealed class Spending
-    {
-        public Guid CategoryId { get; init; }
-        public decimal Spent { get; init; }
-    }
 }

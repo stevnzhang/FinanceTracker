@@ -41,6 +41,15 @@ public sealed partial class Transaction
         IsWaiting = false;
     }
 
+    /// <summary>Forgets what the app filed it as, so it is filed again as if it had just come from the bank</summary>
+    internal void ArriveAgain()
+    {
+        PayeeId = null;
+        Lines.Single().Set(null, Amount);
+        Ignored = IgnoredFrom.None;
+        IsWaiting = true;
+    }
+
     /// <summary>The note typed while reviewing; undoing the review leaves it on the waiting import, whose row shows it</summary>
     public void SetReviewNotes(string? notes) => Notes = CleanNotes(notes);
 
@@ -149,6 +158,8 @@ public sealed partial class Transaction
         TakeBankValues(account, IsTransfer ? Date : date, cents, nextDayOrder);
         FromBank = true;
         BankName = bankName;
+        // Its own bank record says from now on whether it is pending
+        IsPending = false;
         return previous;
     }
 

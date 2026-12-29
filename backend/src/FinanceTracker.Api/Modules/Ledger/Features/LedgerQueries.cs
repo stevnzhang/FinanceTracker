@@ -38,13 +38,18 @@ internal static class LedgerQueries
         (await db.Set<Transaction>().Where(t => t.Date == date).MaxAsync(t => (int?)t.DayOrder) ?? -1) + 1;
 
     /// <summary>Like NextDayOrderAsync, but counts changes made before saving too, so entries put on one day keep the order they were made in</summary>
-    public static async Task<int> NextDayOrderWithPendingAsync(AppDbContext db, DateOnly date)
+    public static async Task<int> NextDayOrderWithPendingAsync(AppDbContext db, DateOnly date) =>
+        (await NextDayOrdersWithPendingAsync(db, [date]))[date];
+
+    /// <summary>The same for many days at once, since looking through the changes made so far is slow when repeated for each day</summary>
+    public static async Task<Dictionary<DateOnly, int>> NextDayOrdersWithPendingAsync(AppDbContext db, IReadOnlyCollection<DateOnly> dates)
     {
-        var saved = await NextDayOrderAsync(db, date);
+        var saved = await db.Set<Transaction>().Where(t => dates.Contains(t.Date))
+            .GroupBy(t => t.Date).Select(g => new { g.Key, Last = g.Max(t => t.DayOrder) }).ToDictionaryAsync(g => g.Key, g => g.Last);
         var pending = db.ChangeTracker.Entries<Transaction>()
-            .Where(e => e.State is EntityState.Added or EntityState.Modified && e.Entity.Date == date)
-            .Select(e => e.Entity.DayOrder + 1);
-        return Math.Max(saved, pending.DefaultIfEmpty(0).Max());
+            .Where(e => e.State is EntityState.Added or EntityState.Modified)
+            .GroupBy(e => e.Entity.Date).ToDictionary(g => g.Key, g => g.Max(e => e.Entity.DayOrder));
+        return dates.Distinct().ToDictionary(d => d, d => Math.Max(saved.GetValueOrDefault(d, -1), pending.GetValueOrDefault(d, -1)) + 1);
     }
 
     public static Task<Transaction?> FindTransactionAsync(AppDbContext db, Guid id) =>
@@ -85,6 +90,19 @@ internal static class LedgerQueries
         var day = db.Set<Transaction>().Local.Where(t => t.Date == side.Date && t.DeletedAt == null).ToList();
         Transaction.Move(day, [added], side.Date, null, side.Id);
         return added;
+    }
+
+    /// <summary>A transfer's side without a bank record of its own is pending while the side with one is</summary>
+    public static async Task SetOtherSidePendingAsync(AppDbContext db, IReadOnlyCollection<Transaction> sides, CancellationToken ct)
+    {
+        var pending = sides.Where(t => t.TransferGroupId != null).ToDictionary(t => t.Id, t => (Group: t.TransferGroupId!.Value, t.IsPending));
+        var groups = pending.Values.Select(p => p.Group).ToList();
+        if (groups.Count == 0)
+            return;
+        foreach (var other in await db.Set<Transaction>().IgnoreQueryFilters()
+            .Where(t => t.TransferGroupId != null && groups.Contains(t.TransferGroupId.Value) && !t.FromBank).ToListAsync(ct))
+            if (!pending.ContainsKey(other.Id))
+                other.SetPending(pending.Values.First(p => p.Group == other.TransferGroupId).IsPending);
     }
 
     /// <summary>The opening balance of each listed account that has one</summary>

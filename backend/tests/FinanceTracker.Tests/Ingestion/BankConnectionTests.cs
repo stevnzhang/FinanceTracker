@@ -17,7 +17,6 @@ using FinanceTracker.Api.Modules.Reporting.Features.PeriodSummary;
 using FinanceTracker.Tests.Ledger;
 using FinanceTracker.Tests.Platform;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -82,15 +81,7 @@ public abstract class BankConnectionTestBase(ApiFixture fixture) : IClassFixture
     protected async Task<(WebApplicationFactory<Program> App, HttpClient Browser, string Database)> StartAsync(FakePlaid plaid, bool keys = true, string environment = "")
     {
         var database = await Fixture.CopyDatabaseAsync();
-        var app = new WebApplicationFactory<Program>().WithWebHostBuilder(host =>
-        {
-            host.UseSetting("ConnectionStrings:Default", database);
-            host.UseSetting("Plaid:ClientId", keys ? "test-client" : "");
-            host.UseSetting("Plaid:Secret", keys ? "test-secret" : "");
-            host.UseSetting("Plaid:Environment", environment);
-            host.ConfigureTestServices(services =>
-                services.AddHttpClient<PlaidClient>().ConfigurePrimaryHttpMessageHandler(() => plaid));
-        });
+        var app = ReusedApp.Take(database, plaid, keys, environment);
         return (app, Fixture.CreateSignedInBrowser(app), database);
     }
 
@@ -158,6 +149,20 @@ public abstract class BankConnectionTestBase(ApiFixture fixture) : IClassFixture
         var (checking, card) = (accounts.Single(a => a.Mask == "4411"), accounts.Single(a => a.Mask == "9911"));
         return (new(app, browser, checking.AccountId!.Value, checking.Id, plaid), card.AccountId!.Value);
     }
+
+    protected static async Task<RuleResponse> RuleAsync(
+        HttpClient browser, string name, Guid? category = null, string? payee = null, IgnoredFrom ignore = IgnoredFrom.None) =>
+        await browser.SendOkAsync<RuleResponse>(HttpMethod.Post, "/api/rules",
+            new CreateRuleRequest(Guid.NewGuid(), new(name, null, null, null, category, payee, ignore)));
+
+    protected static async Task<TransactionResponse> ChargeOfAsync(Setup s, decimal amount) =>
+        (await s.Browser.TransactionsAsync(s.AccountId)).Single(t => t.Amount == amount);
+
+    protected static async Task<decimal> SpentInJanuaryAsync(Setup s) =>
+        (await s.Browser.SendOkAsync<PeriodSummaryResponse>(HttpMethod.Get, "/api/reports/summary?from=2027-01-01&to=2027-01-31")).Spending;
+
+    protected static async Task<AccountBalancesResponse> BalancesAsync(HttpClient browser, DateOnly asOf) =>
+        await browser.SendOkAsync<AccountBalancesResponse>(HttpMethod.Get, $"/api/reports/balances?asOf={asOf:yyyy-MM-dd}");
 
     protected static async Task<HttpResponseMessage> DisconnectAsync(HttpClient browser) =>
         await browser.DeleteAsync($"/api/bank-connections/{(await ListAsync(browser)).Connections.Single().Id}");
@@ -505,14 +510,6 @@ public class BankConnectionCategoryTests(ApiFixture fixture) : BankConnectionTes
         Assert.Equal((0m, 0m), (january.Spending, january.Income));
     }
 
-    private static async Task<RuleResponse> RuleAsync(
-        HttpClient browser, string name, Guid? category = null, string? payee = null, IgnoredFrom ignore = IgnoredFrom.None) =>
-        await browser.SendOkAsync<RuleResponse>(HttpMethod.Post, "/api/rules",
-            new CreateRuleRequest(Guid.NewGuid(), new(name, null, null, null, category, payee, ignore)));
-
-    private static async Task<TransactionResponse> ChargeOfAsync(Setup s, decimal amount) =>
-        (await s.Browser.TransactionsAsync(s.AccountId)).Single(t => t.Amount == amount);
-
     [Fact]
     public async Task R63_a_rule_finds_the_banks_text_and_changes_a_reviewed_charge_as_counted()
     {
@@ -799,9 +796,6 @@ public class BankConnectionSyncTests(ApiFixture fixture) : BankConnectionTestBas
         Assert.Single(charges.Select(t => (t.PayeeId, t.Lines.Single().CategoryId)).Distinct());
     }
 
-    private static async Task<AccountBalancesResponse> BalancesAsync(HttpClient browser, DateOnly asOf) =>
-        await browser.SendOkAsync<AccountBalancesResponse>(HttpMethod.Get, $"/api/reports/balances?asOf={asOf:yyyy-MM-dd}");
-
     [Fact]
     public async Task R52_a_connected_account_shows_the_banks_number_whatever_its_transactions_add_up_to()
     {
@@ -846,9 +840,6 @@ public class BankConnectionSyncTests(ApiFixture fixture) : BankConnectionTestBas
 
     private static async Task<TransactionResponse?> FromBankAsync(Setup s) =>
         (await s.Browser.TransactionsAsync(s.AccountId)).SingleOrDefault(t => t.BankName != null);
-
-    private static async Task<decimal> SpentInJanuaryAsync(Setup s) =>
-        (await s.Browser.SendOkAsync<PeriodSummaryResponse>(HttpMethod.Get, "/api/reports/summary?from=2027-01-01&to=2027-01-31")).Spending;
 
     private static async Task GiveCategoryAsync(Setup s, TransactionResponse t, Guid categoryId) =>
         await s.Browser.SendOkAsync<TransactionResponse>(HttpMethod.Put, $"/api/transactions/{t.Id}",

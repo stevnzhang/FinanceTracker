@@ -154,12 +154,13 @@ public sealed partial class Transaction : Record
         SetSingleLine(transfer.Id);
     }
 
-    /// <summary>The side an account gets for a transfer that only the other account recorded, waiting for its bank</summary>
+    /// <summary>The side an account gets for a transfer that only the other account recorded, waiting for its bank and pending as long as the recorded one is</summary>
     internal Transaction OtherSide(Account account, Account own, Category transfer, int nextDayOrder)
     {
         var side = NewTransferLeg(TransferGroupId!.Value);
         side.SetTransferLeg(account, own, Date, -Amount, Notes, transfer, nextDayOrder);
         side.Review = Review;
+        side.IsPending = IsPending;
         return side;
     }
 

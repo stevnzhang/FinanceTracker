@@ -190,12 +190,20 @@ internal sealed partial class BankSync(
     private static string? MerchantOf(PlaidTransaction t) =>
         t.MerchantName?.Trim() is { Length: > 0 } name ? name[..Math.Min(name.Length, Matching.MaxPayeeNameLength)].TrimEnd() : null;
 
-    /// <summary>Drops what these accounts have pending when their bank goes or is matched again; without its record a later sync can bring it back</summary>
+    /// <summary>
+    /// Drops what these accounts have pending when their bank goes or is matched again; without its record a later sync can bring it back.
+    /// An entry of yours that a pending charge merged into goes back to how you entered it
+    /// </summary>
     public async Task RemovePendingAsync(IReadOnlyCollection<Guid> accountIds, CancellationToken ct)
     {
         var pending = await ledger.PendingInAsync(accountIds, ct);
         var records = await db.Set<ImportRecord>().Where(r => r.ExternalId != null && r.TransactionId != null && pending.Contains(r.TransactionId.Value)).ToListAsync(ct);
-        await RemoveAsync(records, ct);
+        var merged = records.Where(r => r.Outcome == ImportOutcome.Merged).ToList();
+        await RemoveAsync(records.Except(merged).ToList(), ct);
+        var open = await inbox.ActiveAccountIdsAsync(ct);
+        var unlocked = await ledger.PendingInAsync(accountIds.Where(open.Contains).ToList(), ct);
+        foreach (var record in merged.Where(r => unlocked.Contains(r.TransactionId!.Value)))
+            await merges.UnmergeAsync(new MergeReceipt(record.TransactionId!.Value, record.PreviousDate!.Value, record.PreviousAmount!.Value, null), false, clock.GetUtcNow(), ct);
         foreach (var record in records)
             record.DeletedAt = clock.GetUtcNow();
         await db.SaveChangesAsync(ct);
@@ -292,7 +300,7 @@ internal sealed partial class BankSync(
                 ? x with { Guess = x.Guess with { CategoryId = null, TransferAccountId = other.AccountId } } : x)
             .Select(x =>
             {
-                // A rule runs once, so never again on a charge that already counts
+                // Never on a charge that already counts, whose rules have run
                 var (guess, rule) = x.Charge.Arriving
                     ? Matching.WithRules(x.Guess, book, Descriptions.LearnedName(x.Record.CleanedDescription), x.Charge.Amount,
                         x.Charge.AccountId, x.Charge.Date, payees, categories)
@@ -322,10 +330,37 @@ internal sealed partial class BankSync(
         }
     }
 
+    /// <summary>
+    /// A pending charge whose amount the bank changed is filed again when your rules decide differently for the new amount,
+    /// unless you changed or reviewed it
+    /// </summary>
+    private async Task RunRulesAgainAsync(IReadOnlyDictionary<Guid, (ImportRecord Record, decimal Before)> changed, CancellationToken ct)
+    {
+        var charges = await ledger.FiledPendingAsync(changed.Keys.ToList(), ct);
+        if (charges.Count == 0)
+            return;
+        var payees = await inbox.PayeesAsync(ct);
+        var categories = await inbox.CategoriesAsync(ct);
+        var open = await inbox.ActiveAccountIdsAsync(ct);
+        var book = await ledgerRules.LoadAsync(ct);
+        var again = charges.Where(c =>
+        {
+            var (record, before) = changed[c.Id];
+            var guess = Matching.Suggest(record.CleanedDescription, record.BankCategory, payees, categories, c.AccountId, open, record.MerchantName);
+            RuleDecision Decide(decimal amount) =>
+                Matching.WithRules(guess, book, Descriptions.LearnedName(record.CleanedDescription), amount, c.AccountId, c.Date, payees, categories).Rule;
+            var was = Decide(before);
+            return c.Ignored == was.Ignore && was != Decide(c.Amount);
+        }).Select(c => c.Id).ToList();
+        await ledger.ArriveAgainAsync(again, ct);
+        await db.SaveChangesAsync(ct);
+    }
+
     private async Task SaveChargesAsync(
         BankConnection connection, List<PlaidTransaction> charges, Dictionary<string, (Guid BankAccountId, ImportTarget Account)> targets, CancellationToken ct)
     {
         var known = (await LiveAsync(charges.Select(t => t.TransactionId).ToList(), ct)).ToLookup(r => r.ExternalId!);
+        var reamounted = new Dictionary<Guid, (ImportRecord Record, decimal Before)>();
         foreach (var t in charges)
             foreach (var record in known[t.TransactionId].Where(r => r.TransactionId != null))
             {
@@ -335,9 +370,12 @@ internal sealed partial class BankSync(
                     continue;
                 if (!await ledger.TakeBankChangeAsync(record.TransactionId!.Value, date, amount, ct))
                     record.BankChange = BankChange.Amount;
+                else if (record.Outcome == ImportOutcome.Added && amount != (record.BankNewAmount ?? record.Amount))
+                    reamounted[record.TransactionId!.Value] = (record, record.BankNewAmount ?? record.Amount);
                 record.BankNewAmount = amount;
                 await db.SaveChangesAsync(ct);
             }
+        await RunRulesAgainAsync(reamounted, ct);
 
         foreach (var group in charges.Where(t => !known.Contains(t.TransactionId)).GroupBy(t => t.AccountId))
         {

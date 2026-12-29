@@ -135,7 +135,7 @@ public static class RecurringEndpoints
             return Refused("amount", "Enter an amount above zero in whole cents");
         if (request.NextDate is { } next && next <= group.Paid[^1].Date)
             return Refused("nextDate", "Pick a date after the last charge");
-        if (request.CategoryId is { } categoryId && !(await LedgerNames.CategoriesAsync(db, ct)).Any(c => c.Id == categoryId && !c.Merged))
+        if (request.CategoryId is { } categoryId && !(await LedgerNames.CategoriesAsync(db, ct)).Any(c => c.Id == categoryId && c.MergedIntoId == null))
             return Refused("categoryId", "Pick a category");
 
         var row = Row(db, recurring, key);

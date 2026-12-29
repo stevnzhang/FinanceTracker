@@ -77,9 +77,12 @@ internal static class RecurringGroups
             var next = setting?.NextDate is { } edited && setting.NextDateAfter == pattern.Last.Date
                 ? edited
                 : RecurringSchedule.After(pattern.Last.Date, 1, frequency, pattern.UsualDay);
-            var categoryId = setting?.CategoryId ?? latest.CategoryId;
+            var chosen = setting?.CategoryId is { } stored && categories.TryGetValue(stored, out var found) ? found : null;
+            while (chosen?.MergedIntoId is { } into && categories.TryGetValue(into, out var target))
+                chosen = target;
+            var categoryId = chosen?.Id ?? latest.CategoryId;
             var type = setting?.Type
-                ?? (setting?.CategoryId is { } chosen && categories.TryGetValue(chosen, out var picked) ? TypeOf(picked, false) : (RecurringType?)null)
+                ?? (chosen is not null ? TypeOf(chosen, false) : (RecurringType?)null)
                 ?? (transfer ? accounts[to!.Value].IsLiability ? RecurringType.CardPayment : RecurringType.Transfer
                     : latest.Kind == "Transfer" && accounts[latest.AccountId].IsLiability ? RecurringType.CardPayment
                     : latest.CategoryId is { } id && categories.TryGetValue(id, out var category) ? TypeOf(category, latest.Amount > 0)

@@ -74,7 +74,14 @@ public sealed class ApiFixture : IAsyncLifetime
     }
 
     /// <summary>The app on a new database of its own, signed in, for totals no other test can touch</summary>
-    public async Task<(WebApplicationFactory<Program> App, HttpClient Browser)> CreateIsolatedAppAsync(
+    public async Task<(WebApplicationFactory<Program> App, HttpClient Browser)> CreateIsolatedAppAsync()
+    {
+        var app = ReusedApp.Take(await CopyDatabaseAsync());
+        return (app, CreateSignedInBrowser(app));
+    }
+
+    /// <summary>The same in an app no other test uses, for tests that stop it, listen to it or need other settings</summary>
+    public async Task<(WebApplicationFactory<Program> App, HttpClient Browser)> CreateOwnAppAsync(
         params (string Key, string Value)[] settings)
     {
         var app = CreateApp(await CopyDatabaseAsync(), settings);

@@ -249,4 +249,23 @@ public class RecurringTests(ApiFixture fixture) : IClassFixture<ApiFixture>
         Assert.Equal(kept.Id, Assert.Single(restored.Items).PayeeId);
         Assert.Empty(restored.Hidden);
     }
+
+    [Fact]
+    public async Task R73_A_merged_category_is_followed_by_an_edited_item()
+    {
+        var (app, api) = await fixture.CreateIsolatedAppAsync();
+        await using var _ = app;
+        using var __ = api;
+        var account = await api.CreateAccountAsync();
+        var payee = await api.CreatePayeeAsync();
+        var (own, old, into) = ((await api.CreateCategoryAsync()).Id, (await api.CreateCategoryAsync()).Id, (await api.CreateCategoryAsync()).Id);
+        await ChargeAsync(api, account.Id, payee.Id, own, -10.00m, Day(1, 10), Day(2, 10), Day(3, 10));
+        var key = Assert.Single((await ListAsync(api, Day(3, 11))).Items).Key;
+        (await api.SendAsync(HttpMethod.Put, $"/api/recurring/{key}?today=2027-03-11", new { categoryId = old })).EnsureSuccessStatusCode();
+        Assert.Equal(old, Assert.Single((await ListAsync(api, Day(3, 11))).Items).CategoryId);
+
+        await api.SendOkAsync<object>(HttpMethod.Post, $"/api/categories/{old}/merge", new { intoId = into });
+
+        Assert.Equal(into, Assert.Single((await ListAsync(api, Day(3, 11))).Items).CategoryId);
+    }
 }

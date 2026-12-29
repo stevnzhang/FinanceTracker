@@ -147,7 +147,7 @@ Totals are computed **in SQL** over `numeric`, using category kind (R05). They a
 
 ## 9. Testing
 - **Domain unit tests** are named after rules (e.g. `R07_TransfersExcludedFromIncome`).
-- **Integration tests** run against real PostgreSQL (Testcontainers), including the database-level invariants. Each class takes `IClassFixture<ApiFixture>` and gets its own copy of one migrated database, so classes run in parallel; tests in one class run one at a time, so split a class that sets the total time (D357).
+- **Integration tests** run against real PostgreSQL (Testcontainers), including the database-level invariants. Each class takes `IClassFixture<ApiFixture>` and gets its own copy of one migrated database, so classes run in parallel; tests in one class run one at a time, so split a class that sets the total time (D357). A test that needs totals no other test touches calls `CreateIsolatedAppAsync`, which hands it a running app on a new database (`ReusedApp`); one that stops the app, listens to it or needs its own settings calls `CreateOwnAppAsync` (D369).
 - **The test ledger** (`ledger-rules.md` §4) is an end-to-end fixture: its income, expenses, savings rate, balances and net worth must match exactly.
 - **An architecture test** enforces the module dependency rule.
 - **Frontend tests** (`frontend/tests`, D232) run the app's hooks and helpers against a made-up server, for logic a backend test can't see, such as retries and overlapping saves. What needs a real page (typing, menus, layout) is checked with `scripts/ui-check.mjs`.

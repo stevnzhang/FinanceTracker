@@ -11,6 +11,9 @@ public sealed record ImportTarget(Guid Id, string Name, bool CanImport, bool IsA
 /// <summary>One row of a bank file, or of a connected bank when it has a bank name; the caller picks the id so it can keep a record of it</summary>
 public sealed record ImportedLine(Guid TransactionId, DateOnly Date, decimal Amount, string? BankName = null);
 
+/// <summary>A pending charge the app filed and you haven't changed or reviewed</summary>
+public sealed record FiledPending(Guid Id, Guid AccountId, DateOnly Date, decimal Amount, IgnoredFrom Ignored);
+
 /// <summary>
 /// What the Ingestion module may ask of the ledger. Nothing here saves: the caller saves, so an import
 /// is one database transaction
@@ -41,15 +44,10 @@ public sealed class LedgerImports(AppDbContext db)
         var account = await db.Set<Account>().SingleOrDefaultAsync(a => a.Id == accountId, ct)
             ?? throw new LedgerRuleException("accountId", "That account doesn't exist");
 
-        var next = new Dictionary<DateOnly, int>();
+        var next = await LedgerQueries.NextDayOrdersWithPendingAsync(db, lines.Select(l => l.Date).Distinct().ToList());
         foreach (var line in lines)
-        {
-            if (!next.TryGetValue(line.Date, out var order))
-                order = await LedgerQueries.NextDayOrderWithPendingAsync(db, line.Date);
-            next[line.Date] = order + 1;
-            db.Add(Transaction.CreateImported(line.TransactionId, account, line.Date, line.Amount, order,
+            db.Add(Transaction.CreateImported(line.TransactionId, account, line.Date, line.Amount, next[line.Date]++,
                 line.BankName is null ? null : LedgerInbox.CleanBankName(line.BankName)));
-        }
     }
 
     /// <summary>Removes the transactions with their lines, whatever was edited since; ones already removed are skipped, and one in an archived account refuses them all</summary>
@@ -102,8 +100,23 @@ public sealed class LedgerImports(AppDbContext db)
     /// <summary>Notes which are pending and which are posted, also on ones you deleted, so an undo brings them back right</summary>
     public async Task SetPendingAsync(IReadOnlyDictionary<Guid, bool> pending, CancellationToken ct)
     {
-        foreach (var transaction in await db.Set<Transaction>().IgnoreQueryFilters().Where(t => pending.Keys.Contains(t.Id)).ToListAsync(ct))
+        var transactions = await db.Set<Transaction>().IgnoreQueryFilters().Where(t => pending.Keys.Contains(t.Id)).ToListAsync(ct);
+        foreach (var transaction in transactions)
             transaction.SetPending(pending[transaction.Id]);
+        await LedgerQueries.SetOtherSidePendingAsync(db, transactions, ct);
+    }
+
+    /// <summary>Those of the transactions that are pending and still as the app filed them, apart from how they are ignored</summary>
+    public Task<List<FiledPending>> FiledPendingAsync(IReadOnlyCollection<Guid> transactionIds, CancellationToken ct) =>
+        db.Set<Transaction>()
+            .Where(t => transactionIds.Contains(t.Id) && t.IsPending && !t.IsWaiting && t.TransferGroupId == null && t.Review == ReviewStatus.Unreviewed)
+            .Select(t => new FiledPending(t.Id, t.AccountId, t.Date, t.Amount, t.Ignored)).ToListAsync(ct);
+
+    /// <summary>Puts filed charges back to waiting, so the sync files them again</summary>
+    public async Task ArriveAgainAsync(IReadOnlyCollection<Guid> transactionIds, CancellationToken ct)
+    {
+        foreach (var transaction in await db.Set<Transaction>().Include(t => t.AllLines).Where(t => transactionIds.Contains(t.Id)).ToListAsync(ct))
+            transaction.ArriveAgain();
     }
 
     private static ImportTarget ToTarget(Account account, Dictionary<Guid, string> labels) =>

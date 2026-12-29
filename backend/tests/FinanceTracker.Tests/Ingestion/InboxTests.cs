@@ -14,165 +14,57 @@ using FinanceTracker.Tests.Reporting;
 
 namespace FinanceTracker.Tests.Ingestion;
 
-public class InboxTests(ApiFixture fixture) : IClassFixture<ApiFixture>
+/// <summary>The steps every Inbox test starts with; the tests are in two classes so they run in parallel</summary>
+public abstract class InboxTestBase(ApiFixture fixture) : IClassFixture<ApiFixture>
 {
-    private const string Name = "bank.csv";
+    protected ApiFixture Fixture { get; } = fixture;
 
-    private static string Token() => new(Enumerable.Range(0, 9).Select(_ => (char)('A' + Random.Shared.Next(26))).ToArray());
+    protected const string Name = "bank.csv";
 
-    private static (string, string)[] One(string text, string name = Name) => [(name, text)];
+    protected static string Token() => new(Enumerable.Range(0, 9).Select(_ => (char)('A' + Random.Shared.Next(26))).ToArray());
 
-    private async Task<(HttpClient Api, Guid AccountId, string AccountName, string Header)> ArrangeAsync()
+    protected static (string, string)[] One(string text, string name = Name) => [(name, text)];
+
+    protected async Task<(HttpClient Api, Guid AccountId, string AccountName, string Header)> ArrangeAsync()
     {
-        var api = await fixture.CreateSignedInBrowserAsync();
+        var api = await Fixture.CreateSignedInBrowserAsync();
         var account = await api.CreateAccountAsync();
         return (api, account.Id, account.Name, ImportApi.Header(Guid.NewGuid().ToString("N")[..8]));
     }
 
-    private static async Task<Guid> ImportAsync(HttpClient api, Guid accountId, string header, params string[] rows)
+    protected static async Task<Guid> ImportAsync(HttpClient api, Guid accountId, string header, params string[] rows)
     {
         var imported = await api.ImportAsync(One(ImportApi.File(header, rows)), [ImportApi.Choose(Name, accountId)]);
         return imported.Batches.Single().Id;
     }
 
-    private static async Task<List<InboxItem>> MineAsync(HttpClient api, Guid accountId)
+    protected static async Task<List<InboxItem>> MineAsync(HttpClient api, Guid accountId)
     {
         var inbox = await InboxAsync(api);
         return inbox.NeedsYou.Concat(inbox.LooksRight).Concat(inbox.Duplicates.Select(d => ToItem(d))).Where(i => i.AccountId == accountId).ToList();
     }
 
-    private static async Task<List<TransactionResponse>> ChangedAsync(HttpClient api, Guid accountId) =>
+    protected static async Task<List<TransactionResponse>> ChangedAsync(HttpClient api, Guid accountId) =>
         (await api.TransactionsAsync(accountId)).Where(t => t.Date.Year == 2054).ToList();
 
-    private static InboxItem ToItem(InboxDuplicate d) =>
+    protected static InboxItem ToItem(InboxDuplicate d) =>
         new(d.TransactionId, d.AccountId, d.AccountName, d.Date, d.Amount, d.Description, d.PayeeId, d.PayeeName, d.NewPayee, d.CategoryId, d.TransferAccountId, d.Reason);
 
-    private static async Task<InboxResponse> InboxAsync(HttpClient api) =>
+    protected static async Task<InboxResponse> InboxAsync(HttpClient api) =>
         (await api.GetFromJsonAsync<InboxResponse>("/api/inbox", LedgerApi.Json))!;
 
-    private static InboxItem Find(InboxResponse inbox, Guid accountId, string description, IEnumerable<InboxItem> section) =>
+    protected static InboxItem Find(InboxResponse inbox, Guid accountId, string description, IEnumerable<InboxItem> section) =>
         section.Single(i => i.AccountId == accountId && i.Description == description);
 
-    private static Task<ConfirmResponse> ConfirmAsync(HttpClient api, params ConfirmItem[] items) =>
+    protected static Task<ConfirmResponse> ConfirmAsync(HttpClient api, params ConfirmItem[] items) =>
         api.SendOkAsync<ConfirmResponse>(HttpMethod.Post, "/api/inbox/confirm", new ConfirmRequest([.. items]));
 
-    private static UndoConfirmRequest ToUndo(ConfirmResponse r) => new(r.TransactionIds, r.CreatedPayeeIds, r.UsualChanges, r.BankNameChanges, r.Transfers);
+    protected static UndoConfirmRequest ToUndo(ConfirmResponse r) => new(r.TransactionIds, r.CreatedPayeeIds, r.UsualChanges, r.BankNameChanges, r.Transfers);
+}
 
-    [Fact]
-    public async Task R64_A_rule_files_a_rows_suggestion_and_confirming_it_teaches_nothing()
-    {
-        var (api, account, _, header) = await ArrangeAsync();
-        using var __ = api;
-        // Letters only, since a bank name leaves out words holding digits
-        var tag = string.Concat(Guid.NewGuid().ToString("N").Take(8).Select(c => (char)('A' + Convert.ToInt32(c.ToString(), 16))));
-        var category = await api.CreateCategoryAsync();
-        var shop = await api.SendOkAsync<PayeeResponse>(HttpMethod.Post, "/api/payees", new CreatePayeeRequest(Guid.NewGuid(), $"Old {tag}", null));
-        await api.CreateTransactionAsync(LedgerApi.NewTransaction(account, -1m, date: new DateOnly(2054, 1, 1)) with { PayeeId = shop.Id });
-        await api.SendOkAsync<RuleResponse>(HttpMethod.Post, "/api/rules",
-            new CreateRuleRequest(Guid.NewGuid(), new(tag, null, null, null, category.Id, null, IgnoredFrom.Everything)));
-        await ImportAsync(api, account, header, $"1/5/2054,{tag} KIOSK,-5.00,a");
-
-        var item = Assert.Single(await MineAsync(api, account));
-        Assert.Equal((category.Id, SuggestionReason.Rule), (item.CategoryId!.Value, item.Reason));
-        await ConfirmAsync(api, new ConfirmItem(item.TransactionId, item.PayeeName, item.CategoryId));
-
-        var filed = (await ChangedAsync(api, account)).Single(t => t.Id == item.TransactionId);
-        Assert.Equal((category.Id, IgnoredFrom.Everything), (filed.Lines.Single().CategoryId!.Value, filed.Ignored));
-        var payee = (await api.PayeesAsync()).Single(p => p.Id == filed.PayeeId);
-        Assert.Equal((null, 0), (payee.DefaultCategoryId, payee.BankNames.Count));
-    }
-
-    [Fact]
-    public async Task R40_Rows_in_a_section_sort_by_payee_then_newest_first()
-    {
-        var (api, account, _, header) = await ArrangeAsync();
-        var token = Token();
-        var (first, last) = ($"AAA{token} SHOP", $"ZZZ{token} SHOP");
-
-        await ImportAsync(api, account, header, $"1/5/2054,{last},-5.00,a", $"1/2/2054,{first},-6.00,b", $"1/4/2054,{first},-7.00,c");
-
-        var mine = (await InboxAsync(api)).NeedsYou.Where(i => i.AccountId == account).ToList();
-        Assert.Equal([-7.00m, -6.00m, -5.00m], mine.Select(i => i.Amount));
-    }
-
-    [Fact]
-    public async Task R40_Items_are_sorted_into_sections_by_how_sure_the_app_is()
-    {
-        var (api, account, _, header) = await ArrangeAsync();
-        var (known, guessed, fresh, unknown) = (Token(), Token(), Token(), Token());
-        var category = await api.CreateCategoryAsync();
-        var bankCategory = await api.CreateCategoryAsync(LedgerApi.NewCategory(LedgerApi.Unique("Bank Cat")));
-        var guessPayee = await api.SendOkAsync<PayeeResponse>(HttpMethod.Post, "/api/payees",
-            new CreatePayeeRequest(Guid.NewGuid(), guessed[..1] + guessed[1..].ToLowerInvariant(), category.Id));
-
-        await ImportAsync(api, account, header, $"1/1/2054,{known} CAFE #552,-5.00,a");
-        var first = (await MineAsync(api, account)).Single();
-        var knownPayee = LedgerApi.Unique("Known Cafe");
-        await ConfirmAsync(api, new ConfirmItem(first.TransactionId, knownPayee, category.Id));
-        var file = ImportApi.File($"Date,Description,Category,Amount,Ref {Guid.NewGuid():N}",
-            $"1/5/2054,{known} CAFE #553,{string.Empty},-6.00,a", $"1/4/2054,{guessed} BAKERY,,-7.00,b",
-            $"1/3/2054,{fresh} MARKET FERRY BLDG,{bankCategory.Name.ToLowerInvariant()},-8.00,c", $"1/2/2054,{unknown} SHOP 22,,-9.00,d");
-        var mapping = new MappingInput("mixed.csv", account,
-            [ColumnRole.Date, ColumnRole.Description, ColumnRole.Category, ColumnRole.Amount, ColumnRole.Ignore], false, "M/d/yyyy");
-        await api.ImportAsync(One(file, "mixed.csv"), [mapping]);
-
-        var inbox = await InboxAsync(api);
-
-        var sure = Assert.Single(inbox.LooksRight, i => i.AccountId == account);
-        Assert.Equal((knownPayee, false, category.Id, SuggestionReason.UsualForPayee, -6.00m), (sure.PayeeName, sure.NewPayee, sure.CategoryId, sure.Reason, sure.Amount));
-        Assert.Equal($"{known} CAFE #553", sure.Description);
-        var needs = inbox.NeedsYou.Where(i => i.AccountId == account).ToList();
-        Assert.Equal(3, needs.Count);
-        var guess = needs.Single(i => i.Description.StartsWith(guessed));
-        Assert.Equal((guessPayee.Id, false, category.Id, SuggestionReason.UsualForPayee), (guess.PayeeId, guess.NewPayee, guess.CategoryId, guess.Reason));
-        var bank = needs.Single(i => i.Description.StartsWith(fresh));
-        Assert.Equal((null, true, bankCategory.Id, SuggestionReason.FromBank), (bank.PayeeId, bank.NewPayee, bank.CategoryId, bank.Reason));
-        Assert.Equal(fresh[..1] + fresh[1..].ToLowerInvariant() + " Market Ferry Bldg", bank.PayeeName);
-        var none = needs.Single(i => i.Description.StartsWith(unknown));
-        Assert.Equal((null, true, null, SuggestionReason.NewPayee), (none.PayeeId, none.NewPayee, none.CategoryId, none.Reason));
-        Assert.Equal(needs.OrderBy(i => i.PayeeName, StringComparer.OrdinalIgnoreCase).Select(i => i.TransactionId), needs.Select(i => i.TransactionId));
-        Assert.DoesNotContain(inbox.Duplicates, d => d.AccountId == account);
-        Assert.DoesNotContain(await api.PayeesAsync(), p => p.Name == none.PayeeName);
-    }
-
-    [Fact]
-    public async Task R39_A_possible_duplicate_shows_the_earlier_transaction_until_that_one_is_gone()
-    {
-        var (api, account, accountName, header) = await ArrangeAsync();
-        var (one, two) = (Token(), Token());
-        var food = await api.CreateCategoryAsync();
-        await ImportAsync(api, account, header, $"1/28/2054,{one} DELI,-45.20,a");
-        var earlier = (await MineAsync(api, account)).Single();
-        var payee = LedgerApi.Unique("Deli");
-        await ConfirmAsync(api, new ConfirmItem(earlier.TransactionId, payee, food.Id));
-        var batch = await ImportAsync(api, account, header, $"1/28/2054,{two} MARKET,-45.20,b");
-
-        var duplicate = Assert.Single((await InboxAsync(api)).Duplicates, d => d.AccountId == account);
-
-        Assert.Equal(new ExistingTransaction(payee, food.Name, $"{one} DELI", new DateOnly(2054, 1, 28), accountName, false), duplicate.Existing);
-        Assert.Equal($"{two} MARKET", duplicate.Description);
-        Assert.Equal(HttpStatusCode.NoContent, (await api.SendAsync(HttpMethod.Delete, $"/api/transactions/{earlier.TransactionId}")).StatusCode);
-        var inbox = await InboxAsync(api);
-        Assert.DoesNotContain(inbox.Duplicates, d => d.AccountId == account);
-        Assert.Contains(inbox.NeedsYou, i => i.TransactionId == duplicate.TransactionId);
-        Assert.NotEqual(Guid.Empty, batch);
-    }
-
-    [Fact]
-    public async Task R39_A_duplicate_of_one_still_waiting_shows_its_suggested_payee_and_no_category()
-    {
-        var (api, account, accountName, header) = await ArrangeAsync();
-        var (one, two) = (Token(), Token());
-        await ImportAsync(api, account, header, $"2/3/2054,{one} DELI,-31.40,a");
-        await ImportAsync(api, account, header, $"2/3/2054,{two} MARKET,-31.40,b");
-
-        var duplicate = Assert.Single((await InboxAsync(api)).Duplicates, d => d.AccountId == account);
-
-        var suggested = one[..1] + one[1..].ToLowerInvariant() + " Deli";
-        Assert.Equal(new ExistingTransaction(suggested, null, $"{one} DELI", new DateOnly(2054, 2, 3), accountName, true), duplicate.Existing);
-        Assert.DoesNotContain(await api.PayeesAsync(), p => p.Name == suggested);
-    }
-
+/// <summary>Reviewing imports, what that teaches, and undoing it</summary>
+public class InboxConfirmTests(ApiFixture fixture) : InboxTestBase(fixture)
+{
     [Fact]
     public async Task R33_After_confirming_one_the_next_from_the_same_merchant_looks_right_with_that_category()
     {
@@ -319,6 +211,125 @@ public class InboxTests(ApiFixture fixture) : IClassFixture<ApiFixture>
         Assert.Equal(600, receipt.Confirmed);
         Assert.Equal(HttpStatusCode.NoContent, (await api.SendAsync(HttpMethod.Post, "/api/inbox/confirm/undo", ToUndo(receipt))).StatusCode);
         Assert.Equal(600, (await MineAsync(api, account)).Count);
+    }
+}
+
+/// <summary>What the Inbox lists, and possible duplicates</summary>
+public class InboxTests(ApiFixture fixture) : InboxTestBase(fixture)
+{
+    [Fact]
+    public async Task R64_A_rule_files_a_rows_suggestion_and_confirming_it_teaches_nothing()
+    {
+        var (api, account, _, header) = await ArrangeAsync();
+        using var __ = api;
+        // Letters only, since a bank name leaves out words holding digits
+        var tag = string.Concat(Guid.NewGuid().ToString("N").Take(8).Select(c => (char)('A' + Convert.ToInt32(c.ToString(), 16))));
+        var category = await api.CreateCategoryAsync();
+        var shop = await api.SendOkAsync<PayeeResponse>(HttpMethod.Post, "/api/payees", new CreatePayeeRequest(Guid.NewGuid(), $"Old {tag}", null));
+        await api.CreateTransactionAsync(LedgerApi.NewTransaction(account, -1m, date: new DateOnly(2054, 1, 1)) with { PayeeId = shop.Id });
+        await api.SendOkAsync<RuleResponse>(HttpMethod.Post, "/api/rules",
+            new CreateRuleRequest(Guid.NewGuid(), new(tag, null, null, null, category.Id, null, IgnoredFrom.Everything)));
+        await ImportAsync(api, account, header, $"1/5/2054,{tag} KIOSK,-5.00,a");
+
+        var item = Assert.Single(await MineAsync(api, account));
+        Assert.Equal((category.Id, SuggestionReason.Rule), (item.CategoryId!.Value, item.Reason));
+        await ConfirmAsync(api, new ConfirmItem(item.TransactionId, item.PayeeName, item.CategoryId));
+
+        var filed = (await ChangedAsync(api, account)).Single(t => t.Id == item.TransactionId);
+        Assert.Equal((category.Id, IgnoredFrom.Everything), (filed.Lines.Single().CategoryId!.Value, filed.Ignored));
+        var payee = (await api.PayeesAsync()).Single(p => p.Id == filed.PayeeId);
+        Assert.Equal((null, 0), (payee.DefaultCategoryId, payee.BankNames.Count));
+    }
+
+    [Fact]
+    public async Task R40_Rows_in_a_section_sort_by_payee_then_newest_first()
+    {
+        var (api, account, _, header) = await ArrangeAsync();
+        var token = Token();
+        var (first, last) = ($"AAA{token} SHOP", $"ZZZ{token} SHOP");
+
+        await ImportAsync(api, account, header, $"1/5/2054,{last},-5.00,a", $"1/2/2054,{first},-6.00,b", $"1/4/2054,{first},-7.00,c");
+
+        var mine = (await InboxAsync(api)).NeedsYou.Where(i => i.AccountId == account).ToList();
+        Assert.Equal([-7.00m, -6.00m, -5.00m], mine.Select(i => i.Amount));
+    }
+
+    [Fact]
+    public async Task R40_Items_are_sorted_into_sections_by_how_sure_the_app_is()
+    {
+        var (api, account, _, header) = await ArrangeAsync();
+        var (known, guessed, fresh, unknown) = (Token(), Token(), Token(), Token());
+        var category = await api.CreateCategoryAsync();
+        var bankCategory = await api.CreateCategoryAsync(LedgerApi.NewCategory(LedgerApi.Unique("Bank Cat")));
+        var guessPayee = await api.SendOkAsync<PayeeResponse>(HttpMethod.Post, "/api/payees",
+            new CreatePayeeRequest(Guid.NewGuid(), guessed[..1] + guessed[1..].ToLowerInvariant(), category.Id));
+
+        await ImportAsync(api, account, header, $"1/1/2054,{known} CAFE #552,-5.00,a");
+        var first = (await MineAsync(api, account)).Single();
+        var knownPayee = LedgerApi.Unique("Known Cafe");
+        await ConfirmAsync(api, new ConfirmItem(first.TransactionId, knownPayee, category.Id));
+        var file = ImportApi.File($"Date,Description,Category,Amount,Ref {Guid.NewGuid():N}",
+            $"1/5/2054,{known} CAFE #553,{string.Empty},-6.00,a", $"1/4/2054,{guessed} BAKERY,,-7.00,b",
+            $"1/3/2054,{fresh} MARKET FERRY BLDG,{bankCategory.Name.ToLowerInvariant()},-8.00,c", $"1/2/2054,{unknown} SHOP 22,,-9.00,d");
+        var mapping = new MappingInput("mixed.csv", account,
+            [ColumnRole.Date, ColumnRole.Description, ColumnRole.Category, ColumnRole.Amount, ColumnRole.Ignore], false, "M/d/yyyy");
+        await api.ImportAsync(One(file, "mixed.csv"), [mapping]);
+
+        var inbox = await InboxAsync(api);
+
+        var sure = Assert.Single(inbox.LooksRight, i => i.AccountId == account);
+        Assert.Equal((knownPayee, false, category.Id, SuggestionReason.UsualForPayee, -6.00m), (sure.PayeeName, sure.NewPayee, sure.CategoryId, sure.Reason, sure.Amount));
+        Assert.Equal($"{known} CAFE #553", sure.Description);
+        var needs = inbox.NeedsYou.Where(i => i.AccountId == account).ToList();
+        Assert.Equal(3, needs.Count);
+        var guess = needs.Single(i => i.Description.StartsWith(guessed));
+        Assert.Equal((guessPayee.Id, false, category.Id, SuggestionReason.UsualForPayee), (guess.PayeeId, guess.NewPayee, guess.CategoryId, guess.Reason));
+        var bank = needs.Single(i => i.Description.StartsWith(fresh));
+        Assert.Equal((null, true, bankCategory.Id, SuggestionReason.FromBank), (bank.PayeeId, bank.NewPayee, bank.CategoryId, bank.Reason));
+        Assert.Equal(fresh[..1] + fresh[1..].ToLowerInvariant() + " Market Ferry Bldg", bank.PayeeName);
+        var none = needs.Single(i => i.Description.StartsWith(unknown));
+        Assert.Equal((null, true, null, SuggestionReason.NewPayee), (none.PayeeId, none.NewPayee, none.CategoryId, none.Reason));
+        Assert.Equal(needs.OrderBy(i => i.PayeeName, StringComparer.OrdinalIgnoreCase).Select(i => i.TransactionId), needs.Select(i => i.TransactionId));
+        Assert.DoesNotContain(inbox.Duplicates, d => d.AccountId == account);
+        Assert.DoesNotContain(await api.PayeesAsync(), p => p.Name == none.PayeeName);
+    }
+
+    [Fact]
+    public async Task R39_A_possible_duplicate_shows_the_earlier_transaction_until_that_one_is_gone()
+    {
+        var (api, account, accountName, header) = await ArrangeAsync();
+        var (one, two) = (Token(), Token());
+        var food = await api.CreateCategoryAsync();
+        await ImportAsync(api, account, header, $"1/28/2054,{one} DELI,-45.20,a");
+        var earlier = (await MineAsync(api, account)).Single();
+        var payee = LedgerApi.Unique("Deli");
+        await ConfirmAsync(api, new ConfirmItem(earlier.TransactionId, payee, food.Id));
+        var batch = await ImportAsync(api, account, header, $"1/28/2054,{two} MARKET,-45.20,b");
+
+        var duplicate = Assert.Single((await InboxAsync(api)).Duplicates, d => d.AccountId == account);
+
+        Assert.Equal(new ExistingTransaction(payee, food.Name, $"{one} DELI", new DateOnly(2054, 1, 28), accountName, false), duplicate.Existing);
+        Assert.Equal($"{two} MARKET", duplicate.Description);
+        Assert.Equal(HttpStatusCode.NoContent, (await api.SendAsync(HttpMethod.Delete, $"/api/transactions/{earlier.TransactionId}")).StatusCode);
+        var inbox = await InboxAsync(api);
+        Assert.DoesNotContain(inbox.Duplicates, d => d.AccountId == account);
+        Assert.Contains(inbox.NeedsYou, i => i.TransactionId == duplicate.TransactionId);
+        Assert.NotEqual(Guid.Empty, batch);
+    }
+
+    [Fact]
+    public async Task R39_A_duplicate_of_one_still_waiting_shows_its_suggested_payee_and_no_category()
+    {
+        var (api, account, accountName, header) = await ArrangeAsync();
+        var (one, two) = (Token(), Token());
+        await ImportAsync(api, account, header, $"2/3/2054,{one} DELI,-31.40,a");
+        await ImportAsync(api, account, header, $"2/3/2054,{two} MARKET,-31.40,b");
+
+        var duplicate = Assert.Single((await InboxAsync(api)).Duplicates, d => d.AccountId == account);
+
+        var suggested = one[..1] + one[1..].ToLowerInvariant() + " Deli";
+        Assert.Equal(new ExistingTransaction(suggested, null, $"{one} DELI", new DateOnly(2054, 2, 3), accountName, true), duplicate.Existing);
+        Assert.DoesNotContain(await api.PayeesAsync(), p => p.Name == suggested);
     }
 
     [Fact]

@@ -15,7 +15,7 @@ export const AMOUNT_LABELS: Record<components['schemas']['AmountMatch'], string>
 
 export const useRules = () => useQuery({ queryKey: ['rules', 'list'], queryFn: async () => checked(await api.GET('/api/rules')) })
 
-/** How many transactions saving would change, asked after a pause in typing; current says the answer is for what is in the form now., and nothing is asked until it is filled in */
+/** How many transactions saving would change, asked after a pause in typing; current says the answer is for what is in the form now, and nothing is asked until it is filled in */
 export function useRulePreview(body: RuleBody, filled: boolean) {
   const key = JSON.stringify(body)
   const [asked, setAsked] = useState(key)
