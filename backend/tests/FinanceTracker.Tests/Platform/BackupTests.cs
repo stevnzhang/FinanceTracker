@@ -91,7 +91,7 @@ public class BackupTests(ApiFixture fixture) : IClassFixture<ApiFixture>, IDispo
     [Fact]
     public async Task Restoring_a_backup_brings_back_the_data_and_saves_the_data_from_before()
     {
-        var database = await CreateMigratedDatabaseAsync();
+        var database = await fixture.CopyDatabaseAsync();
         await SetPasswordAsync(database, "password at backup time");
         var backups = Backups(database);
         var backup = await backups.CreateAsync(BackupReason.Daily);
@@ -107,7 +107,7 @@ public class BackupTests(ApiFixture fixture) : IClassFixture<ApiFixture>, IDispo
     [Fact]
     public async Task Backup_file_is_encrypted_with_the_passphrase()
     {
-        var database = await CreateMigratedDatabaseAsync();
+        var database = await fixture.CopyDatabaseAsync();
 
         var backup = await Backups(database).CreateAsync(BackupReason.Daily);
 
@@ -118,7 +118,7 @@ public class BackupTests(ApiFixture fixture) : IClassFixture<ApiFixture>, IDispo
     [Fact]
     public async Task Restore_with_the_wrong_passphrase_changes_nothing()
     {
-        var database = await CreateMigratedDatabaseAsync();
+        var database = await fixture.CopyDatabaseAsync();
         await SetPasswordAsync(database, "password at backup time");
         var backup = await Backups(database).CreateAsync(BackupReason.Daily);
         await SetPasswordAsync(database, "current password");
@@ -131,7 +131,7 @@ public class BackupTests(ApiFixture fixture) : IClassFixture<ApiFixture>, IDispo
     [Fact]
     public async Task Backups_older_than_30_days_are_deleted_after_a_new_backup_succeeds()
     {
-        var database = await CreateMigratedDatabaseAsync();
+        var database = await fixture.CopyDatabaseAsync();
         var now = DateTimeOffset.Parse("2026-12-14T18:00Z");
         var old = Touch(BackupFile.Create(now.AddDays(-31), BackupReason.Daily));
         var recent = Enumerable.Range(20, 10).Select(days => Touch(BackupFile.Create(now.AddDays(-days), BackupReason.Daily))).ToList();
@@ -145,7 +145,7 @@ public class BackupTests(ApiFixture fixture) : IClassFixture<ApiFixture>, IDispo
     [Fact]
     public async Task The_newest_10_backups_are_kept_however_old_so_a_new_PCs_first_backup_leaves_those_copied_to_it()
     {
-        var database = await CreateMigratedDatabaseAsync();
+        var database = await fixture.CopyDatabaseAsync();
         var now = DateTimeOffset.Parse("2026-12-14T18:00Z");
         var copied = Enumerable.Range(35, 10).Select(days => Touch(BackupFile.Create(now.AddDays(-days), BackupReason.Daily))).ToList();
 
@@ -157,7 +157,7 @@ public class BackupTests(ApiFixture fixture) : IClassFixture<ApiFixture>, IDispo
     [Fact]
     public async Task Restoring_an_old_backup_does_not_delete_it()
     {
-        var database = await CreateMigratedDatabaseAsync();
+        var database = await fixture.CopyDatabaseAsync();
         var now = DateTimeOffset.UtcNow;
         var old = await Backups(database, new FixedClock(now.AddDays(-60))).CreateAsync(BackupReason.Daily);
         foreach (var days in Enumerable.Range(1, 12))
@@ -171,7 +171,7 @@ public class BackupTests(ApiFixture fixture) : IClassFixture<ApiFixture>, IDispo
     [Fact]
     public async Task Restore_works_while_the_app_keeps_connecting_and_after_an_earlier_one_was_cut_off()
     {
-        var database = await CreateMigratedDatabaseAsync();
+        var database = await fixture.CopyDatabaseAsync();
         await SetPasswordAsync(database, "password at backup time");
         var backup = await Backups(database).CreateAsync(BackupReason.Daily);
         await SetPasswordAsync(database, "password changed later");
@@ -225,7 +225,7 @@ public class BackupTests(ApiFixture fixture) : IClassFixture<ApiFixture>, IDispo
     [Fact]
     public async Task Restore_command_works_when_the_database_cannot_be_migrated()
     {
-        var database = await CreateMigratedDatabaseAsync();
+        var database = await fixture.CopyDatabaseAsync();
         await SetPasswordAsync(database, "password at backup time");
         var backup = await Backups(database).CreateAsync(BackupReason.Daily);
         await SetPasswordAsync(database, "password changed later");
@@ -314,14 +314,6 @@ public class BackupTests(ApiFixture fixture) : IClassFixture<ApiFixture>, IDispo
             .UseSetting("Backups:Passphrase", Passphrase)
             .UseSetting("Backups:ToolsFolder", PostgresTools.Folder));
         app.CreateClient().Dispose(); // starts the app, which migrates
-    }
-
-    private async Task<string> CreateMigratedDatabaseAsync()
-    {
-        var database = await fixture.CreateDatabaseAsync();
-        await using var db = fixture.CreateDb(database);
-        await db.Database.MigrateAsync();
-        return database;
     }
 
     private async Task SetPasswordAsync(string database, string password)
