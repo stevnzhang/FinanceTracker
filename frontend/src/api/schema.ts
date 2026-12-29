@@ -1220,6 +1220,118 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/recurring": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListRecurring"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recurring/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetRecurringCalendar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recurring/{key}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetRecurringHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recurring/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["EditRecurring"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recurring/{key}/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ActivateRecurring"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recurring/{key}/hide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["HideRecurring"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recurring/{key}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RestoreRecurring"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1360,6 +1472,14 @@ export interface components {
             id: string;
             name: string;
         };
+        CalendarEntry: {
+            /** Format: date */
+            date: string;
+            key: string;
+            /** Format: double */
+            amount: number;
+            paid: boolean;
+        };
         CategoryAmount: {
             /** Format: uuid */
             categoryId: null | string;
@@ -1488,6 +1608,16 @@ export interface components {
             amount: number;
             notes: null | string;
         };
+        EditRecurringRequest: {
+            type: null | components["schemas"]["RecurringType"];
+            /** Format: uuid */
+            categoryId: null | string;
+            frequency: null | components["schemas"]["RecurringFrequency"];
+            /** Format: double */
+            amount: null | number;
+            /** Format: date */
+            nextDate: null | string;
+        };
         ExistingTransaction: {
             payeeName: null | string;
             categoryName: null | string;
@@ -1499,6 +1629,12 @@ export interface components {
         };
         HealthResponse: {
             status: string;
+        };
+        HiddenItem: {
+            key: string;
+            name: string;
+            /** Format: uuid */
+            accountId: string;
         };
         HistoryChange: {
             kind: components["schemas"]["HistoryChangeKind"];
@@ -1844,6 +1980,65 @@ export interface components {
             status: components["schemas"]["ReviewStatus"];
             ids: string[];
         };
+        RecurringCharge: {
+            /** Format: uuid */
+            transactionId: string;
+            /** Format: date */
+            date: string;
+            /** Format: double */
+            amount: number;
+            ignored: boolean;
+        };
+        /** @enum {unknown} */
+        RecurringFrequency: "Weekly" | "Biweekly" | "Monthly" | "Quarterly" | "Yearly";
+        RecurringHistory: {
+            estimated: boolean;
+            months: components["schemas"]["RecurringMonth"][];
+            /** Format: double */
+            total: number;
+            /** Format: int32 */
+            over: number;
+            charges: components["schemas"]["RecurringCharge"][];
+        };
+        RecurringItem: {
+            key: string;
+            name: string;
+            /** Format: uuid */
+            accountId: string;
+            /** Format: uuid */
+            payeeId: null | string;
+            /** Format: uuid */
+            transferAccountId: null | string;
+            /** Format: uuid */
+            categoryId: null | string;
+            type: components["schemas"]["RecurringType"];
+            frequency: components["schemas"]["RecurringFrequency"];
+            /** Format: double */
+            amount: number;
+            /** Format: date */
+            lastDate: string;
+            /** Format: date */
+            nextDate: string;
+            inactive: boolean;
+            /** Format: double */
+            yearly: number;
+        };
+        RecurringMonth: {
+            /** Format: date */
+            month: string;
+            /** Format: double */
+            amount: number;
+        };
+        RecurringResponse: {
+            items: components["schemas"]["RecurringItem"][];
+            days: components["schemas"]["UpcomingDay"][];
+            nextSevenDays: components["schemas"]["UpcomingSection"];
+            later: components["schemas"]["UpcomingSection"];
+            totals: components["schemas"]["TypeTotal"][];
+            hidden: components["schemas"]["HiddenItem"][];
+        };
+        /** @enum {unknown} */
+        RecurringType: "Bill" | "Income" | "CardPayment" | "Transfer";
         RemoveResponse: {
             /** Format: date-time */
             removedAt: string;
@@ -1970,12 +2165,34 @@ export interface components {
             saved: number;
             categories: components["schemas"]["TrendCategory"][];
         };
+        TypeTotal: {
+            type: components["schemas"]["RecurringType"];
+            /** Format: double */
+            yearly: number;
+        };
         UndoConfirmRequest: {
             transactionIds: string[];
             createdPayeeIds: string[];
             usualChanges: components["schemas"]["UsualChangeDto"][];
             bankNameChanges: components["schemas"]["BankNameChangeDto"][];
             transfers?: null | components["schemas"]["ConfirmedTransferDto"][];
+        };
+        UpcomingDay: {
+            /** Format: date */
+            date: string;
+            keys: string[];
+        };
+        UpcomingEntry: {
+            key: string;
+            /** Format: date */
+            date: string;
+        };
+        UpcomingSection: {
+            /** Format: int32 */
+            count: number;
+            /** Format: double */
+            total: number;
+            entries: components["schemas"]["UpcomingEntry"][];
         };
         UpdateAccountRequest: {
             name: string;
@@ -5119,6 +5336,265 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                 };
+            };
+        };
+    };
+    ListRecurring: {
+        parameters: {
+            query: {
+                today: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    GetRecurringCalendar: {
+        parameters: {
+            query: {
+                month: string;
+                today: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarEntry"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    GetRecurringHistory: {
+        parameters: {
+            query: {
+                today: string;
+            };
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringHistory"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    EditRecurring: {
+        parameters: {
+            query: {
+                today: string;
+            };
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditRecurringRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ActivateRecurring: {
+        parameters: {
+            query: {
+                today: string;
+            };
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    HideRecurring: {
+        parameters: {
+            query: {
+                today: string;
+            };
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    RestoreRecurring: {
+        parameters: {
+            query: {
+                today: string;
+            };
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

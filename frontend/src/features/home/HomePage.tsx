@@ -22,6 +22,7 @@ import { useBalances } from '../accounts/useAccountData'
 import { useLimits } from '../budgets/useLimits'
 import { ImportDialog } from '../import/ImportDialog'
 import { useInboxCount } from '../inbox/useInbox'
+import { RecurringCard } from '../recurring/RecurringCard'
 import { useAccounts, useCategories, useToday } from '../ledger/useLedger'
 import { useQuickAdd } from '../quick-add/useQuickAdd'
 import { ReviewLink } from '../review/ReviewLink'
@@ -105,10 +106,13 @@ export function HomePage() {
             <Heading title="Categories" to="/settings/categories" link="All categories" />
             <CategorySpending spending={shown?.categories ?? []} limits={limits.data} month={month} isCurrent={isCurrent} today={today} categories={names} onOpen={setDrill} />
           </section>
-          <section className="flex flex-col gap-2 md:gap-3">
-            <Heading title="Accounts" note={isCurrent ? 'today' : `end of ${monthShort(to)}`} to="/accounts" link="All accounts" />
-            <Balances accounts={accounts.data} balances={balances.data.accounts} />
-          </section>
+          <div className="flex flex-col gap-4">
+            <section className="flex flex-col gap-2 md:gap-3">
+              <Heading title="Accounts" note={isCurrent ? 'today' : `end of ${monthShort(to)}`} to="/accounts" link="All accounts" />
+              <Balances accounts={accounts.data} balances={balances.data.accounts} />
+            </section>
+            <RecurringCard />
+          </div>
         </div>
         {desktop && (
           <DrillDown drill={drill} onClose={() => setDrill(null)} month={month} from={from} to={to} today={today} summary={summary.data} categories={names} />

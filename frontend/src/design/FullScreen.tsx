@@ -11,7 +11,7 @@ type FullScreenProps = {
   children: ReactNode
 }
 
-/** Phone: a screen over the whole page, such as editing a transaction; Cancel on the left, its action on the right, and only the body scrolls; toasts wait for the page, so none covers Save */
+/** Phone: a screen over the whole page, such as editing a transaction, and a window in the middle on desktop; Cancel on the left, its action on the right, and only the body scrolls; toasts wait for the page, so none covers Save */
 export function FullScreen({ open, title, onCancel, action, children }: FullScreenProps) {
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
@@ -34,7 +34,7 @@ export function FullScreen({ open, title, onCancel, action, children }: FullScre
       tabIndex={-1}
       // React passes a nested dialog's close up the tree, so only this dialog's own close counts
       onClose={(e) => e.target === e.currentTarget && onCancel()}
-      className="m-0 h-dvh max-h-none w-full max-w-none flex-col bg-surface text-text outline-none open:flex"
+      className="m-0 h-dvh max-h-none w-full max-w-none flex-col bg-surface text-text outline-none open:flex md:m-auto md:h-auto md:max-h-[85dvh] md:w-120 md:rounded-lg md:shadow-popover"
     >
       <header className="flex h-header shrink-0 items-center gap-2 border-b border-border px-1">
         <span className="flex flex-1">

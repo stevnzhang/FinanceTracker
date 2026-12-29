@@ -11,6 +11,7 @@ import { SettingsPage } from './features/settings/SettingsPage'
 import { AccountsPage } from './features/accounts/AccountsPage'
 import { HomePage } from './features/home/HomePage'
 import { InboxPage } from './features/inbox/InboxPage'
+import { RecurringPage } from './features/recurring/RecurringPage'
 import { ReviewPage } from './features/review/ReviewPage'
 import { TransactionsPage } from './features/transactions/TransactionsPage'
 import { ToastProvider } from './design/Toast'
@@ -30,6 +31,7 @@ createRoot(document.getElementById('root')!).render(
               <Route path="transactions" element={<TransactionsPage />} />
               <Route path="inbox" element={<InboxPage />} />
               <Route path="review" element={<ReviewPage />} />
+              <Route path="recurring" element={<RecurringPage />} />
               <Route path="accounts" element={<AccountsPage />} />
               <Route path="accounts/:accountId" element={<AccountsPage />} />
               <Route path="settings" element={<SettingsPage />} />

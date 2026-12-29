@@ -72,7 +72,7 @@ async function startApi(port) {
     ...process.env,
     ASPNETCORE_ENVIRONMENT: 'Development',
     ASPNETCORE_WEBROOT: path.join(root, 'frontend/dist'),
-    ConnectionStrings__Default: `Host=localhost;Port=5433;Database=${dbName};Username=financetracker;Password=${dbPassword()}`,
+    ConnectionStrings__Default: `Host=127.0.0.1;Port=5433;Database=${dbName};Username=financetracker;Password=${dbPassword()}`,
     DataProtection__KeysPath: path.join(work, 'keys'),
   };
   // Starting once applies the migrations; the password command needs the tables
@@ -185,6 +185,17 @@ async function seed(base) {
     await history(visa, past(back, 17), p.clothing, c.shopping, -(140 - back * 12.5));
     await history(visa, past(back, 26), p.ramen, c.travel, -(30 + (back % 3) * 60));
   }
+  // Repeating charges up to today for Recurring, some due soon: a subscription, a utility bill that varies, a weekly fee and two monthly transfers
+  const power = await payee('City Power', c.rent), gym = await payee('Gym', c.subscriptions);
+  const soon = new Date(); soon.setDate(soon.getDate() + 3);
+  for (let back = 6; back >= 0; back--) {
+    const on = date => past(back, Math.min(date, 28));
+    if (on(12) <= daysAgo(0)) await history(visa, on(12), p.netflix, c.subscriptions, -15.49);
+    if (on(soon.getDate()) <= daysAgo(0)) await history(checking, on(soon.getDate()), power, c.rent, -(60 + (back % 3) * 17.35));
+    for (const [to, date, amount] of [[savings, 15, 400], [visa, 22, 250]])
+      if (on(date) <= daysAgo(0)) await api('POST', '/transfers', { id: randomUUID(), fromAccountId: checking, toAccountId: to, date: on(date), amount, notes: null });
+  }
+  for (let week = 4; week >= 0; week--) await history(checking, daysAgo(week * 7 + 2), gym, c.subscriptions, -12);
   // Limits to see Home's three states: over, left and nothing spent yet
   for (const [id, amount] of [[c.restaurants, 100], [c.shopping, 200], [c.groceries, 300]]) await api('PUT', `/budgets/${id}`, { amount });
   const transfer = (from, to, date, amount) => api('POST', '/transfers', { id: randomUUID(), fromAccountId: from, toAccountId: to, date: day(date), amount, notes: null });

@@ -76,7 +76,7 @@ Run these from the repo folder:
 4. **Set the password:** `docker compose exec app reset-password`
 5. **Development connection** (once, so `dotnet run` finds the test database; the password is `POSTGRES_PASSWORD` from `.env`, stored outside the repo):
    ```powershell
-   dotnet user-secrets set "ConnectionStrings:Default" "Host=localhost;Port=5433;Database=financetracker;Username=financetracker;Password=<POSTGRES_PASSWORD>" --project backend/src/FinanceTracker.Api
+   dotnet user-secrets set "ConnectionStrings:Default" "Host=127.0.0.1;Port=5433;Database=financetracker;Username=financetracker;Password=<POSTGRES_PASSWORD>" --project backend/src/FinanceTracker.Api
    ```
 6. **Bank sync (optional):** to try it with Plaid's test bank, put the client id and Sandbox secret from https://dashboard.plaid.com/developers/keys into `.env` as `PLAID_CLIENT_ID` and `PLAID_SECRET`, then run step 3 again. For `dotnet run`, set them once:
    ```powershell

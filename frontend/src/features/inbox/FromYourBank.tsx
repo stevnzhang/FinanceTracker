@@ -11,14 +11,13 @@ export function FromYourBank({ transactionId, framed }: { transactionId: string;
 
   const waiting = record.data.status === 'Waiting'
   const imported = record.data.importedAt ? shortDay(todayIn(timeZone, new Date(record.data.importedAt)), today) : ''
+  const heading = waiting ? 'Added by you' : 'From your bank'
   const text = (
-    <section aria-label="From your bank" className="flex flex-col gap-1 text-label">
-      <h3 className="font-semibold">{waiting ? 'Waiting for your bank' : 'From your bank'}</h3>
-      {!waiting && (
-        <span className="text-text-muted">
-          {record.data.description} · imported {imported}
-        </span>
-      )}
+    <section aria-label={heading} className="flex flex-col gap-1 text-label">
+      <h3 className="font-semibold">{heading}</h3>
+      <span className="text-text-muted">
+        {waiting ? "No matching bank transaction yet. When the bank's copy arrives, it merges with this one." : `${record.data.description} · imported ${imported}`}
+      </span>
     </section>
   )
   if (framed === 'panel') return <div className="border-t border-divider pt-3.5">{text}</div>

@@ -761,6 +761,65 @@ namespace FinanceTracker.Api.Platform.Database.Migrations
                         });
                 });
 
+            modelBuilder.Entity("FinanceTracker.Api.Modules.Recurring.Domain.RecurringSetting", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal?>("Amount")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)");
+
+                    b.Property<Guid?>("CategoryId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Frequency")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<bool>("Hidden")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<DateOnly?>("NextDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("NextDateAfter")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Type")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Key")
+                        .IsUnique()
+                        .HasFilter("\"DeletedAt\" IS NULL");
+
+                    b.ToTable("RecurringSettings", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_RecurringSettings_Amount", "\"Amount\" > 0 AND \"Amount\" = round(\"Amount\", 2)");
+
+                            t.HasCheckConstraint("CK_RecurringSettings_Frequency", "\"Frequency\" IS NULL OR \"Frequency\" IN ('Weekly', 'Biweekly', 'Monthly', 'Quarterly', 'Yearly')");
+
+                            t.HasCheckConstraint("CK_RecurringSettings_Type", "\"Type\" IS NULL OR \"Type\" IN ('Bill', 'Income', 'CardPayment', 'Transfer')");
+                        });
+                });
+
             modelBuilder.Entity("FinanceTracker.Api.Platform.Auth.Owner", b =>
                 {
                     b.Property<int>("Id")

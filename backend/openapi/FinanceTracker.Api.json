@@ -3774,6 +3774,342 @@
           }
         }
       }
+    },
+    "/api/recurring": {
+      "get": {
+        "tags": [
+          "Recurring"
+        ],
+        "operationId": "ListRecurring",
+        "parameters": [
+          {
+            "name": "today",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecurringResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/recurring/calendar": {
+      "get": {
+        "tags": [
+          "Recurring"
+        ],
+        "operationId": "GetRecurringCalendar",
+        "parameters": [
+          {
+            "name": "month",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "today",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CalendarEntry"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/recurring/{key}/history": {
+      "get": {
+        "tags": [
+          "Recurring"
+        ],
+        "operationId": "GetRecurringHistory",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "today",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecurringHistory"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/recurring/{key}": {
+      "put": {
+        "tags": [
+          "Recurring"
+        ],
+        "operationId": "EditRecurring",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "today",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditRecurringRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/recurring/{key}/activate": {
+      "post": {
+        "tags": [
+          "Recurring"
+        ],
+        "operationId": "ActivateRecurring",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "today",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/recurring/{key}/hide": {
+      "post": {
+        "tags": [
+          "Recurring"
+        ],
+        "operationId": "HideRecurring",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "today",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/recurring/{key}/restore": {
+      "post": {
+        "tags": [
+          "Recurring"
+        ],
+        "operationId": "RestoreRecurring",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "today",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -4276,6 +4612,31 @@
           }
         }
       },
+      "CalendarEntry": {
+        "required": [
+          "date",
+          "key",
+          "amount",
+          "paid"
+        ],
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "key": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number",
+            "format": "double"
+          },
+          "paid": {
+            "type": "boolean"
+          }
+        }
+      },
       "CategoryAmount": {
         "required": [
           "categoryId",
@@ -4768,6 +5129,59 @@
           }
         }
       },
+      "EditRecurringRequest": {
+        "required": [
+          "type",
+          "categoryId",
+          "frequency",
+          "amount",
+          "nextDate"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RecurringType"
+              }
+            ]
+          },
+          "categoryId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "frequency": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RecurringFrequency"
+              }
+            ]
+          },
+          "amount": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "nextDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          }
+        }
+      },
       "ExistingTransaction": {
         "required": [
           "payeeName",
@@ -4814,6 +5228,26 @@
         "properties": {
           "status": {
             "type": "string"
+          }
+        }
+      },
+      "HiddenItem": {
+        "required": [
+          "key",
+          "name",
+          "accountId"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "accountId": {
+            "type": "string",
+            "format": "uuid"
           }
         }
       },
@@ -6094,6 +6528,220 @@
           }
         }
       },
+      "RecurringCharge": {
+        "required": [
+          "transactionId",
+          "date",
+          "amount",
+          "ignored"
+        ],
+        "type": "object",
+        "properties": {
+          "transactionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "amount": {
+            "type": "number",
+            "format": "double"
+          },
+          "ignored": {
+            "type": "boolean"
+          }
+        }
+      },
+      "RecurringFrequency": {
+        "enum": [
+          "Weekly",
+          "Biweekly",
+          "Monthly",
+          "Quarterly",
+          "Yearly"
+        ]
+      },
+      "RecurringHistory": {
+        "required": [
+          "estimated",
+          "months",
+          "total",
+          "over",
+          "charges"
+        ],
+        "type": "object",
+        "properties": {
+          "estimated": {
+            "type": "boolean"
+          },
+          "months": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecurringMonth"
+            }
+          },
+          "total": {
+            "type": "number",
+            "format": "double"
+          },
+          "over": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "charges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecurringCharge"
+            }
+          }
+        }
+      },
+      "RecurringItem": {
+        "required": [
+          "key",
+          "name",
+          "accountId",
+          "payeeId",
+          "transferAccountId",
+          "categoryId",
+          "type",
+          "frequency",
+          "amount",
+          "lastDate",
+          "nextDate",
+          "inactive",
+          "yearly"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "accountId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "payeeId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "transferAccountId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "categoryId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "type": {
+            "$ref": "#/components/schemas/RecurringType"
+          },
+          "frequency": {
+            "$ref": "#/components/schemas/RecurringFrequency"
+          },
+          "amount": {
+            "type": "number",
+            "format": "double"
+          },
+          "lastDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "nextDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "inactive": {
+            "type": "boolean"
+          },
+          "yearly": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "RecurringMonth": {
+        "required": [
+          "month",
+          "amount"
+        ],
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": "string",
+            "format": "date"
+          },
+          "amount": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "RecurringResponse": {
+        "required": [
+          "items",
+          "days",
+          "nextSevenDays",
+          "later",
+          "totals",
+          "hidden"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecurringItem"
+            }
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UpcomingDay"
+            }
+          },
+          "nextSevenDays": {
+            "$ref": "#/components/schemas/UpcomingSection"
+          },
+          "later": {
+            "$ref": "#/components/schemas/UpcomingSection"
+          },
+          "totals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TypeTotal"
+            }
+          },
+          "hidden": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HiddenItem"
+            }
+          }
+        }
+      },
+      "RecurringType": {
+        "enum": [
+          "Bill",
+          "Income",
+          "CardPayment",
+          "Transfer"
+        ]
+      },
       "RemoveResponse": {
         "required": [
           "removedAt"
@@ -6555,6 +7203,22 @@
           }
         }
       },
+      "TypeTotal": {
+        "required": [
+          "type",
+          "yearly"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "$ref": "#/components/schemas/RecurringType"
+          },
+          "yearly": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
       "UndoConfirmRequest": {
         "required": [
           "transactionIds",
@@ -6597,6 +7261,65 @@
             ],
             "items": {
               "$ref": "#/components/schemas/ConfirmedTransferDto"
+            }
+          }
+        }
+      },
+      "UpcomingDay": {
+        "required": [
+          "date",
+          "keys"
+        ],
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "keys": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "UpcomingEntry": {
+        "required": [
+          "key",
+          "date"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
+      "UpcomingSection": {
+        "required": [
+          "count",
+          "total",
+          "entries"
+        ],
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "total": {
+            "type": "number",
+            "format": "double"
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UpcomingEntry"
             }
           }
         }
@@ -6943,6 +7666,9 @@
     },
     {
       "name": "Budgets"
+    },
+    {
+      "name": "Recurring"
     }
   ]
 }

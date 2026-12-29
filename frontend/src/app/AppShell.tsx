@@ -76,6 +76,10 @@ function Sidebar() {
           {p.path === INBOX && waiting > 0 && <span className={NAV_BADGE + (collapsed ? ' absolute top-0.5 right-1' : '')}>{countText(waiting)}</span>}
         </NavLink>
       ))}
+      <NavLink to="/recurring" aria-label="Recurring" data-tooltip={collapsed ? 'Recurring' : undefined} className={item}>
+        <Icon name="calendar" />
+        {!collapsed && <span>Recurring</span>}
+      </NavLink>
       <div className="flex-1" />
       <NavLink to={SETTINGS.path} aria-label={SETTINGS.label} data-tooltip={collapsed ? SETTINGS.label : undefined} className={item}>
         <Icon name={SETTINGS.icon} />

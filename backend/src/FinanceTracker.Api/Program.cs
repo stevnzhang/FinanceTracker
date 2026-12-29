@@ -2,6 +2,7 @@ using FinanceTracker.Api.Modules.Budgets;
 using FinanceTracker.Api.Modules.Ingestion;
 using FinanceTracker.Api.Modules.Ledger;
 using FinanceTracker.Api.Modules.Ledger.Public;
+using FinanceTracker.Api.Modules.Recurring;
 using FinanceTracker.Api.Modules.Reporting;
 using FinanceTracker.Api.Platform.Auth;
 using FinanceTracker.Api.Platform.Backups;
@@ -73,6 +74,7 @@ app.MapLedgerEndpoints();
 app.MapIngestionEndpoints();
 app.MapReportingEndpoints();
 app.MapBudgetsEndpoints();
+app.MapRecurringEndpoints();
 app.MapFrontend();
 
 app.Run();

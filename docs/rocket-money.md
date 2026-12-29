@@ -36,12 +36,12 @@ Premium can rearrange the Dashboard [HC 2677184]. A Watchlist of categories, mer
 
 **Spending** [mock]: Week, Month, Quarter or Year; income, total spend and net income; budget; breakdown by category or tag with an "include bills" switch; Non-spending (Ignored, Transfers); frequent merchants; largest purchases; what needs a category.
 
-**Recurring:** All (alphabetical by default), Upcoming, Calendar and an Inactive list [HC 3117398].
+**Recurring:** All (alphabetical by default), Upcoming, Calendar and an Inactive list [HC 3117398]. The phone app [the owner, 2026-12-28]: tabs Upcoming and All only; Upcoming starts with this week over the next, Sunday to Saturday, with a dot on a day with something and a $ on a payday, and tapping it opens a month calendar; All sorts by type, account, amount, due date, frequency or name. Inactive items are behind a button, a new screen on the phone and "Show N inactive" at the foot of the website's page, where one can be marked active. An item opens its own screen [the owner, 2026-12-28]: ⋯ and ✕, icon, type, name, "Coming up in 12 days for … (estimated)" or "Expected 3 days ago for …", View Card Activity on a card payment (the card's balance over 1M to 1Y, credit utilization, recent transactions, details and connection status), "You've earned … over 1 month", a bar per month with its amount that scrolls sideways, then every transaction (payee over date, left of the amount a calendar with refresh arrows on every row, extra paychecks in a month included, then a crossed-out circle on card payments, which it ignores), each opening the usual edit screen.
 
 **Net Worth:** Summary, Assets and Debt, with a chart over 1M, 3M, 6M or 1Y [mock; time frames also HC 5350283].
 
 **Its website** [site app, seen 2026-12-27 with the owner signed in; nothing personal kept]:
-- **Recurring:** tabs Upcoming, All Recurring, Calendar. Upcoming has a 14-day strip, then Next 7 days and Coming later, each with a count and total. All is grouped by type with a yearly total, search, sort and Show inactive. Calendar is a Sunday-first month with paid ticks. An item's menu: View history, Edit details (type, category, frequency, next amount, next date), Remove from list. Paychecks are listed too.
+- **Recurring:** tabs Upcoming, All Recurring, Calendar. Upcoming has a 14-day strip with a small card under each day (icon and exact amount, pay and card payments too), then Next 7 days and Coming later, each with a count and total. All is grouped by type with a yearly total, search, sort and Show inactive. Calendar is a Sunday-first month with paid ticks. An item's menu: View history, Edit details (type, category, frequency, next amount, next date), Remove from list. Paychecks are listed too.
 - **Rules:** name contains a keyword, amount, account, date after; at least one past match is needed. Then change category, rename, assign to bill, ignore or tax deductible. "These will apply to N transactions": past ones change.
 - **Transactions:** rows have note and ignore buttons, and an ignored amount is grey. Details: date, name, amount, category, note, history, Tax deductible, Ignore, Split, Add rule.
 - **Spending:** Last month, This month, Custom; six months of income and spending bars; Include bills; a donut; categories with share, change and amount; Non-spending; needs categorization; a summary (income, bills, spending, saved); three largest purchases.
@@ -153,7 +153,7 @@ Canceling subscriptions, bill negotiation, its savings accounts, credit score, t
 | Budgets | From income, with bills and Everything Else | A limit per category (R45) | Decided: copy (D306) |
 | Default categories | Fixed | All editable | Decided: keep ours |
 | Safe to spend | Yes | None | Open |
-| Recurring | Detected | None (F-RCR-01, F-RCR-02) | Decided: copy (D309) |
+| Recurring | Detected | Detected from your transactions (R70–R73); no adding by hand, alerts or cancelling; a card payment shows the last amount, and the next date keeps the usual day of the month | Decided: copy (D309); built |
 | Net worth | Switches for checking and home | Every account counts (R35) | Open |
 
 ## Still unknown: check on the phone

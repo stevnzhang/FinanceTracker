@@ -13,6 +13,16 @@ export function addDays(day: string, days: number): string {
   return date.toISOString().slice(0, 10)
 }
 
+/** How many days the second day is after the first, negative when it is before */
+export function daysBetween(from: string, to: string): number {
+  return (asUtc(to).getTime() - asUtc(from).getTime()) / 86_400_000
+}
+
+/** The Sunday a day's week starts on */
+export function weekStart(day: string): string {
+  return addDays(day, -asUtc(day).getUTCDay())
+}
+
 /** Day header: "Monday, Jan 25", or "Mon, Jan 25" when short; the year is added when it isn't this year */
 export function dayHeader(day: string, today: string, { short = false } = {}): string {
   return format(day, { weekday: short ? 'short' : 'long', month: 'short', day: 'numeric', ...yearIfOther(day, today) })

@@ -22,6 +22,7 @@ Open only the sections a task needs: Grep the heading or sentence; doc lines are
 
 ## My preferences
 - Few, consolidated docs (D38).
+- Unsure how a screen should look or behave: follow Rocket Money, in `docs/rocket-money.md` first (L13).
 - Borrow established practice from Actual, YNAB, Monarch and Copilot; the old Google Sheet is only a record of what I used before (D19, D40).
 - Ease of use wins over tidy looks: fewer taps, the main action in reach without scrolling, nothing moving under the thumb (D140).
 - Terse screen text: no lines repeating what the screen shows, no reassurance; a report worth giving is a glanceable list (D181).
@@ -59,6 +60,7 @@ Open only the sections a task needs: Grep the heading or sentence; doc lines are
 - iPhone Safari 18 doesn't stretch items inside a `<button>` flex column: give them `w-full`. `ui-check.mjs` runs Chrome and won't show it (L09).
 - A swiped card needs `touch-none`: with `touch-pan-y`, iPhone takes a slightly slanted swipe as a scroll and cancels it (L11).
 - A `FinanceTracker.Api` process you didn't start can lock `backend/src/FinanceTracker.Api/bin/`: ask me to close it; never build elsewhere (`--artifacts-path` breaks `ModuleBoundaryTests`) (L07).
+- Connect to a database port on this PC as `127.0.0.1`, never `localhost`: Docker listens on IPv4 only, and Windows spends 2 s on IPv6 for each new connection, so pages stall now and then (L14).
 - API tests use the real clock, and test-ledger dates (2027) are in the future: build "today"-sensitive tests from `TimeProvider.System.GetLocalNow()` (L08).
 - `.gitignore` matching is case-insensitive on Windows (`backups/` once hid `Platform/Backups/`); after adding a folder, check `git status --untracked-files=all` lists its files (L04).
 

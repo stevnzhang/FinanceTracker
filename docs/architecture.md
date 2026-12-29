@@ -32,7 +32,7 @@ iPhone / laptop ──(Tailscale, HTTPS)──► Windows PC
 | **Ledger** | Accounts, transactions, lines, categories, payees, rules, change log | v1 |
 | **Ingestion** | Source adapters (manual, CSV; later bank sync), normalize, dedupe, merge, Review inbox | v1 |
 | **Reporting** | Read-only queries: dashboard totals, breakdowns, balances | v1 |
-| Recurring | Schedules and matching | v1.x |
+| Recurring | Detected recurring charges and what you changed about them | v1.x, built |
 | Budgets | Category limits | v1.x, limits built |
 | Net worth, Investments | Balance snapshots, holdings | Future |
 
@@ -58,6 +58,7 @@ Code is grouped by **what the user does**, not by layer: one feature = one folde
 | Inbox: suggestions, confirm, duplicates, merges, transfers | `Modules/Ingestion/Features/Inbox` (`MergeFinder`, `WaitingAgain`, `InboxEndpoints.*.cs` parts); `Domain/Matching.cs`, `MergeMatching.cs`; Ledger side `Public/LedgerInbox.cs` and its `LedgerInbox.*.cs` parts, `LedgerMerges.cs` | `features/inbox` (`InboxDesktop`, `InboxPhone`, `ReviewSheet`, `SwipeRow`, `inboxRows`) | `Ingestion/InboxTests`, `MatchingTests`, `MergeTests`, `TransferImportTests`; `Ledger/LedgerInboxTests`, `TransactionMergeTests`, `TransferConfirmDomainTests` |
 | Reports: summary, balances, net worth, usual | `Modules/Reporting/Features/PeriodSummary`, `AccountBalances`, `MonthTrend`; usual in `Modules/Reporting/Domain`; the view in `Modules/Ledger/Public/LedgerReportLines.cs` | `features/home` (`HomePage`, `SpendingChart`, `CategorySpending`, `DrillDown`) | `Reporting/ReportTests`, `MonthTrendTests`, `TestLedgerTests` (the test ledger) |
 | Monthly limits (R45) | `Modules/Budgets/Features/CategoryLimits`; `Domain/CategoryLimit.cs`; Ledger side `Public/LedgerCategories.cs` | `features/budgets/useLimits`; shown in `features/home/CategorySpending`, set in `features/settings` | `Budgets/BudgetTests` |
+| Recurring (R70–R73) | `Modules/Recurring` (`Domain/RecurringSchedule`, `Features/Items`); Ledger side `Public/LedgerNames.cs` | `features/recurring`; `design/DayStrip`, `DueCard`, `WeekStrip`, `MonthBars`, `MonthGrid` | `Recurring/` |
 | Sign-in | `Platform/Auth` | `features/auth` | `Platform/SignInTests` |
 | Backups, restore | `Platform/Backups` | `features/settings/DataSection` | `Platform/BackupTests` |
 | Export | `Platform/Export` | `features/settings/DataSection` | `Platform/ExportTests` |
@@ -104,7 +105,7 @@ A new source, such as another bank's CSV or a bank-sync provider, is **one new a
 - **Provisional entries:** a transaction carries `FromBank`, set when it came from a file or a bank record merged into it. Your own live entries without it (opening balances aside) are provisional (R22).
 - **Finding matches:** Ingestion's `MergeFinder` asks `Modules/Ledger/Public/LedgerMerges` for provisional entries once per account, only between the rows' earliest and latest dates ±5 days, and `MergeMatching` picks exact matches, or a same-payee tip when there are none.
 - **Merging:** an import row with one match that no other row claims merges during the import; the rest are offered in the Inbox's Possible duplicates when it loads. The record keeps the entry's previous date and amount, so undoing the import, or the merge, puts them back.
-- **Waiting for your bank:** `/api/transactions/{id}/bank-record` answers FromBank, Waiting (provisional, in an account with imports) or 404.
+- **Added by you, no bank match yet:** `/api/transactions/{id}/bank-record` answers FromBank, Waiting (provisional, in an account with imports) or 404.
 
 **What exists now (transfers, step 4):**
 - **Confirming as a transfer:** a confirm line carries a category or a transfer account. `LedgerInbox` turns the import into a transfer leg and, for an account tracked by transactions, links a waiting import there with the opposite amount within ±5 days or creates that side as a provisional entry, which the other account's import merges into through step 3.

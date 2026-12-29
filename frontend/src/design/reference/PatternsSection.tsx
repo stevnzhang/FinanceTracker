@@ -9,16 +9,27 @@ import { AmountInput } from '../AmountInput'
 import { Button } from '../Button'
 import { CategoryIcon } from '../CategoryIcon'
 import { Checkbox } from '../Checkbox'
-import { addDays, dayHeader, shortDay } from '../dates'
+import { addDays, addMonths, dayHeader, shortDay } from '../dates'
+import { DayStrip } from '../DayStrip'
+import { DueCard } from '../DueCard'
+import { WeekStrip } from '../WeekStrip'
 import { DropSlot } from '../DropSlot'
 import { Icon } from '../Icon'
 import { Field, Input } from '../Input'
 import { DROPDOWN_BUTTON, DROPDOWN_BUTTON_QUIET } from '../Menu'
 import { Money } from '../Money'
+import { MonthBars } from '../MonthBars'
+import { MonthGrid } from '../MonthGrid'
 import { BANK_NAME_CHIP, DAY_HEADER, DROP_ZONE, FORM_ROW, FORM_ROW_LABEL, FORM_ROWS, KEY_CHIP, LIST_CARD, NAV_BADGE, SETTINGS_ROW, TAG_DASHED, TAG_WARNING } from '../patterns'
 import { SwipeRow } from '../SwipeRow'
 import { Section, Labelled } from './parts'
-import { useState } from 'react'
+import { useState, type ComponentProps } from 'react'
+
+const DUE: Record<number, Omit<ComponentProps<typeof DueCard>, 'onClick'>> = {
+  1: { name: 'Paycheck', icon: 'dollar', kind: 'income', amount: 3000 },
+  4: { name: 'Rent', icon: 'rent', kind: 'expense', amount: -1800 },
+  9: { name: 'Visa', icon: 'card', kind: 'transfer', amount: -200 },
+}
 
 export function PatternsSection() {
   const [saving, setSaving] = useState(true)
@@ -299,6 +310,29 @@ function TransactionListDemo() {
             ))}
           </div>
         </div>
+      </Labelled>
+      <Labelled label="Day strip (Recurring, desktop) · one row from today, as many days as fit, a DueCard for each thing expected" stretch>
+        <DayStrip today={today} days={Array.from({ length: 28 }, (_, i) => ({ date: addDays(today, i), due: DUE[i] && <DueCard {...DUE[i]} onClick={() => {}} /> }))} />
+      </Labelled>
+      <Labelled label="Week strip (Recurring, phone) · this week over the next, a dot where something is due and a $ on a payday; the card opens the calendar" stretch>
+        <div className={LIST_CARD + ' px-2 py-3'}>
+          <WeekStrip
+            today={today}
+            marks={
+              new Map([
+                [addDays(today, 1), { due: true, payday: false }],
+                [addDays(today, 4), { due: false, payday: true }],
+                [addDays(today, 6), { due: true, payday: true }],
+              ])
+            }
+          />
+        </div>
+      </Labelled>
+      <Labelled label="Month bars (a recurring item) · the last 12 months, each amount over its bar; scrolls sideways, starting at the newest" stretch>
+        <MonthBars label="By month" months={Array.from({ length: 12 }, (_, i) => ({ month: addMonths(today, i - 11), amount: [0, 0, 60, 60, 60, 72.5, 60, 0, 60, 60, 85, 60][i] }))} />
+      </Labelled>
+      <Labelled label="Month grid (Recurring calendar) · Sunday first; paid ticked, expected muted; a tap picks a day" stretch>
+        <MonthGrid month={today.slice(0, 7)} today={today} marks={new Map([[today, [{ label: 'Landlord', paid: true }, { label: 'Netflix', paid: false }]]])} selected={null} onSelect={() => {}} />
       </Labelled>
       <Labelled label="Moving a row · desktop picks it up by the grip handle (shown on hover or focus), phones by pressing and holding; the row lifts (shadow-lifted) and DropSlot shows where it will land, even on another day" stretch>
         <div className="flex flex-col gap-3">

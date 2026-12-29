@@ -65,8 +65,8 @@ MoSCoW applies to the **budgeting release**. Every feature has a stable ID; test
 | ID | Feature |
 |---|---|
 | F-ACC-02 | Savings account on Accounts: its own balance, CSV import, "counts as saving" on by default; one tracked by its balance starts with **Track transactions** (R44, D260). **First thing after v1** (D91) |
-| F-RCR-01 | Recurring transactions and transfers: schedules (rent, paycheck, savings transfer, subscriptions), upcoming list, auto-match when the real transaction arrives |
-| F-RCR-02 | Recurring and subscription detection: suggests schedules from history |
+| F-RCR-01 | Recurring charges and transfers: Upcoming, All and Calendar; type, category, frequency, next amount and date editable (R71, R72). Built. Not built: adding by hand, alerts |
+| F-RCR-02 | Recurring and subscription detection from history (R70): listed at once, Not recurring removes one. Built |
 | F-BUD-01 | Monthly category budgets: a limit per category, spent vs. remaining on the dashboard (R45, D265) |
 | F-CMP-01 | Spending compared with your own average/median, not just last month |
 | F-TAG-01 | Tags across categories (e.g. "Japan trip 2027") |
@@ -141,6 +141,7 @@ Each screen has one job, a key figure and one primary action. Mockups are approv
 | **Transactions** | Find, inspect and edit any transaction | Total of the filtered list | Add transaction | "No transactions yet" + Add account, then Add transaction |
 | **Dashboard** | See how this period is going | **Flexible spending** for the period (total shown just below, D70) | Change period | "Nothing to show yet" + Add account, then Import CSV |
 | **Accounts** | See each account's balance and open its transactions | Balance per account | Import a statement (CSV) | "No accounts yet" + Add account |
+| **Recurring** | See what repeats and what is coming | Bills due in the next 7 days | Open an item | "Nothing recurring found yet" |
 | **Import** | Bring in a CSV safely | Rows to import / duplicates found | Import confirmed rows | Drop zone + supported formats |
 | **Settings** | Manage categories, payees, rules, export, backups | — | Context-dependent | Sensible default categories pre-loaded |
 | **Login** | Get in quickly on trusted devices | — | Sign in | — |
