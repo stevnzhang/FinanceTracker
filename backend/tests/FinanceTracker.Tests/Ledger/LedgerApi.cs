@@ -17,7 +17,7 @@ internal static class LedgerApi
 {
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
 
-    /// <summary>A name no other test uses, since every test shares one database</summary>
+    /// <summary>A name no other test uses, since the tests in a class share one database</summary>
     public static string Unique(string name) => $"{name} {Guid.NewGuid().ToString("N")[..8]}";
 
     public static readonly DateOnly OpeningDate = new(2026, 12, 31);
@@ -32,7 +32,7 @@ internal static class LedgerApi
     public static UpdateAccountRequest ToUpdate(this AccountResponse a) =>
         new(a.Name, a.Type, a.Class, a.Institution, a.CountsAsSaving, a.ManualOnly, a.TrackedBy, a.OpeningBalance, a.OpeningDate, a.LastFour);
 
-    /// <summary>The shared database's Misc category, for tests that don't care which category a transaction has</summary>
+    /// <summary>The Misc category, the same in every copied database, for tests that don't care which category a transaction has</summary>
     public static Guid MiscCategoryId { get; set; }
 
     public static CreateTransactionRequest NewTransaction(Guid accountId, decimal amount, Guid? categoryId = null, DateOnly? date = null) =>

@@ -81,8 +81,7 @@ public class BackupScheduleTests
 }
 
 /// <summary>Real backups and restores with pg_dump and pg_restore, which must be installed on this PC</summary>
-[Collection("Api")]
-public class BackupTests(ApiFixture fixture) : IDisposable
+public class BackupTests(ApiFixture fixture) : IClassFixture<ApiFixture>, IDisposable
 {
     private const string Passphrase = "test passphrase";
     private readonly string _folder = Directory.CreateTempSubdirectory("financetracker-backups-").FullName;

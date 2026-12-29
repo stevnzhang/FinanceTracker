@@ -47,8 +47,7 @@ public class UsualTests
 }
 
 /// <summary>Each test has a database of its own, since usual depends on when the whole ledger starts</summary>
-[Collection("Api")]
-public class MonthTrendTests(ApiFixture fixture)
+public class MonthTrendTests(ApiFixture fixture) : IClassFixture<ApiFixture>
 {
     private static DateOnly Day(int month, int day = 1) => new(2027, month, day);
 

@@ -12,8 +12,7 @@ using FinanceTracker.Tests.Reporting;
 namespace FinanceTracker.Tests.Ingestion;
 
 /// <summary>A savings account that was tracked by its balance starts being tracked by transactions; the database is shared, so each test has its own year</summary>
-[Collection("Api")]
-public class SavingsTrackingTests(ApiFixture fixture)
+public class SavingsTrackingTests(ApiFixture fixture) : IClassFixture<ApiFixture>
 {
     private const string Name = "bank.csv";
 

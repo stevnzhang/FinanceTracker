@@ -13,8 +13,7 @@ using FinanceTracker.Tests.Reporting;
 
 namespace FinanceTracker.Tests.Ingestion;
 
-[Collection("Api")]
-public class MergeTests(ApiFixture fixture)
+public class MergeTests(ApiFixture fixture) : IClassFixture<ApiFixture>
 {
     private const string Name = "bank.csv";
 

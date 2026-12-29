@@ -6,8 +6,7 @@ using FinanceTracker.Tests.Platform;
 
 namespace FinanceTracker.Tests.Ledger;
 
-[Collection("Api")]
-public class PayeeTests(ApiFixture fixture)
+public class PayeeTests(ApiFixture fixture) : IClassFixture<ApiFixture>
 {
     [Fact]
     public async Task R04_A_payee_carries_a_usual_category()

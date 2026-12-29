@@ -10,8 +10,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace FinanceTracker.Tests.Ledger;
 
-[Collection("Api")]
-public class LedgerImportsTests(ApiFixture fixture)
+public class LedgerImportsTests(ApiFixture fixture) : IClassFixture<ApiFixture>
 {
     private static ImportedLine Line(DateOnly date, decimal amount) => new(Guid.NewGuid(), date, amount);
 

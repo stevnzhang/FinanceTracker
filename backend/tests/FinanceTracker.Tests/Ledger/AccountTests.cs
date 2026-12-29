@@ -7,8 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace FinanceTracker.Tests.Ledger;
 
-[Collection("Api")]
-public class AccountTests(ApiFixture fixture)
+public class AccountTests(ApiFixture fixture) : IClassFixture<ApiFixture>
 {
     [Fact]
     public async Task Created_account_is_returned_and_listed()

@@ -7,8 +7,7 @@ using FinanceTracker.Tests.Platform;
 
 namespace FinanceTracker.Tests.Ledger;
 
-[Collection("Api")]
-public class RestoreTests(ApiFixture fixture)
+public class RestoreTests(ApiFixture fixture) : IClassFixture<ApiFixture>
 {
     [Fact]
     public async Task R38_Undoing_a_delete_brings_the_same_transaction_back_in_its_old_place()

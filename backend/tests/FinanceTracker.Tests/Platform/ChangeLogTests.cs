@@ -6,8 +6,7 @@ using Microsoft.EntityFrameworkCore;
 namespace FinanceTracker.Tests.Platform;
 
 /// <summary>Every edit is logged field by field, in the same transaction as the edit</summary>
-[Collection("Api")]
-public class ChangeLogTests(ApiFixture fixture)
+public class ChangeLogTests(ApiFixture fixture) : IClassFixture<ApiFixture>
 {
     [Fact]
     public async Task R19_Every_change_is_logged_with_its_old_and_new_value()

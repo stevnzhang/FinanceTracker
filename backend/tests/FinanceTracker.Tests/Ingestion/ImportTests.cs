@@ -11,8 +11,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace FinanceTracker.Tests.Ingestion;
 
-[Collection("Api")]
-public class ImportTests(ApiFixture fixture)
+public class ImportTests(ApiFixture fixture) : IClassFixture<ApiFixture>
 {
     private const string Name = "bank.csv";
 

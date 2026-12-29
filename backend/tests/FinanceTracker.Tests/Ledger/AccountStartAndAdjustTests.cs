@@ -7,8 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace FinanceTracker.Tests.Ledger;
 
-[Collection("Api")]
-public class AccountStartAndAdjustTests(ApiFixture fixture)
+public class AccountStartAndAdjustTests(ApiFixture fixture) : IClassFixture<ApiFixture>
 {
     private static readonly DateOnly Today = DateOnly.FromDateTime(TimeProvider.System.GetLocalNow().DateTime);
 

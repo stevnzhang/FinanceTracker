@@ -7,8 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace FinanceTracker.Tests.Budgets;
 
-[Collection("Api")]
-public class BudgetTests(ApiFixture fixture)
+public class BudgetTests(ApiFixture fixture) : IClassFixture<ApiFixture>
 {
     private static DateOnly Day(int month, int day = 1) => new(2027, month, day);
 

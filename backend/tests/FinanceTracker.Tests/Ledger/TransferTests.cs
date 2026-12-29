@@ -7,8 +7,7 @@ using FinanceTracker.Tests.Reporting;
 
 namespace FinanceTracker.Tests.Ledger;
 
-[Collection("Api")]
-public class TransferTests(ApiFixture fixture)
+public class TransferTests(ApiFixture fixture) : IClassFixture<ApiFixture>
 {
     [Fact]
     public async Task R11_An_ATM_withdrawal_moves_money_to_cash_which_may_go_below_zero()

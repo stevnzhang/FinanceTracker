@@ -9,8 +9,7 @@ using Microsoft.EntityFrameworkCore;
 namespace FinanceTracker.Tests.Ingestion;
 
 /// <summary>An archived account keeps its zero balance whatever is undone</summary>
-[Collection("Api")]
-public class ArchivedAccountTests(ApiFixture fixture)
+public class ArchivedAccountTests(ApiFixture fixture) : IClassFixture<ApiFixture>
 {
     private const string Name = "bank.csv";
     private static readonly DateOnly Day = new(2061, 3, 5);

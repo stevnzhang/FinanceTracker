@@ -14,8 +14,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace FinanceTracker.Tests.Ledger;
 
-[Collection("Api")]
-public class RuleTests(ApiFixture fixture)
+public class RuleTests(ApiFixture fixture) : IClassFixture<ApiFixture>
 {
     private static DateOnly Day(int day) => new(2027, 1, day);
 

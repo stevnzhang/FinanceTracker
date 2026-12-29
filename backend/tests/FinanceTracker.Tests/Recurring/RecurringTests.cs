@@ -13,8 +13,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace FinanceTracker.Tests.Recurring;
 
-[Collection("Api")]
-public class RecurringTests(ApiFixture fixture)
+public class RecurringTests(ApiFixture fixture) : IClassFixture<ApiFixture>
 {
     private static DateOnly Day(int month, int day = 1) => new(2027, month, day);
 

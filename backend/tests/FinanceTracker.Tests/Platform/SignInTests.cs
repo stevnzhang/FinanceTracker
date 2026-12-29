@@ -12,8 +12,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace FinanceTracker.Tests.Platform;
 
 /// <summary>Signing in and out, the wrong-password pause and the session cookie</summary>
-[Collection("Api")]
-public class SignInTests(ApiFixture fixture) : IAsyncLifetime
+public class SignInTests(ApiFixture fixture) : IClassFixture<ApiFixture>, IAsyncLifetime
 {
     private const string Password = "correct horse battery";
 

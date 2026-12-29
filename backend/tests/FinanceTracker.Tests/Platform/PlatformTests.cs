@@ -5,8 +5,7 @@ using Npgsql;
 
 namespace FinanceTracker.Tests.Platform;
 
-[Collection("Api")]
-public class PlatformTests(ApiFixture fixture)
+public class PlatformTests(ApiFixture fixture) : IClassFixture<ApiFixture>
 {
     [Fact]
     public async Task Health_is_ok_when_the_database_is_reachable()

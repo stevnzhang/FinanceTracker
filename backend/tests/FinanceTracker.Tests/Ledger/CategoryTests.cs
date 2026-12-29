@@ -5,8 +5,7 @@ using FinanceTracker.Tests.Platform;
 
 namespace FinanceTracker.Tests.Ledger;
 
-[Collection("Api")]
-public class CategoryTests(ApiFixture fixture)
+public class CategoryTests(ApiFixture fixture) : IClassFixture<ApiFixture>
 {
     [Fact]
     public async Task Starting_categories_are_preloaded_with_rent_and_subscriptions_fixed()

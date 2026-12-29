@@ -9,8 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace FinanceTracker.Tests.Ledger;
 
-[Collection("Api")]
-public class SearchTransactionsTests(ApiFixture fixture)
+public class SearchTransactionsTests(ApiFixture fixture) : IClassFixture<ApiFixture>
 {
     private static async Task<TransactionPage> SearchAsync(HttpClient api, string query) =>
         (await api.GetFromJsonAsync<TransactionPage>($"/api/transactions/search?{query}", LedgerApi.Json))!;

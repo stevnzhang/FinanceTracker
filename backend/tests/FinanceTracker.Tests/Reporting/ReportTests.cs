@@ -8,8 +8,7 @@ using Microsoft.EntityFrameworkCore;
 namespace FinanceTracker.Tests.Reporting;
 
 /// <summary>Each test reports on a year no other test writes to, since tests share one database</summary>
-[Collection("Api")]
-public class ReportTests(ApiFixture fixture)
+public class ReportTests(ApiFixture fixture) : IClassFixture<ApiFixture>
 {
     [Fact]
     public async Task R32_An_import_waiting_in_the_Inbox_counts_in_no_total()

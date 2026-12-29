@@ -6,8 +6,7 @@ using Microsoft.Extensions.Hosting;
 namespace FinanceTracker.Tests.Platform;
 
 /// <summary>Telling the other open pages that something changed</summary>
-[Collection("Api")]
-public class LiveUpdateTests(ApiFixture fixture)
+public class LiveUpdateTests(ApiFixture fixture) : IClassFixture<ApiFixture>
 {
     [Fact]
     public async Task A_save_reaches_the_other_open_pages_but_not_the_one_that_made_it()

@@ -7,8 +7,7 @@ using K = FinanceTracker.Api.Modules.Ledger.Features.TransactionHistory.HistoryC
 
 namespace FinanceTracker.Tests.Ledger;
 
-[Collection("Api")]
-public class TransactionHistoryTests(ApiFixture fixture)
+public class TransactionHistoryTests(ApiFixture fixture) : IClassFixture<ApiFixture>
 {
     [Fact]
     public async Task History_shows_a_split_being_made_changed_and_removed()

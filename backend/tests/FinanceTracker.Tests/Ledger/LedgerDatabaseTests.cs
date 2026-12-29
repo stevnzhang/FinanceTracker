@@ -4,8 +4,7 @@ using FinanceTracker.Tests.Platform;
 namespace FinanceTracker.Tests.Ledger;
 
 /// <summary>The database itself refuses money that doesn't add up, even when written around the app</summary>
-[Collection("Api")]
-public class LedgerDatabaseTests(ApiFixture fixture)
+public class LedgerDatabaseTests(ApiFixture fixture) : IClassFixture<ApiFixture>
 {
     [Fact]
     public async Task R02_The_database_refuses_lines_that_dont_add_up()

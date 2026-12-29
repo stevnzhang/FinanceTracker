@@ -23,13 +23,15 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace FinanceTracker.Tests.Ingestion;
 
-[Collection("Api")]
-public class BankConnectionTests(ApiFixture fixture)
+/// <summary>A pretend Plaid and the steps every bank test starts with; the tests are in several classes so they run in parallel</summary>
+public abstract class BankConnectionTestBase(ApiFixture fixture) : IClassFixture<ApiFixture>
 {
-    private const string Token = "access-sandbox-test-token";
+    protected ApiFixture Fixture { get; } = fixture;
+
+    protected const string Token = "access-sandbox-test-token";
 
     /// <summary>Answers as Plaid would with one checking account, and keeps what was sent</summary>
-    private sealed class FakePlaid : HttpMessageHandler
+    protected sealed class FakePlaid : HttpMessageHandler
     {
         public List<(string Path, string Body)> Calls { get; } = [];
         public HttpStatusCode Status { get; set; } = HttpStatusCode.OK;
@@ -77,9 +79,9 @@ public class BankConnectionTests(ApiFixture fixture)
         }
     }
 
-    private async Task<(WebApplicationFactory<Program> App, HttpClient Browser, string Database)> StartAsync(FakePlaid plaid, bool keys = true, string environment = "")
+    protected async Task<(WebApplicationFactory<Program> App, HttpClient Browser, string Database)> StartAsync(FakePlaid plaid, bool keys = true, string environment = "")
     {
-        var database = await fixture.CreateDatabaseAsync();
+        var database = await Fixture.CopyDatabaseAsync();
         var app = new WebApplicationFactory<Program>().WithWebHostBuilder(host =>
         {
             host.UseSetting("ConnectionStrings:Default", database);
@@ -89,13 +91,81 @@ public class BankConnectionTests(ApiFixture fixture)
             host.ConfigureTestServices(services =>
                 services.AddHttpClient<PlaidClient>().ConfigurePrimaryHttpMessageHandler(() => plaid));
         });
-        var browser = app.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
-        await using (var db = fixture.CreateDb(database))
-            await FinanceTracker.Api.Platform.Auth.PasswordReset.SetPasswordAsync(db, "test ledger password", TimeProvider.System);
-        (await browser.PostAsJsonAsync("/api/auth/sign-in", new { password = "test ledger password", keepSignedIn = false })).EnsureSuccessStatusCode();
-        return (app, browser, database);
+        return (app, Fixture.CreateSignedInBrowser(app), database);
     }
 
+    protected sealed record Setup(WebApplicationFactory<Program> App, HttpClient Browser, Guid AccountId, Guid BankAccountId, FakePlaid Plaid);
+
+    /// <summary>A connected bank whose account is matched with one of yours, after a first sync of the charges given</summary>
+    protected async Task<Setup> MatchedAsync(params object[] charges)
+    {
+        var plaid = new FakePlaid();
+        var (app, browser, _) = await StartAsync(plaid);
+        var account = await browser.CreateAccountAsync();
+        (await browser.PostAsJsonAsync("/api/bank-connections", new ConnectBankRequest("public-1", "Chase"))).EnsureSuccessStatusCode();
+        var bankAccount = (await ListAsync(browser)).Connections.Single().Accounts.Single().Id;
+        plaid.Next(charges);
+        (await browser.SendAsync(HttpMethod.Put, $"/api/bank-connections/accounts/{bankAccount}", new MatchBankAccountRequest(account.Id))).EnsureSuccessStatusCode();
+        return new(app, browser, account.Id, bankAccount, plaid);
+    }
+
+    protected static async Task SyncAsync(Setup s) => (await s.Browser.PostAsync("/api/bank-connections/sync", null)).EnsureSuccessStatusCode();
+
+    protected static async Task<BankConnectionsResponse> ListAsync(HttpClient browser) =>
+        (await browser.GetFromJsonAsync<BankConnectionsResponse>("/api/bank-connections", LedgerApi.Json))!;
+
+    protected static async Task<InboxResponse> WaitingAsync(Setup s) =>
+        (await s.Browser.GetFromJsonAsync<InboxResponse>("/api/inbox", LedgerApi.Json))!;
+
+    protected static async Task<BankInboxResponse> BankInboxAsync(Setup s) =>
+        (await s.Browser.GetFromJsonAsync<BankInboxResponse>("/api/bank-connections/inbox", LedgerApi.Json))!;
+
+    protected static async Task<List<InboxItem>> ItemsAsync(Setup s)
+    {
+        var inbox = await WaitingAsync(s);
+        return [.. inbox.NeedsYou, .. inbox.LooksRight];
+    }
+
+    protected static async Task ConfirmAsync(HttpClient browser, InboxItem item, Guid categoryId) =>
+        (await browser.PostAsJsonAsync("/api/inbox/confirm", new ConfirmRequest([new(item.TransactionId, item.PayeeName, categoryId)]))).EnsureSuccessStatusCode();
+
+    protected static object Checking(decimal balance, string mask = "4411") => new
+    {
+        account_id = "plaid-checking", name = "Total Checking", mask, type = "depository", subtype = "checking", balances = new { current = balance },
+    };
+
+    protected static async Task<decimal> BalanceAsync(HttpClient browser, Guid accountId) =>
+        (await browser.TransactionsAsync(accountId)).Sum(t => t.Amount);
+
+    protected static object Payment(string id, decimal amount, string date = "2027-01-05") =>
+        FakePlaid.Charge(id, amount, date, text: "CHASE CARD AUTOPAY", category: "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT");
+
+    protected static object OnCard(string id, decimal amount, string date = "2027-01-07", string? category = null) =>
+        FakePlaid.Charge(id, amount, date, text: "PAYMENT THANK YOU", category: category, account: "plaid-card");
+
+    /// <summary>A connected bank with a checking account and a card, after a first sync of the charges given</summary>
+    protected async Task<(Setup Setup, Guid CardId)> CheckingAndCardAsync(params object[] charges)
+    {
+        var plaid = new FakePlaid
+        {
+            Account = Checking(1000m),
+            SecondAccount = new { account_id = "plaid-card", name = "Freedom", mask = "9911", type = "credit", subtype = "credit card", balances = new { current = 0m } },
+        };
+        plaid.Next(charges);
+        var (app, browser, _) = await StartAsync(plaid);
+        (await browser.PostAsJsonAsync("/api/bank-connections", new ConnectBankRequest("public-1", "Chase"))).EnsureSuccessStatusCode();
+        var accounts = (await ListAsync(browser)).Connections.Single().Accounts;
+        var (checking, card) = (accounts.Single(a => a.Mask == "4411"), accounts.Single(a => a.Mask == "9911"));
+        return (new(app, browser, checking.AccountId!.Value, checking.Id, plaid), card.AccountId!.Value);
+    }
+
+    protected static async Task<HttpResponseMessage> DisconnectAsync(HttpClient browser) =>
+        await browser.DeleteAsync($"/api/bank-connections/{(await ListAsync(browser)).Connections.Single().Id}");
+}
+
+/// <summary>Connecting a bank and the Plaid settings</summary>
+public class BankConnectionTests(ApiFixture fixture) : BankConnectionTestBase(fixture)
+{
     [Theory]
     [InlineData("production", "https://production.plaid.com/link/token/create")]
     [InlineData("sandbox", "https://sandbox.plaid.com/link/token/create")]
@@ -162,7 +232,7 @@ public class BankConnectionTests(ApiFixture fixture)
         Assert.True(list!.Configured);
         Assert.Equal("First Platypus Bank", Assert.Single(list.Connections).InstitutionName);
 
-        await using var db = fixture.CreateDb(database);
+        await using var db = Fixture.CreateDb(database);
         var saved = await db.Set<FinanceTracker.Api.Modules.Ingestion.Domain.BankConnection>().SingleAsync();
         Assert.DoesNotContain(Token, saved.ProtectedAccessToken);
         Assert.DoesNotContain(await db.ChangeLog.ToListAsync(), e => e.Field == nameof(saved.ProtectedAccessToken));
@@ -181,7 +251,7 @@ public class BankConnectionTests(ApiFixture fixture)
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Contains("INVALID_API_KEYS", await response.Content.ReadAsStringAsync());
-        await using var db = fixture.CreateDb(database);
+        await using var db = Fixture.CreateDb(database);
         Assert.Empty(await db.Set<FinanceTracker.Api.Modules.Ingestion.Domain.BankConnection>().ToListAsync());
     }
 
@@ -199,50 +269,11 @@ public class BankConnectionTests(ApiFixture fixture)
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Empty(plaid.Calls);
     }
+}
 
-    private sealed record Setup(WebApplicationFactory<Program> App, HttpClient Browser, Guid AccountId, Guid BankAccountId, FakePlaid Plaid);
-
-    /// <summary>A connected bank whose account is matched with one of yours, after a first sync of the charges given</summary>
-    private async Task<Setup> MatchedAsync(params object[] charges)
-    {
-        var plaid = new FakePlaid();
-        var (app, browser, _) = await StartAsync(plaid);
-        var account = await browser.CreateAccountAsync();
-        (await browser.PostAsJsonAsync("/api/bank-connections", new ConnectBankRequest("public-1", "Chase"))).EnsureSuccessStatusCode();
-        var bankAccount = (await ListAsync(browser)).Connections.Single().Accounts.Single().Id;
-        plaid.Next(charges);
-        (await browser.SendAsync(HttpMethod.Put, $"/api/bank-connections/accounts/{bankAccount}", new MatchBankAccountRequest(account.Id))).EnsureSuccessStatusCode();
-        return new(app, browser, account.Id, bankAccount, plaid);
-    }
-
-    private static async Task SyncAsync(Setup s) => (await s.Browser.PostAsync("/api/bank-connections/sync", null)).EnsureSuccessStatusCode();
-
-    private static async Task<BankConnectionsResponse> ListAsync(HttpClient browser) =>
-        (await browser.GetFromJsonAsync<BankConnectionsResponse>("/api/bank-connections", LedgerApi.Json))!;
-
-    private static async Task<InboxResponse> WaitingAsync(Setup s) =>
-        (await s.Browser.GetFromJsonAsync<InboxResponse>("/api/inbox", LedgerApi.Json))!;
-
-    private static async Task<BankInboxResponse> BankInboxAsync(Setup s) =>
-        (await s.Browser.GetFromJsonAsync<BankInboxResponse>("/api/bank-connections/inbox", LedgerApi.Json))!;
-
-    private static async Task<List<InboxItem>> ItemsAsync(Setup s)
-    {
-        var inbox = await WaitingAsync(s);
-        return [.. inbox.NeedsYou, .. inbox.LooksRight];
-    }
-
-    private static async Task ConfirmAsync(HttpClient browser, InboxItem item, Guid categoryId) =>
-        (await browser.PostAsJsonAsync("/api/inbox/confirm", new ConfirmRequest([new(item.TransactionId, item.PayeeName, categoryId)]))).EnsureSuccessStatusCode();
-
-    private static object Checking(decimal balance, string mask = "4411") => new
-    {
-        account_id = "plaid-checking", name = "Total Checking", mask, type = "depository", subtype = "checking", balances = new { current = balance },
-    };
-
-    private static async Task<decimal> BalanceAsync(HttpClient browser, Guid accountId) =>
-        (await browser.TransactionsAsync(accountId)).Sum(t => t.Amount);
-
+/// <summary>Matching bank accounts, and which charges count at once or wait</summary>
+public class BankConnectionFilingTests(ApiFixture fixture) : BankConnectionTestBase(fixture)
+{
     [Fact]
     public async Task R50_a_new_bank_account_gets_one_that_agrees_with_the_bank()
     {
@@ -349,7 +380,11 @@ public class BankConnectionTests(ApiFixture fixture)
         Assert.Single((await WaitingAsync(s)).Merges);
         Assert.DoesNotContain(await s.Browser.TransactionsAsync(s.AccountId), t => t.BankName != null);
     }
+}
 
+/// <summary>Categories, payees, card payments and rules on arriving charges</summary>
+public class BankConnectionCategoryTests(ApiFixture fixture) : BankConnectionTestBase(fixture)
+{
     [Fact]
     public async Task R55_the_category_you_gave_a_payee_beats_the_banks()
     {
@@ -398,7 +433,7 @@ public class BankConnectionTests(ApiFixture fixture)
         Assert.Equal(expected, PlaidCategories.NameFor(detailed, "BLUE BOTTLE COFFEE"));
         // The shared database starts with the same categories a new one does, some of them archived
         if (expected is not null)
-            Assert.Contains(await (await fixture.CreateSignedInBrowserAsync()).CategoriesAsync(includeArchived: true), c => c.Name == expected);
+            Assert.Contains(await (await Fixture.CreateSignedInBrowserAsync()).CategoriesAsync(includeArchived: true), c => c.Name == expected);
     }
 
     [Fact]
@@ -447,28 +482,6 @@ public class BankConnectionTests(ApiFixture fixture)
         Assert.Empty(await ItemsAsync(s));
         Assert.Equal(card.Id, (await s.Browser.TransactionsAsync(s.AccountId)).Single(t => t.Amount == -60m).TransferAccountId);
         Assert.Contains(await s.Browser.TransactionsAsync(card.Id), t => t.Amount == 60m);
-    }
-
-    private static object Payment(string id, decimal amount, string date = "2027-01-05") =>
-        FakePlaid.Charge(id, amount, date, text: "CHASE CARD AUTOPAY", category: "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT");
-
-    private static object OnCard(string id, decimal amount, string date = "2027-01-07", string? category = null) =>
-        FakePlaid.Charge(id, amount, date, text: "PAYMENT THANK YOU", category: category, account: "plaid-card");
-
-    /// <summary>A connected bank with a checking account and a card, after a first sync of the charges given</summary>
-    private async Task<(Setup Setup, Guid CardId)> CheckingAndCardAsync(params object[] charges)
-    {
-        var plaid = new FakePlaid
-        {
-            Account = Checking(1000m),
-            SecondAccount = new { account_id = "plaid-card", name = "Freedom", mask = "9911", type = "credit", subtype = "credit card", balances = new { current = 0m } },
-        };
-        plaid.Next(charges);
-        var (app, browser, _) = await StartAsync(plaid);
-        (await browser.PostAsJsonAsync("/api/bank-connections", new ConnectBankRequest("public-1", "Chase"))).EnsureSuccessStatusCode();
-        var accounts = (await ListAsync(browser)).Connections.Single().Accounts;
-        var (checking, card) = (accounts.Single(a => a.Mask == "4411"), accounts.Single(a => a.Mask == "9911"));
-        return (new(app, browser, checking.AccountId!.Value, checking.Id, plaid), card.AccountId!.Value);
     }
 
     [Theory]
@@ -587,7 +600,11 @@ public class BankConnectionTests(ApiFixture fixture)
         var paid = await ChargeOfAsync(s, -50m);
         Assert.Equal((card, IgnoredFrom.None), (paid.TransferAccountId!.Value, paid.Ignored));
     }
+}
 
+/// <summary>Reviewed, noteworthy and paired charges</summary>
+public class BankConnectionReviewTests(ApiFixture fixture) : BankConnectionTestBase(fixture)
+{
     private static async Task<List<TransactionResponse>> WithStatusAsync(HttpClient browser, ReviewStatus status) =>
         (await browser.SendOkAsync<TransactionPage>(HttpMethod.Get, $"/api/transactions/search?review={status}")).Items;
 
@@ -647,7 +664,7 @@ public class BankConnectionTests(ApiFixture fixture)
     [Fact]
     public async Task R58_your_own_entries_are_reviewed_and_every_match_can_be_ticked()
     {
-        var api = await fixture.CreateSignedInBrowserAsync();
+        var api = await Fixture.CreateSignedInBrowserAsync();
         var account = await api.CreateAccountAsync();
         var misc = (await api.CategoryAsync("Misc")).Id;
         foreach (var amount in new[] { -1m, -2m })
@@ -741,7 +758,11 @@ public class BankConnectionTests(ApiFixture fixture)
         Assert.Contains(await s.Browser.TransactionsAsync(s.AccountId), t => t.Amount == -50m);
         Assert.DoesNotContain(await s.Browser.TransactionsAsync(s.AccountId), t => t.TransferAccountId != null);
     }
+}
 
+/// <summary>What a later sync changes, and the balances the bank reports</summary>
+public class BankConnectionSyncTests(ApiFixture fixture) : BankConnectionTestBase(fixture)
+{
     [Fact]
     public async Task R54_a_bank_charges_amount_and_date_are_locked_and_the_rest_is_yours()
     {
@@ -949,10 +970,11 @@ public class BankConnectionTests(ApiFixture fixture)
 
         Assert.Null((await ListAsync(browser)).Connections.Single().LastSyncedAt);
     }
+}
 
-    private static async Task<HttpResponseMessage> DisconnectAsync(HttpClient browser) =>
-        await browser.DeleteAsync($"/api/bank-connections/{(await ListAsync(browser)).Connections.Single().Id}");
-
+/// <summary>Disconnecting, dropping and repairing a bank</summary>
+public class BankConnectionDisconnectTests(ApiFixture fixture) : BankConnectionTestBase(fixture)
+{
     [Fact]
     public async Task R53_disconnecting_ends_the_access_at_Plaid_and_keeps_what_was_synced()
     {
@@ -980,7 +1002,7 @@ public class BankConnectionTests(ApiFixture fixture)
         Assert.Empty((await browser.GetFromJsonAsync<BankInboxResponse>("/api/bank-connections/inbox", LedgerApi.Json))!.Pending);
         Assert.Equal(balance, await BalanceAsync(browser, account));
         Assert.Equal(-8m, Assert.Single(await Waiting()).Amount);
-        await using (var db = fixture.CreateDb(database))
+        await using (var db = Fixture.CreateDb(database))
             Assert.Equal("", (await db.Set<FinanceTracker.Api.Modules.Ingestion.Domain.BankConnection>().IgnoreQueryFilters().SingleAsync()).ProtectedAccessToken);
 
         // Connecting the same bank again finds the same account and adds nothing twice

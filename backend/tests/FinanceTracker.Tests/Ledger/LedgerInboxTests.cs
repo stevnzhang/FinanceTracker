@@ -9,8 +9,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace FinanceTracker.Tests.Ledger;
 
-[Collection("Api")]
-public class LedgerInboxTests(ApiFixture fixture)
+public class LedgerInboxTests(ApiFixture fixture) : IClassFixture<ApiFixture>
 {
     private static string BankName() => LedgerApi.Unique("CHIPOTLE").ToUpperInvariant();
 

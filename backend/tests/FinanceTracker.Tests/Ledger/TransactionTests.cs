@@ -9,8 +9,7 @@ using FinanceTracker.Tests.Platform;
 
 namespace FinanceTracker.Tests.Ledger;
 
-[Collection("Api")]
-public class TransactionTests(ApiFixture fixture)
+public class TransactionTests(ApiFixture fixture) : IClassFixture<ApiFixture>
 {
     [Fact]
     public async Task R02_A_split_can_be_removed_and_put_back_and_survives_a_delete()

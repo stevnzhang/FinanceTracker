@@ -9,8 +9,7 @@ using FinanceTracker.Tests.Platform;
 namespace FinanceTracker.Tests.Reporting;
 
 /// <summary>The test ledger from the ledger rules, examples E01 to E10, on a database of its own</summary>
-[Collection("Api")]
-public class TestLedgerTests(ApiFixture fixture)
+public class TestLedgerTests(ApiFixture fixture) : IClassFixture<ApiFixture>
 {
     private static readonly DateOnly January1 = new(2027, 1, 1), January31 = new(2027, 1, 31);
 

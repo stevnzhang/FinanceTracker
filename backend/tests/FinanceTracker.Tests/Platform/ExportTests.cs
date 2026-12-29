@@ -4,8 +4,7 @@ using FinanceTracker.Tests.Ledger;
 
 namespace FinanceTracker.Tests.Platform;
 
-[Collection("Api")]
-public class ExportTests(ApiFixture fixture)
+public class ExportTests(ApiFixture fixture) : IClassFixture<ApiFixture>
 {
     [Fact]
     public async Task Export_as_CSV_has_a_file_per_table_and_leaves_out_the_password()
