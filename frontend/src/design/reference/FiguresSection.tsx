@@ -8,6 +8,7 @@ import { Figure } from '../Figure'
 import { Money } from '../Money'
 import { MonthPicker } from '../MonthPicker'
 import { Donut } from '../Donut'
+import { MiniRing, Ring } from '../Ring'
 import { moneyText } from '../moneyText'
 import { ShareBar } from '../ShareBar'
 import { SLICES } from '../slices'
@@ -90,6 +91,23 @@ export function FiguresSection() {
               </>
             )}
           </Donut>
+        </Labelled>
+        <Labelled label="Ring · how much of one amount is spent, around what is left; past it, red with a mark. MiniRing in rows, with an icon on the phone" stretch>
+          <div className="flex flex-wrap gap-4">
+            <Ring share={0.6}>
+              <span className="text-label text-text-muted">Left to spend</span>
+              <Money amount={300} className="text-figure font-bold" />
+            </Ring>
+            <Ring share={0} over>
+              <span className="text-label text-text-muted">Over budget</span>
+              <Money amount={20} className="text-figure font-bold text-danger" />
+            </Ring>
+            <span className="flex items-center gap-3">
+              <MiniRing share={0.48} />
+              <MiniRing share={0} over />
+              <MiniRing share={0.48} icon="groceries" />
+            </span>
+          </div>
         </Labelled>
         <Labelled label="ShareBar" stretch>
           <ShareBar share={0.4} />

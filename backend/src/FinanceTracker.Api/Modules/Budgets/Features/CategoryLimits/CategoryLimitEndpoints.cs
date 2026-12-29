@@ -28,14 +28,8 @@ public static class CategoryLimitEndpoints
     /// <summary>The month's limits, with spending counted up to today</summary>
     private static async Task<Ok<List<LimitResponse>>> ListLimits(DateOnly month, DateOnly today, AppDbContext db, CancellationToken ct)
     {
-        var first = FirstDay(month);
+        var first = MonthlyAmounts.FirstDay(month);
         var end = first.AddMonths(1).AddDays(-1);
-        var limits = (await db.Set<CategoryLimit>().Where(l => l.Month <= first).ToListAsync(ct))
-            .GroupBy(l => l.CategoryId)
-            .Select(g => g.MaxBy(l => l.Month)!)
-            .Where(l => l.Amount != null)
-            .ToList();
-        var categories = (await LedgerCategories.SpendingAsync(db, ct)).ToDictionary(c => c.Id);
         var spending = await db.Database.SqlQueryRaw<Spending>($$"""
             SELECT "CategoryId", -sum("Amount") AS "Spent"
               FROM {{LedgerReportLines.View}}
@@ -45,17 +39,25 @@ public static class CategoryLimitEndpoints
             new NpgsqlParameter("from", first),
             new NpgsqlParameter("to", today < end ? today : end)).ToDictionaryAsync(s => s.CategoryId, s => s.Spent, ct);
 
-        var shown = new List<LimitResponse>();
-        foreach (var limit in limits)
+        return TypedResults.Ok((await InMonthAsync(db, first, spending.ContainsKey, ct)).Select(l =>
         {
-            // A merged category's limit is gone with it, and an archived one only matters where money was spent
-            if (!categories.TryGetValue(limit.CategoryId, out var category) || category.Merged
-                || category.Archived && !spending.ContainsKey(category.Id))
-                continue;
-            var spent = spending.GetValueOrDefault(limit.CategoryId);
-            shown.Add(new LimitResponse(limit.CategoryId, limit.Amount!.Value, spent, limit.Amount.Value - spent));
-        }
-        return TypedResults.Ok(shown);
+            var spent = spending.GetValueOrDefault(l.CategoryId);
+            return new LimitResponse(l.CategoryId, l.Limit, spent, l.Limit - spent);
+        }).ToList());
+    }
+
+    /// <summary>The limits that show in a month; a merged category's is gone with it, and an archived one only matters where money was spent</summary>
+    internal static async Task<List<(Guid CategoryId, decimal Limit, bool IsFixed)>> InMonthAsync(
+        AppDbContext db, DateOnly month, Func<Guid, bool> spentIn, CancellationToken ct)
+    {
+        var categories = (await LedgerCategories.SpendingAsync(db, ct)).ToDictionary(c => c.Id);
+        return (await db.Set<CategoryLimit>().Where(l => l.Month <= month).ToListAsync(ct))
+            .GroupBy(l => l.CategoryId)
+            .Select(g => g.MaxBy(l => l.Month)!)
+            .Where(l => l.Amount != null && categories.TryGetValue(l.CategoryId, out var category)
+                && !category.Merged && (!category.Archived || spentIn(l.CategoryId)))
+            .Select(l => (l.CategoryId, l.Amount!.Value, categories[l.CategoryId].IsFixed))
+            .ToList();
     }
 
     /// <summary>Takes effect from the current month, so earlier months keep theirs</summary>
@@ -67,41 +69,17 @@ public static class CategoryLimitEndpoints
         if (!(await LedgerCategories.SpendingAsync(db, ct)).Any(c => c.Id == categoryId && !c.Archived))
             return Refused("categoryId", "Only an active spending category can have a limit");
 
-        var month = CurrentMonth(clock);
-        var latest = await db.Set<CategoryLimit>().Where(l => l.CategoryId == categoryId && l.Month <= month)
-            .OrderByDescending(l => l.Month).FirstOrDefaultAsync(ct);
-        if (latest?.Month == month)
-        {
-            var change = new LimitChange(true, latest.Amount);
-            latest.Amount = request.Amount;
-            await db.SaveChangesAsync(ct);
-            return TypedResults.Ok(change);
-        }
-
-        // Saying what already applies writes nothing
-        if (latest?.Amount != request.Amount)
-        {
-            db.Add(new CategoryLimit { Id = Guid.CreateVersion7(), CategoryId = categoryId, Month = month, Amount = request.Amount });
-            await db.SaveChangesAsync(ct);
-        }
-        return TypedResults.Ok(new LimitChange(false, latest?.Amount));
+        var month = MonthlyAmounts.CurrentMonth(clock);
+        return TypedResults.Ok(await MonthlyAmounts.SetAsync(db, db.Set<CategoryLimit>().Where(l => l.CategoryId == categoryId), month, request.Amount,
+            () => new CategoryLimit { Id = Guid.CreateVersion7(), CategoryId = categoryId, Month = month, Amount = request.Amount }, ct));
     }
 
     /// <summary>Removes what was saved for the current month, so the earlier limit carries on</summary>
     private static async Task<NoContent> UndoFirstChange(Guid categoryId, AppDbContext db, TimeProvider clock, CancellationToken ct)
     {
-        var month = CurrentMonth(clock);
-        if (await db.Set<CategoryLimit>().SingleOrDefaultAsync(l => l.CategoryId == categoryId && l.Month == month, ct) is { } row)
-        {
-            row.DeletedAt = clock.GetUtcNow();
-            await db.SaveChangesAsync(ct);
-        }
+        await MonthlyAmounts.UndoAsync(db, db.Set<CategoryLimit>().Where(l => l.CategoryId == categoryId), clock, ct);
         return TypedResults.NoContent();
     }
-
-    private static DateOnly FirstDay(DateOnly day) => new(day.Year, day.Month, 1);
-
-    private static DateOnly CurrentMonth(TimeProvider clock) => FirstDay(DateOnly.FromDateTime(clock.GetLocalNow().DateTime));
 
     private static ValidationProblem Refused(string field, string message) =>
         TypedResults.ValidationProblem(new Dictionary<string, string[]> { [field] = [message] });

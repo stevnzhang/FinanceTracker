@@ -1,6 +1,6 @@
 using System.Net;
 using FinanceTracker.Api.Modules.Ledger.Public;
-using FinanceTracker.Api.Modules.Reporting.Domain;
+using FinanceTracker.Api.Modules.Reporting.Public;
 using FinanceTracker.Api.Modules.Reporting.Features.MonthTrend;
 using FinanceTracker.Api.Platform.Database;
 using FinanceTracker.Tests.Ledger;

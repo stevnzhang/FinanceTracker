@@ -69,7 +69,7 @@ MoSCoW applies to the **budgeting release**. Every feature has a stable ID; test
 | F-ACC-02 | Savings account on Accounts: its own balance, CSV import, "counts as saving" on by default; one tracked by its balance starts with **Track transactions** (R44, D260). **First thing after v1** (D91) |
 | F-RCR-01 | Recurring charges and transfers: Upcoming, All and Calendar; type, category, frequency, next amount and date editable (R71, R72). Built. Not built: adding by hand, alerts |
 | F-RCR-02 | Recurring and subscription detection from history (R70): listed at once, Not recurring removes one. Built |
-| F-BUD-01 | Monthly category budgets: a limit per category, spent vs. remaining on the dashboard (R45, D265) |
+| F-BUD-01 | Monthly budgets: a limit per category, shown on Home (R45, D265), and a Budget screen with income, bills, Everything Else, left to spend and left for savings (R67–R69, D306) |
 | F-CMP-01 | Spending compared with your own average/median, not just last month |
 | F-TAG-01 | Tags across categories (e.g. "Japan trip 2027") |
 | F-TXN-02 | Split: divide one transaction across several categories, in the details panel and the phone edit screen (not in Quick add or the Inbox) |
@@ -143,6 +143,7 @@ Each screen has one job, a key figure and one primary action. Mockups are approv
 | **Transactions** | Find, inspect and edit any transaction | Total of the filtered list | Add transaction | "No transactions yet" + Add account, then Add transaction |
 | **Dashboard** | See how this period is going | **Flexible spending** for the period (total shown just below, D70) | Change period | "Nothing to show yet" + Add account, then Import CSV |
 | **Spending** | See where a period's money went | Each category's amount and share | Change period | "Nothing to show yet", as on Home |
+| **Budget** | See what is left to spend this month | Left to spend, and per day | Open a budget; change an amount; add one | Estimates, or **Set** where there is no full month |
 | **Accounts** | See each account's balance and open its transactions | Balance per account | Import a statement (CSV) | "No accounts yet" + Add account |
 | **Recurring** | See what repeats and what is coming | Bills due in the next 7 days | Open an item | "Nothing recurring found yet" |
 | **Import** | Bring in a CSV safely | Rows to import / duplicates found | Import confirmed rows | Drop zone + supported formats |

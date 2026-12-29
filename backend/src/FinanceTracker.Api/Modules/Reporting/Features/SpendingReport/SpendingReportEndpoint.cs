@@ -1,5 +1,6 @@
 using FinanceTracker.Api.Modules.Ledger.Public;
 using FinanceTracker.Api.Modules.Reporting.Domain;
+using FinanceTracker.Api.Modules.Reporting.Public;
 using FinanceTracker.Api.Modules.Reporting.Features.PeriodSummary;
 using FinanceTracker.Api.Platform.Database;
 using Microsoft.AspNetCore.Http.HttpResults;

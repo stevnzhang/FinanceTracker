@@ -4281,6 +4281,287 @@
         }
       }
     },
+    "/api/budgets/month": {
+      "get": {
+        "tags": [
+          "Budgets"
+        ],
+        "operationId": "GetMonthBudget",
+        "parameters": [
+          {
+            "name": "month",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "today",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonthBudgetResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/budgets/months": {
+      "get": {
+        "tags": [
+          "Budgets"
+        ],
+        "operationId": "ListBudgetMonths",
+        "parameters": [
+          {
+            "name": "today",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BudgetMonth"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/budgets/amounts/{kind}": {
+      "put": {
+        "tags": [
+          "Budgets"
+        ],
+        "operationId": "SetBudgetAmount",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/BudgetKind"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetBudgetAmountRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LimitChange"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Budgets"
+        ],
+        "operationId": "UndoFirstBudgetAmountChange",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/BudgetKind"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/budgets/everything-else": {
+      "put": {
+        "tags": [
+          "Budgets"
+        ],
+        "operationId": "SetEverythingElse",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetBudgetAmountRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LimitChange"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/budgets/detail": {
+      "get": {
+        "tags": [
+          "Budgets"
+        ],
+        "operationId": "GetBudgetDetail",
+        "parameters": [
+          {
+            "name": "part",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/BudgetPart"
+            }
+          },
+          {
+            "name": "categoryId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "month",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "today",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetDetailResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/recurring": {
       "get": {
         "tags": [
@@ -5123,6 +5404,259 @@
           },
           "name": {
             "type": "string"
+          }
+        }
+      },
+      "BudgetCategory": {
+        "required": [
+          "categoryId",
+          "budgeted",
+          "actual",
+          "remaining",
+          "perDay"
+        ],
+        "type": "object",
+        "properties": {
+          "categoryId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "budgeted": {
+            "type": "number",
+            "format": "double"
+          },
+          "actual": {
+            "type": "number",
+            "format": "double"
+          },
+          "remaining": {
+            "type": "number",
+            "format": "double"
+          },
+          "perDay": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "BudgetDetailMonth": {
+        "required": [
+          "month",
+          "amount"
+        ],
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": "string",
+            "format": "date"
+          },
+          "amount": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "BudgetDetailResponse": {
+        "required": [
+          "months",
+          "total",
+          "average",
+          "largest",
+          "transactions",
+          "usual",
+          "usualMonths"
+        ],
+        "type": "object",
+        "properties": {
+          "months": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BudgetDetailMonth"
+            }
+          },
+          "total": {
+            "type": "number",
+            "format": "double"
+          },
+          "average": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "largest": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "transactions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BudgetDetailTransaction"
+            }
+          },
+          "usual": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "usualMonths": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "BudgetDetailTransaction": {
+        "required": [
+          "transactionId",
+          "date",
+          "payeeId",
+          "categoryId",
+          "amount"
+        ],
+        "type": "object",
+        "properties": {
+          "transactionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "payeeId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "categoryId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "amount": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "BudgetKind": {
+        "enum": [
+          "Income",
+          "Bills",
+          "Spending"
+        ]
+      },
+      "BudgetLine": {
+        "required": [
+          "budgeted",
+          "estimated",
+          "actual",
+          "remaining"
+        ],
+        "type": "object",
+        "properties": {
+          "budgeted": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "estimated": {
+            "type": "boolean"
+          },
+          "actual": {
+            "type": "number",
+            "format": "double"
+          },
+          "remaining": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "perDay": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "BudgetMonth": {
+        "required": [
+          "month",
+          "budgeted",
+          "actual"
+        ],
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": "string",
+            "format": "date"
+          },
+          "budgeted": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "actual": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "BudgetPart": {
+        "enum": [
+          "Income",
+          "Bills",
+          "Spending",
+          "EverythingElse",
+          "Category"
+        ]
+      },
+      "BudgetTotal": {
+        "required": [
+          "budgeted",
+          "actual",
+          "remaining"
+        ],
+        "type": "object",
+        "properties": {
+          "budgeted": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "actual": {
+            "type": "number",
+            "format": "double"
+          },
+          "remaining": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
           }
         }
       },
@@ -6668,6 +7202,90 @@
           "In"
         ]
       },
+      "MonthBudgetResponse": {
+        "required": [
+          "month",
+          "income",
+          "bills",
+          "categories",
+          "everythingElse",
+          "unbudgeted",
+          "spendingBudget",
+          "flexibleSpent",
+          "leftToSpend",
+          "perDay",
+          "leftForSavings",
+          "savedSoFar",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": "string",
+            "format": "date"
+          },
+          "income": {
+            "$ref": "#/components/schemas/BudgetLine"
+          },
+          "bills": {
+            "$ref": "#/components/schemas/BudgetLine"
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BudgetCategory"
+            }
+          },
+          "everythingElse": {
+            "$ref": "#/components/schemas/BudgetLine"
+          },
+          "unbudgeted": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UnbudgetedCategory"
+            }
+          },
+          "spendingBudget": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "flexibleSpent": {
+            "type": "number",
+            "format": "double"
+          },
+          "leftToSpend": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "perDay": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "leftForSavings": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "savedSoFar": {
+            "type": "number",
+            "format": "double"
+          },
+          "total": {
+            "$ref": "#/components/schemas/BudgetTotal"
+          }
+        }
+      },
       "MonthTrendResponse": {
         "required": [
           "months",
@@ -7655,6 +8273,21 @@
           }
         }
       },
+      "SetBudgetAmountRequest": {
+        "required": [
+          "amount"
+        ],
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
       "SetLimitRequest": {
         "required": [
           "amount"
@@ -8192,6 +8825,26 @@
             "$ref": "#/components/schemas/RecurringType"
           },
           "yearly": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "UnbudgetedCategory": {
+        "required": [
+          "categoryId",
+          "actual"
+        ],
+        "type": "object",
+        "properties": {
+          "categoryId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "actual": {
             "type": "number",
             "format": "double"
           }

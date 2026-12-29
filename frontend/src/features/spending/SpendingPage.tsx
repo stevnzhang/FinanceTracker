@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { Link } from 'react-router'
 import { CategoryIcon } from '../../design/CategoryIcon'
 import { Checkbox } from '../../design/Checkbox'
 import { DatePicker } from '../../design/DatePicker'
@@ -13,6 +14,8 @@ import { SegmentedControl } from '../../design/SegmentedControl'
 import { SLICE_OTHER, SLICES } from '../../design/slices'
 import { Skeleton } from '../../design/Skeleton'
 import { useIsDesktop } from '../../design/useIsDesktop'
+import { BudgetStatus, Left } from '../budgets/BudgetStatus'
+import { useBudget, type Budget } from '../budgets/useBudget'
 import { DrillDown } from '../home/DrillDown'
 import { GettingStarted } from '../home/HomePage'
 import { transactionsLink, type Drill } from '../home/useHome'
@@ -69,6 +72,8 @@ export function SpendingPage() {
   // Picked days have no bars, but any kind tells whether there is anything yet
   const periods = useSpendingPeriods(by === 'Custom' ? 'Month' : by, today)
   const report = useSpendingReport(by, period.day, period.to, today, period.includeBills)
+  // Only a card on the phone, so the page neither waits for it nor fails with it
+  const budget = useBudget(today.slice(0, 7), today)
   const accounts = useAccounts()
   const categories = useCategories()
   const payees = usePayees()
@@ -166,6 +171,8 @@ export function SpendingPage() {
                 )}
             </div>
           </Titled>
+
+          {!desktop && by === 'Month' && from.slice(0, 7) === today.slice(0, 7) && budget.data && <BudgetCard budget={budget.data} today={today} />}
 
           <div className="flex items-center justify-between gap-3">
             <h2 className="px-0.5 text-heading font-semibold">Breakdown</h2>
@@ -418,6 +425,30 @@ function Day({ label, value, today, onChange }: { label: string; value: string; 
         </button>
       )}
     </DatePicker>
+  )
+}
+
+/** How this month's budget is doing, which opens Budget */
+function BudgetCard({ budget, today }: { budget: Budget; today: string }) {
+  const { leftToSpend: left, bills } = budget
+  if (left === null || bills.remaining === null) return null
+  return (
+    <Link to="/budget" className={LIST_CARD + ' flex items-center gap-3 p-4 text-text no-underline active:bg-surface-subtle'}>
+      <span className="flex min-w-0 flex-1 flex-col gap-2">
+        <BudgetStatus budget={budget} today={today} />
+        <span className="flex flex-col gap-1 border-t border-divider pt-2 text-label">
+          <span className="flex justify-between">
+            <span className="text-text-muted">Spending</span>
+            <Left amount={left} />
+          </span>
+          <span className="flex justify-between">
+            <span className="text-text-muted">Bills</span>
+            <Left amount={bills.remaining} />
+          </span>
+        </span>
+      </span>
+      <Icon name="chevronRight" size={18} className="text-chevron" />
+    </Link>
   )
 }
 

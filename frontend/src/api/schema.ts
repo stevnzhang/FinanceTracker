@@ -1316,6 +1316,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/budgets/month": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetMonthBudget"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/budgets/months": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListBudgetMonths"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/budgets/amounts/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["SetBudgetAmount"];
+        post?: never;
+        delete: operations["UndoFirstBudgetAmountChange"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/budgets/everything-else": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["SetEverythingElse"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/budgets/detail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetBudgetDetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/recurring": {
         parameters: {
             query?: never;
@@ -1569,6 +1649,81 @@ export interface components {
             /** Format: uuid */
             id: string;
             name: string;
+        };
+        BudgetCategory: {
+            /** Format: uuid */
+            categoryId: string;
+            /** Format: double */
+            budgeted: number;
+            /** Format: double */
+            actual: number;
+            /** Format: double */
+            remaining: number;
+            /** Format: double */
+            perDay: null | number;
+        };
+        BudgetDetailMonth: {
+            /** Format: date */
+            month: string;
+            /** Format: double */
+            amount: number;
+        };
+        BudgetDetailResponse: {
+            months: components["schemas"]["BudgetDetailMonth"][];
+            /** Format: double */
+            total: number;
+            /** Format: double */
+            average: null | number;
+            /** Format: double */
+            largest: null | number;
+            transactions: components["schemas"]["BudgetDetailTransaction"][];
+            /** Format: double */
+            usual: null | number;
+            /** Format: int32 */
+            usualMonths: number;
+        };
+        BudgetDetailTransaction: {
+            /** Format: uuid */
+            transactionId: string;
+            /** Format: date */
+            date: string;
+            /** Format: uuid */
+            payeeId: null | string;
+            /** Format: uuid */
+            categoryId: null | string;
+            /** Format: double */
+            amount: number;
+        };
+        /** @enum {unknown} */
+        BudgetKind: "Income" | "Bills" | "Spending";
+        BudgetLine: {
+            /** Format: double */
+            budgeted: null | number;
+            estimated: boolean;
+            /** Format: double */
+            actual: number;
+            /** Format: double */
+            remaining: null | number;
+            /** Format: double */
+            perDay?: null | number;
+        };
+        BudgetMonth: {
+            /** Format: date */
+            month: string;
+            /** Format: double */
+            budgeted: null | number;
+            /** Format: double */
+            actual: number;
+        };
+        /** @enum {unknown} */
+        BudgetPart: "Income" | "Bills" | "Spending" | "EverythingElse" | "Category";
+        BudgetTotal: {
+            /** Format: double */
+            budgeted: null | number;
+            /** Format: double */
+            actual: number;
+            /** Format: double */
+            remaining: null | number;
         };
         CalendarEntry: {
             /** Format: date */
@@ -1991,6 +2146,28 @@ export interface components {
         };
         /** @enum {unknown} */
         MoneyDirection: "Any" | "Out" | "In";
+        MonthBudgetResponse: {
+            /** Format: date */
+            month: string;
+            income: components["schemas"]["BudgetLine"];
+            bills: components["schemas"]["BudgetLine"];
+            categories: components["schemas"]["BudgetCategory"][];
+            everythingElse: components["schemas"]["BudgetLine"];
+            unbudgeted: components["schemas"]["UnbudgetedCategory"][];
+            /** Format: double */
+            spendingBudget: null | number;
+            /** Format: double */
+            flexibleSpent: number;
+            /** Format: double */
+            leftToSpend: null | number;
+            /** Format: double */
+            perDay: null | number;
+            /** Format: double */
+            leftForSavings: null | number;
+            /** Format: double */
+            savedSoFar: number;
+            total: components["schemas"]["BudgetTotal"];
+        };
         MonthTrendResponse: {
             months: components["schemas"]["TrendMonth"][];
             /** Format: date */
@@ -2245,6 +2422,10 @@ export interface components {
             passwordSet: boolean;
             timeZone: string;
         };
+        SetBudgetAmountRequest: {
+            /** Format: double */
+            amount: null | number;
+        };
         SetLimitRequest: {
             /** Format: double */
             amount: null | number;
@@ -2402,6 +2583,12 @@ export interface components {
             type: components["schemas"]["RecurringType"];
             /** Format: double */
             yearly: number;
+        };
+        UnbudgetedCategory: {
+            /** Format: uuid */
+            categoryId: null | string;
+            /** Format: double */
+            actual: number;
         };
         UndoConfirmRequest: {
             transactionIds: string[];
@@ -5854,6 +6041,200 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    GetMonthBudget: {
+        parameters: {
+            query: {
+                month: string;
+                today: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonthBudgetResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    ListBudgetMonths: {
+        parameters: {
+            query: {
+                today: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetMonth"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    SetBudgetAmount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: components["schemas"]["BudgetKind"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetBudgetAmountRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LimitChange"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    UndoFirstBudgetAmountChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: components["schemas"]["BudgetKind"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    SetEverythingElse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetBudgetAmountRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LimitChange"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    GetBudgetDetail: {
+        parameters: {
+            query: {
+                part: components["schemas"]["BudgetPart"];
+                categoryId?: string;
+                month: string;
+                today: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetDetailResponse"];
+                };
             };
             /** @description Bad Request */
             400: {

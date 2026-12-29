@@ -86,7 +86,7 @@ function Sidebar() {
 }
 
 // Screens with their own phone header, for buttons at the top right
-const OWN_HEADER = ['/', '/transactions', '/recurring']
+const OWN_HEADER = ['/', '/transactions', '/budget', '/recurring']
 
 /** Phone: page title on every tab and More screen; inner screens draw their own back link */
 function PhoneHeader() {

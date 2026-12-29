@@ -118,6 +118,7 @@
   /* The rule form keeps one height on desktop, so ticking a condition never moves the footer */
   --spacing-rule-form: min(520px, calc(100dvh - 300px));
   --spacing-list-pane: 340px;
+  --spacing-ring: 240px;
   --spacing-donut: 300px;
   --spacing-donut-wide: 400px;
   --spacing-drawer: 420px;

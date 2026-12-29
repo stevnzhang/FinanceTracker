@@ -16,6 +16,7 @@ import { RecurringPage } from './features/recurring/RecurringPage'
 import { ReviewPage } from './features/review/ReviewPage'
 import { SpendingPage } from './features/spending/SpendingPage'
 import { TransactionsPage } from './features/transactions/TransactionsPage'
+import { BudgetPage } from './features/budgets/BudgetPage'
 import { ToastProvider } from './design/Toast'
 import { Tooltips } from './design/Tooltips'
 
@@ -36,6 +37,7 @@ createRoot(document.getElementById('root')!).render(
               <Route path="more" element={<MorePage />} />
               <Route path="review" element={<ReviewPage />} />
               <Route path="recurring" element={<RecurringPage />} />
+              <Route path="budget" element={<BudgetPage />} />
               <Route path="accounts" element={<AccountsPage />} />
               <Route path="accounts/:accountId" element={<AccountsPage />} />
               <Route path="settings" element={<SettingsPage />} />

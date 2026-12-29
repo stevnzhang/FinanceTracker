@@ -55,7 +55,7 @@ Premium can rearrange the Dashboard [HC 2677184]. A Watchlist of categories, mer
 - Linked through Plaid. Accounts update once every 24 hours; **Sync Account** is Premium [HC 1315287].
 - First load takes up to 15 minutes, sometimes 24 hours [HC 934349].
 - Status is Healthy, Temporary, Delayed or Needs Connection, which has a Reconnect button [HC 4918001].
-- "Pending transactions may not appear" and can make a balance "look off" [HC 4918001]. When one does, it is listed with a Pending tag and counts at once in Spending and in Budgets (checked on the website 2026-12-28).
+- "Pending transactions may not appear" and can make a balance "look off" [HC 4918001]. When one does, it is listed with a Pending tag and counts at once in Spending and in Budgets (checked on the website 2026-12-28). Its category can be changed while it is pending, from the same menu as a posted one (checked 2026-12-29); whether that carries over when it posts is unknown.
 - Most investment accounts send only a balance, no transactions [HC 1315287].
 - Unlinking permanently deletes that bank's history, edits and rules [HC 6372348].
 - Hiding an account takes it out of the budget, with or without its past data [HC 10770751].
@@ -107,7 +107,12 @@ Premium can rearrange the Dashboard [HC 2677184]. A Watchlist of categories, mer
 ### Budgets
 - Income is estimated from past deposits, bills are suggested, and each category starts at your average [HC 2649810].
 - **Left after bills** = income − bills. **Total budget** = bills + category budgets [HC 2649810].
-- What no category budget covers lands in **Everything Else** [mock].
+- What no category budget covers lands in **Everything Else** [mock]. Adding a category budget takes its amount from Everything Else and deleting it gives it back; the spending budget and savings stay the same (checked on the website 2026-12-29).
+- **Spending budget** starts as income − bills − 15% of income for savings, and equals the category budgets including Everything Else [HC 8167499].
+- A category opens a page with 12 monthly bars, its transactions, its own Left to spend ring and a summary: total transactions, average, largest, total (website 2026-12-29). Everything Else opens the list of categories inside it.
+- **Add Budget** lists categories with their average; Add saves at once.
+- **Desktop** [the owner, 2026-12-29]: rings fill with what is spent; changing an amount shows the past 3 months and their average; Everything Else opens in a dialog; Spending Budget and Left For Savings are grey rows; a trash can on hover.
+- **Phone** [the owner, 2026-12-29]: a strip of months with rings; "Your budget is looking good" over what is left of everything, a bar, Spending and Bills rows and the amount per day; a card per budget, Everything Else opening in place; a budget's screen has bars, sorting (date or amount, both ways) and the total of its transactions at the foot; "Start a Budget" where there is none.
 - Setup suggests bills at their average plus 5% [mock].
 - Rollover: one review says yes, another says no.
 
@@ -150,7 +155,7 @@ Canceling subscriptions, bill negotiation, its savings accounts, credit score, t
 | Rules | Name and/or amount, five actions | One screen instead of two steps (D318): name, amount, direction, account, date after; category, rename or ignore; learning from fixes kept | Built (D305, R61–R64); no tags, bills or tax deductible |
 | Tags | Yes | None (F-TAG-01) | Open. Suggest: copy |
 | Transfers | A category on each side | Two linked transactions (R07) | Decided: keep ours |
-| Budgets | From income, with bills and Everything Else | A limit per category (R45) | Decided: copy (D306) |
+| Budgets | From income, with bills and Everything Else; 15% kept for savings; new budgets come out of Everything Else | Built the same (R67–R69, R75); income and bills are plain 6-month averages; nothing rolls over | Decided: copy (D306, D334–D336) |
 | Default categories | Fixed | All editable | Decided: keep ours |
 | Safe to spend | Yes | None | Open |
 | Spending | Week to year or custom, donut, tags, frequent merchants | Month or custom range, bars, frequent spend, no tags (R65, R66, R74) | Built (D307, D320) |

@@ -22,6 +22,48 @@ namespace FinanceTracker.Api.Platform.Database.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("FinanceTracker.Api.Modules.Budgets.Domain.BudgetAmount", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal?>("Amount")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<DateOnly>("Month")
+                        .HasColumnType("date");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Kind", "Month")
+                        .IsUnique()
+                        .HasFilter("\"DeletedAt\" IS NULL");
+
+                    b.ToTable("BudgetAmounts", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_BudgetAmounts_Amount", "\"Amount\" >= 0 AND \"Amount\" = round(\"Amount\", 2)");
+
+                            t.HasCheckConstraint("CK_BudgetAmounts_Kind", "\"Kind\" IN ('Income', 'Bills', 'Spending')");
+
+                            t.HasCheckConstraint("CK_BudgetAmounts_MonthStart", "extract(day FROM \"Month\") = 1");
+                        });
+                });
+
             modelBuilder.Entity("FinanceTracker.Api.Modules.Budgets.Domain.CategoryLimit", b =>
                 {
                     b.Property<Guid>("Id")

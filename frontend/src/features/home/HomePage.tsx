@@ -18,6 +18,8 @@ import { useSlashKey } from '../../design/useSlashKey'
 import { typeIcon, type Account } from '../accounts/accountTypes'
 import { NoAccounts } from '../accounts/NoAccounts'
 import { useBalances } from '../accounts/useAccountData'
+import { LeftToSpend } from '../budgets/LeftToSpend'
+import { useBudget, type Budget } from '../budgets/useBudget'
 import { useLimits } from '../budgets/useLimits'
 import { ImportDialog } from '../import/ImportDialog'
 import { useInboxCount } from '../inbox/useInbox'
@@ -45,6 +47,7 @@ export function HomePage() {
   const trend = useTrend(month, today)
   const balances = useBalances(to)
   const limits = useLimits(month, today)
+  const budget = useBudget(month, today)
   const accounts = useAccounts()
   const categories = useCategories()
   const waitingImports = useInboxCount({ from, to })
@@ -61,20 +64,20 @@ export function HomePage() {
   ) : (
     <MonthPicker value={month} min={[months.at(-1) ?? current, month].sort()[0]} max={current} onChange={setMonth} />
   )
-  const queries = [summary, trend, balances, limits, accounts, categories, waitingImports, ...(reviewing ? [review] : [])]
+  const queries = [summary, trend, balances, limits, budget, accounts, categories, waitingImports, ...(reviewing ? [review] : [])]
 
 
   let body: ReactNode
   if (queries.some((q) => q.isError && !q.data))
     body = <LoadError busy={queries.some((q) => q.isFetching)} onRetry={() => queries.forEach((q) => q.isError && void q.refetch())} />
-  else if (!summary.data || !trend.data || !balances.data || !limits.data || !accounts.data || !categories.data || waitingImports.data === undefined || (reviewing && !review.data)) body = <HomeSkeleton />
+  else if (!summary.data || !trend.data || !balances.data || !limits.data || !budget.data || !accounts.data || !categories.data || waitingImports.data === undefined || (reviewing && !review.data)) body = <HomeSkeleton />
   else if (!trend.data.latestMonth)
     body = <GettingStarted hasAccounts={accounts.data.length > 0} />
   else {
     const names = new Map(categories.data.map((c) => [c.id, c]))
     const latest = trend.data.latestMonth.slice(0, 7)
     const shown = trend.data.months.find((m) => m.month.startsWith(month))
-    const waiting = summary.isPlaceholderData || trend.isPlaceholderData || balances.isPlaceholderData || limits.isPlaceholderData
+    const waiting = summary.isPlaceholderData || trend.isPlaceholderData || balances.isPlaceholderData || limits.isPlaceholderData || budget.isPlaceholderData
     const nothing = !shown?.categories.length && summary.data.income === 0 && summary.data.saved === 0
     const figures = nothing ? (
       <EmptyMonth month={month} onLatest={() => setMonth(latest)} />
@@ -100,6 +103,7 @@ export function HomePage() {
             {chart && <section className={CARD + ' px-4.5 py-4'}>{chart}</section>}
           </>
         )}
+        <BudgetCard budget={budget.data} today={today} month={month} isCurrent={isCurrent} />
         {waitingImports.data > 0 && <WaitingNote count={waitingImports.data} />}
         <div className="grid items-start gap-x-7 gap-y-4 lg:grid-cols-3">
           <section className="flex flex-col gap-2 md:gap-3 lg:col-span-2">
@@ -292,6 +296,21 @@ function EmptyMonth({ month, onLatest }: { month: string; onLatest: () => void }
         Latest month with transactions
       </Button>
     </div>
+  )
+}
+
+/** The month's Left to spend, which opens Budget */
+function BudgetCard({ budget, today, month, isCurrent }: { budget: Budget; today: string; month: string; isCurrent: boolean }) {
+  return (
+    <Link to={isCurrent ? '/budget' : `/budget?month=${month}`} className={CARD + ' flex items-center gap-3 p-4.5 text-text no-underline hover:bg-surface-hover md:px-7'}>
+      <span className="flex flex-1 flex-col items-start gap-1">
+        <span className="text-label font-medium text-text-muted md:text-body">Budget · Left to spend</span>
+        <LeftToSpend budget={budget} today={today} />
+      </span>
+      <span aria-hidden="true" className="text-title text-chevron">
+        ›
+      </span>
+    </Link>
   )
 }
 

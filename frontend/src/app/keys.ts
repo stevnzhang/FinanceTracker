@@ -6,7 +6,7 @@ export function ignoresShortcut(e: KeyboardEvent): boolean {
 }
 
 /** Where G then a letter goes */
-export const GO_TO: Record<string, string> = { h: '/', t: '/transactions', p: '/spending', r: '/recurring', i: '/inbox', a: '/accounts', s: '/settings' }
+export const GO_TO: Record<string, string> = { h: '/', t: '/transactions', p: '/spending', b: '/budget', r: '/recurring', i: '/inbox', a: '/accounts', s: '/settings' }
 
 /** How long after G the second key still counts */
 export const SECOND_KEY_MS = 1500

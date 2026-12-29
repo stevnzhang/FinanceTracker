@@ -1,4 +1,4 @@
-namespace FinanceTracker.Api.Modules.Reporting.Domain;
+namespace FinanceTracker.Api.Modules.Reporting.Public;
 
 /// <summary>What you normally spend: the average of the complete months before the one compared</summary>
 public static class Usual
