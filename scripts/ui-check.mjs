@@ -173,7 +173,10 @@ async function seed(base) {
   await spend(checking, '2027-01-18', p.atm, c.cash, -40);
   await spend(checking, '2027-01-20', p.employer, c.paycheck, 3000);
   await spend(visa, '2027-01-20', p.clothing, c.shopping, 30);
-  await spend(visa, '2027-01-22', p.ramen, c.travel, -25.4, [-3700, 'JPY']);
+  const ramen = await spend(visa, '2027-01-22', p.ramen, c.travel, -25.4, [-3700, 'JPY']);
+  const tags = [];
+  for (const [color, name] of ['Trip', 'Birthday', 'Reimbursable'].entries()) tags.push((await api('POST', '/tags', { id: randomUUID(), name, color: color + 1 })).id);
+  await api('POST', '/transactions/tags', { ids: [ramen.id], tagIds: tags });
   const history = (accountId, date, payeeId, categoryId, amount) => api('POST', '/transactions', {
     id: randomUUID(), accountId, date, amount, payeeId, notes: null, originalAmount: null, originalCurrency: null, lines: [{ categoryId, amount }],
   });
