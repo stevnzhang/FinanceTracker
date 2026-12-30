@@ -8,19 +8,21 @@ import { useToast } from '../../design/useToast'
 import { useAccounts, useCategories, useToday } from '../ledger/useLedger'
 import { RuleDialog } from '../rules/RuleDialog'
 import { AMOUNT_LABELS, IGNORE_LABELS, useRuleActions, useRules, type Rule } from '../rules/useRules'
+import { useTags } from '../tags/useTags'
 
 /** Your rules, newest first; a row opens it to change or delete */
 export function RulesSection() {
   const rules = useRules()
   const accounts = useAccounts()
   const categories = useCategories()
+  const tags = useTags()
   const today = useToday()
   const toast = useToast()
   const actions = useRuleActions()
   const [opened, setOpened] = useState<Rule | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
 
-  if (rules.isError || accounts.isError || categories.isError)
+  if (rules.isError || accounts.isError || categories.isError || tags.isError)
     return (
       <LoadError
         className="py-3"
@@ -29,10 +31,11 @@ export function RulesSection() {
           void rules.refetch()
           void accounts.refetch()
           void categories.refetch()
+          void tags.refetch()
         }}
       />
     )
-  if (!rules.data || !accounts.data || !categories.data) return <SkeletonRow />
+  if (!rules.data || !accounts.data || !categories.data || !tags.data) return <SkeletonRow />
 
   const remove = async (rule: Rule) => {
     setOpened(null)
@@ -63,7 +66,8 @@ export function RulesSection() {
           r.accountId && accounts.data.find((a) => a.id === r.accountId)?.label,
           r.after && `after ${entryDate(r.after, today)}`,
         ]
-        const effects = [category?.name, r.payeeName && `Name: ${r.payeeName}`, r.ignore !== 'None' && `Ignore ${IGNORE_LABELS[r.ignore].toLowerCase()}`]
+        const tagNames = r.tagIds.flatMap((id) => tags.data.find((t) => t.id === id)?.name ?? []).join(', ')
+        const effects = [category?.name, tagNames && `Tags: ${tagNames}`, r.payeeName && `Name: ${r.payeeName}`, r.ignore !== 'None' && `Ignore ${IGNORE_LABELS[r.ignore].toLowerCase()}`]
         return (
           <button
             key={r.id}
@@ -73,9 +77,9 @@ export function RulesSection() {
           >
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span className="truncate text-body font-medium">{[r.keyword && (r.nameMatch === 'Exactly' ? 'Exactly ' : '') + `"${r.keyword}"`, ...conditions].filter(Boolean).join(' · ')}</span>
-              <span className="truncate text-caption text-text-muted">→ {effects.filter(Boolean).join(' · ')}</span>
+              {effects.some(Boolean) && <span className="truncate text-caption text-text-muted">→ {effects.filter(Boolean).join(' · ')}</span>}
             </span>
-            {category?.archived && <span className={TAG_WARNING}>Needs attention</span>}
+            {(category?.archived || (r.tagIds.length > 0 && !effects.some(Boolean))) && <span className={TAG_WARNING}>Needs attention</span>}
             <span aria-hidden="true" className="text-title text-chevron">
               ›
             </span>

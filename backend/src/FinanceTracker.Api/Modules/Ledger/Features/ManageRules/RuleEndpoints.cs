@@ -9,7 +9,7 @@ namespace FinanceTracker.Api.Modules.Ledger.Features.ManageRules;
 /// <summary>A rule's conditions and what it sets; a payee name none of yours has is created</summary>
 public sealed record RuleRequest(
     string? Keyword, decimal? Amount, Guid? AccountId, DateOnly? After, Guid? CategoryId, string? PayeeName, IgnoredFrom Ignore, NameMatch NameMatch = NameMatch.Contains,
-    AmountMatch AmountMatch = AmountMatch.Equal, decimal? AmountTo = null, MoneyDirection Direction = MoneyDirection.Any)
+    AmountMatch AmountMatch = AmountMatch.Equal, decimal? AmountTo = null, MoneyDirection Direction = MoneyDirection.Any, List<Guid>? TagIds = null)
 {
     public void ApplyTo(CategorizationRule rule) =>
         rule.SetConditions(Keyword, Amount, AccountId, After, NameMatch, AmountMatch, AmountTo, Direction);
@@ -19,7 +19,8 @@ public sealed record CreateRuleRequest(Guid Id, RuleRequest Rule);
 
 public sealed record RuleResponse(
     Guid Id, string? Keyword, NameMatch NameMatch, decimal? Amount, AmountMatch AmountMatch, decimal? AmountTo, MoneyDirection Direction,
-    Guid? AccountId, DateOnly? After, Guid? CategoryId, Guid? PayeeId, string? PayeeName, IgnoredFrom Ignore);
+    Guid? AccountId, DateOnly? After, Guid? CategoryId, Guid? PayeeId, string? PayeeName, IgnoredFrom Ignore,
+    IReadOnlyList<Guid> TagIds);
 
 /// <summary>Matches is every past charge the conditions find, Changes those saving would change, First the newest matches</summary>
 public sealed record RulePreview(int Matches, int Changes, List<TransactionResponse> First);
@@ -52,7 +53,7 @@ public static class RuleEndpoints
         AppDbContext db, string? keyword = null, decimal? amount = null, Guid? accountId = null, DateOnly? after = null,
         Guid? categoryId = null, string? payeeName = null, IgnoredFrom ignore = IgnoredFrom.None,
         NameMatch nameMatch = NameMatch.Contains, AmountMatch amountMatch = AmountMatch.Equal, decimal? amountTo = null,
-        MoneyDirection direction = MoneyDirection.Any)
+        MoneyDirection direction = MoneyDirection.Any, Guid[]? tagIds = null)
     {
         var request = new RuleRequest(keyword, amount, accountId, after, categoryId, payeeName, ignore, nameMatch, amountMatch, amountTo, direction);
         var rule = CategorizationRule.Create(Guid.Empty);
@@ -60,10 +61,12 @@ public static class RuleEndpoints
         var category = await FindCategoryAsync(db, request.CategoryId);
         var (payee, _) = await FindPayeeAsync(db, request.PayeeName);
 
+        var tags = await LiveAsync(db, tagIds);
+
         // Nothing is saved, so applying it only counts
         var matches = await MatchesAsync(db, rule);
         var first = matches.Take(PreviewRows).Select(TransactionResponse.From).ToList();
-        var changes = matches.Count(t => t.ApplyRule(category is { IsArchived: false } ? category : null, payee, request.Ignore));
+        var changes = matches.Count(t => t.ApplyRule(category is { IsArchived: false } ? category : null, payee, request.Ignore, tags));
         return TypedResults.Ok(new RulePreview(matches.Count, changes, first));
     }
 
@@ -115,7 +118,9 @@ public static class RuleEndpoints
 
         var category = await FindCategoryAsync(db, request.CategoryId);
         var (payee, created) = await FindPayeeAsync(db, request.PayeeName);
-        rule.SetEffects(category, payee, request.Ignore);
+        await LedgerQueries.RefuseUnknownTagsAsync(db, request.TagIds, rule.TagIds);
+        rule.SetEffects(category, payee, request.Ignore, request.TagIds);
+        var tags = await LiveAsync(db, rule.TagIds);
 
         var matches = await MatchesAsync(db, rule);
         if (isNew && matches.Count == 0)
@@ -126,7 +131,7 @@ public static class RuleEndpoints
             db.Add(payee!);
         // An archived category does nothing until you pick another
         foreach (var transaction in matches)
-            transaction.ApplyRule(category is { IsArchived: false } ? category : null, payee, request.Ignore);
+            transaction.ApplyRule(category is { IsArchived: false } ? category : null, payee, request.Ignore, tags);
 
         db.ChangeSource = "Rule";
         await db.SaveChangesAsync();
@@ -142,14 +147,10 @@ public static class RuleEndpoints
         var plain = rule.Keyword?.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
         var pattern = rule.NameMatch == NameMatch.Exactly ? plain ?? "" : $"%{plain}%";
         var payees = db.Set<Payee>().Where(p => EF.Functions.ILike(p.Name, pattern, "\\")).Select(p => p.Id);
-        var builtIn = db.Set<Category>().Where(c => c.Role != null).Select(c => (Guid?)c.Id);
-        var open = db.Set<Account>().Where(a => a.ArchivedAt == null).Select(a => a.Id);
         var (amount, accountId, after) = (rule.Amount, rule.AccountId, rule.After);
 
-        var charges = db.Set<Transaction>()
+        var charges = LedgerQueries.Charges(db)
             .Include(t => t.AllLines)
-            .Where(t => !t.IsWaiting && t.TransferGroupId == null && open.Contains(t.AccountId))
-            .Where(t => !t.AllLines.Any(l => builtIn.Contains(l.CategoryId)))
             .Where(t => accountId == null || t.AccountId == accountId)
             .Where(t => after == null || t.Date > after);
         if (plain is not null)
@@ -171,6 +172,10 @@ public static class RuleEndpoints
             .AsSplitQuery()
             .ToListAsync();
     }
+
+    // A rule's deleted tags do nothing
+    private static async Task<List<Guid>> LiveAsync(AppDbContext db, Guid[]? ids) =>
+        ids is null ? [] : (await db.Set<Tag>().Where(t => ids.Contains(t.Id)).Select(t => t.Id).ToListAsync()).OrderBy(id => Array.IndexOf(ids, id)).ToList();
 
     private static async Task<Category?> FindCategoryAsync(AppDbContext db, Guid? id) =>
         id is null
@@ -202,5 +207,5 @@ public static class RuleEndpoints
 
     private static RuleResponse Response(CategorizationRule r, IReadOnlyDictionary<Guid, string> payees) =>
         new(r.Id, r.Keyword, r.NameMatch, r.Amount, r.AmountMatch, r.AmountTo, r.Direction, r.AccountId, r.After, r.CategoryId, r.PayeeId,
-            r.PayeeId is { } id ? payees.GetValueOrDefault(id) : null, r.Ignore);
+            r.PayeeId is { } id ? payees.GetValueOrDefault(id) : null, r.Ignore, r.TagIds);
 }

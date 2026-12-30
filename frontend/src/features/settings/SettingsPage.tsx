@@ -13,6 +13,7 @@ import { PayeesSection } from './PayeesSection'
 import { RulesSection } from './RulesSection'
 import { SecuritySection } from './SecuritySection'
 import { ShortcutsSection } from './ShortcutsSection'
+import { TagsSection } from './TagsSection'
 
 type Section = { id: string; title: string; hint: string; icon: IconName; description?: string; Body: ComponentType; desktopOnly?: boolean }
 
@@ -41,6 +42,13 @@ const SECTIONS: Section[] = [
     hint: 'File charges like one you picked',
     icon: 'filter',
     Body: RulesSection,
+  },
+  {
+    id: 'tags',
+    title: 'Tags',
+    hint: 'Add, rename, recolor',
+    icon: 'tag',
+    Body: TagsSection,
   },
   {
     id: 'banks',

@@ -314,7 +314,7 @@ internal sealed partial class BankSync(
             var lines = step.Where(x => !joined.Contains(x.Charge.Id))
                 .Select(x => new ConfirmLine(x.Charge.Id, x.Guess.PayeeName, x.Guess.CategoryId,
                     Descriptions.LearnedName(x.Record.CleanedDescription), x.Guess.TransferAccountId,
-                    Teaches: x.Rule.CategoryId == null && x.Rule.PayeeName == null, Notes: x.Charge.Notes, Ignore: x.Rule.Ignore))
+                    Teaches: x.Rule.CategoryId == null && x.Rule.PayeeName == null, Notes: x.Charge.Notes, Ignore: x.Rule.Ignore, TagIds: x.Rule.TagIds))
                 .ToList();
             var receipt = await inbox.ConfirmAsync(lines, clock.GetUtcNow(), ct, automatic: true);
             joined.UnionWith(receipt.Transfers.Select(t => t.OtherTransactionId).OfType<Guid>());

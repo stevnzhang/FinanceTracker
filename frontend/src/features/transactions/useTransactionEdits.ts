@@ -42,7 +42,7 @@ function entryBody(t: Transaction): EntryBody {
     originalAmount: t.originalAmount,
     originalCurrency: t.originalCurrency,
     ignored: t.ignored,
-    lines: t.lines.map((l) => ({ categoryId: l.categoryId, amount: l.amount })),
+    lines: t.lines.map((l) => ({ categoryId: l.categoryId, amount: l.amount, tagIds: l.tagIds })),
   }
 }
 
@@ -55,7 +55,7 @@ export function transferBody(t: Transaction): TransferBody {
 
 /** The row as it will be once saved, shown before the server answers */
 function asEntry(t: Transaction, b: EntryBody): Transaction {
-  const lines = b.lines.map((l, i) => ({ id: t.lines[i]?.id ?? crypto.randomUUID(), categoryId: l.categoryId, amount: l.amount }))
+  const lines = b.lines.map((l, i) => ({ id: t.lines[i]?.id ?? crypto.randomUUID(), categoryId: l.categoryId, amount: l.amount, tagIds: l.tagIds ?? [] }))
   return { ...t, accountId: b.accountId, date: b.date, amount: b.amount, payeeId: b.payeeId ?? null, notes: b.notes ?? null, lines, ignored: b.ignored ?? t.ignored }
 }
 
@@ -107,7 +107,7 @@ export function useTransactionEdits() {
 
   const refresh = () => {
     // Categorizing a bank's charge takes it out of the Inbox and is remembered on its payee
-    for (const queryKey of [['transactions'], ['reports'], ['inbox'], ledgerKeys.payees]) void queryClient.invalidateQueries({ queryKey })
+    for (const queryKey of [['transactions'], ['reports'], ['inbox'], ['tags'], ['rules'], ledgerKeys.payees]) void queryClient.invalidateQueries({ queryKey })
   }
   // Changes the rows in every loaded list before the server answers, keeping each page its size
   const showIn = async (change: (items: Transaction[]) => Transaction[] | null) => {
@@ -190,7 +190,7 @@ export function useTransactionEdits() {
         body.lines = change.lines
       } else if (single && (change.amount !== undefined || change.categoryId)) {
         body.amount = change.amount ?? before.amount
-        body.lines = [{ categoryId: change.categoryId ?? before.lines[0].categoryId, amount: body.amount }]
+        body.lines = [{ categoryId: change.categoryId ?? before.lines[0].categoryId, amount: body.amount, tagIds: before.lines[0].tagIds }]
       }
       if (change.payee) body.payeeId = await payeeId(change.payee, newPayeeId)
       if (change.accountId) body.accountId = change.accountId
@@ -233,6 +233,26 @@ export function useTransactionEdits() {
         })
     })
 
+  /** Adds tags to every part of these transactions; Undo takes back only what was added */
+  const addTags = (ids: string[], tagIds: string[]) =>
+    attempt(async () => {
+      let added: components['schemas']['TagsAdded']
+      try {
+        added = checked(await api.POST('/api/transactions/tags', { body: { ids, tagIds } }))
+      } finally {
+        refresh()
+      }
+      toast('Added tags', () =>
+        void attempt(async () => {
+          try {
+            checked(await api.POST('/api/transactions/tags/undo', { body: added }), true)
+          } finally {
+            refresh()
+          }
+        }),
+      )
+    })
+
   /** A drag and drop; Undo puts it back where it was, on its old day */
   const move = (t: Transaction, body: MoveBody, message: string) =>
     attempt(async () => {
@@ -263,7 +283,7 @@ export function useTransactionEdits() {
       )
     })
 
-  return { changeEntry, changeTransfer, move, remove, review, problem, dismiss: () => setProblem(null) }
+  return { addTags, changeEntry, changeTransfer, move, remove, review, problem, dismiss: () => setProblem(null) }
 }
 
 export type TransactionEdits = ReturnType<typeof useTransactionEdits>

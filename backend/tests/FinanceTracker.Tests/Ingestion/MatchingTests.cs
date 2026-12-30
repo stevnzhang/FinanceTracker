@@ -114,7 +114,7 @@ public class MatchingTests
         var usual = Payee("Chipotle", Food, "CHIPOTLE");
         var saved = CategorizationRule.Create(Guid.NewGuid());
         saved.SetConditions("chipotle", null, null, null);
-        var rules = new RuleBook([(saved, Fun, null)]);
+        var rules = new RuleBook([(saved, Fun, null, [])]);
 
         var (guess, rule) = Matching.WithRules(Suggest("CHIPOTLE SF", "Dining Out", usual), rules, "CHIPOTLE SF", -5m, Guid.NewGuid(), new(2027, 1, 5), [usual], Categories);
 

@@ -57,9 +57,12 @@ public sealed partial class Transaction
         PayeeId = null;
         Lines.Single().Set(null, Amount);
         IsWaiting = !IsSynced;
-        // Only a rule can have ignored an import that goes back to waiting
+        // Only a rule can have ignored or tagged an import that goes back to waiting
         if (IsWaiting)
+        {
             Ignored = IgnoredFrom.None;
+            Lines.Single().SetTags([]);
+        }
         Review = ReviewStatus.Unreviewed;
     }
 
@@ -89,6 +92,7 @@ public sealed partial class Transaction
         Ignored = IgnoredFrom.None;
         PayeeId = null;
         Lines.Single().Set(transfer.Id, Amount);
+        Lines.Single().SetTags([]);
         IsWaiting = false;
     }
 

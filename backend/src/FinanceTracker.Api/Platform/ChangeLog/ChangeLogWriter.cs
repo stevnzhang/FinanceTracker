@@ -37,7 +37,7 @@ internal static class ChangeLogWriter
             {
                 if (NotLogged.Contains(property.Metadata.Name))
                     continue;
-                if (created ? property.CurrentValue is null : !property.IsModified || Equals(property.OriginalValue, property.CurrentValue))
+                if (created ? property.CurrentValue is null or Guid[] { Length: 0 } : !property.IsModified || Equals(property.OriginalValue, property.CurrentValue))
                     continue;
 
                 log.Add(new ChangeLogEntry
@@ -61,6 +61,7 @@ internal static class ChangeLogWriter
         null => null,
         bool flag => flag ? "true" : "false",
         DateTimeOffset time => time.ToString("O", CultureInfo.InvariantCulture),
+        Guid[] ids => string.Join(",", ids),
         IFormattable formattable => formattable.ToString(null, CultureInfo.InvariantCulture),
         _ => value.ToString(),
     };

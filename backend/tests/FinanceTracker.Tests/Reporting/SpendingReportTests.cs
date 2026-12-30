@@ -321,4 +321,38 @@ public class SpendingReportTests(ApiFixture fixture) : IClassFixture<ApiFixture>
         Assert.Equal(3, (await PurchasesAsync(market)).Items.Count);
         Assert.Equal((3, 0), ((await PurchasesAsync(landlord)).Items.Count, (await PurchasesAsync(landlord, "&isFixed=false")).Items.Count));
     }
+
+    [Fact]
+    public async Task R77_A_tags_amount_is_the_net_spending_of_its_parts_and_a_part_counts_under_each()
+    {
+        var (app, api) = await fixture.CreateIsolatedAppAsync();
+        await using var _ = app;
+        using var __ = api;
+        var account = await api.CreateAccountAsync();
+        var (trip, birthday, unused) = (await api.CreateTagAsync(), await api.CreateTagAsync(), await api.CreateTagAsync());
+        var (food, shop, rent) = ((await api.CategoryAsync("Groceries")).Id, (await api.CategoryAsync("Shopping")).Id, (await api.CategoryAsync("Rent")).Id);
+        var income = (await api.CategoriesAsync()).First(c => c.Kind == CategoryKind.Income).Id;
+        async Task<Guid> Spend(decimal amount, Guid category, params Guid[] tags) =>
+            (await api.CreateTransactionAsync(LedgerApi.NewTransaction(account.Id, amount, category, Day(1, 5)) with { Lines = [new(category, amount, tags)] })).Id;
+        await Spend(-100.00m, food, trip.Id);
+        await Spend(-60.00m, shop, trip.Id, birthday.Id);
+        // A split part counts alone, and a refund lowers the tag
+        await api.CreateTransactionAsync(LedgerApi.NewTransaction(account.Id, -30.00m, food, Day(1, 6)) with
+        {
+            Lines = [new(food, -10.00m, [trip.Id]), new(shop, -20.00m, [])],
+        });
+        await Spend(5.00m, shop, trip.Id);
+        await Spend(-200.00m, rent, birthday.Id);
+        await Spend(50.00m, income, unused.Id);
+        await IgnoreAsync(app.Services, await Spend(-70.00m, food, unused.Id), IgnoredFrom.Everything);
+        var gone = await api.CreateTagAsync();
+        await Spend(-1.00m, food, gone.Id);
+        await api.SendAsync(HttpMethod.Delete, $"/api/tags/{gone.Id}");
+
+        var all = await ReportAsync(api, Month, Day(1), Day(1, 31));
+        var withoutBills = await ReportAsync(api, Month, Day(1), Day(1, 31), includeBills: false);
+
+        Assert.Equal([new SpendingTag(birthday.Id, 260.00m, 2), new SpendingTag(trip.Id, 165.00m, 4)], all.Tags);
+        Assert.Equal([new SpendingTag(trip.Id, 165.00m, 4), new SpendingTag(birthday.Id, 60.00m, 1)], withoutBills.Tags);
+    }
 }

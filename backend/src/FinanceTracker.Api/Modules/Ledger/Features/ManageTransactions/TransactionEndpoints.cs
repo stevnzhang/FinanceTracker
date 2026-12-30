@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace FinanceTracker.Api.Modules.Ledger.Features.ManageTransactions;
 
-public sealed record LineResponse(Guid Id, Guid? CategoryId, decimal Amount);
+public sealed record LineResponse(Guid Id, Guid? CategoryId, decimal Amount, IReadOnlyList<Guid> TagIds);
 
 /// <summary>BankName is set on a connected bank's own charge, whose amount and date can't be changed</summary>
 public sealed record TransactionResponse(
@@ -16,7 +16,7 @@ public sealed record TransactionResponse(
 {
     public static TransactionResponse From(Transaction t) =>
         new(t.Id, t.AccountId, t.Date, t.Amount, t.PayeeId, t.Notes, t.OriginalAmount, t.OriginalCurrency,
-            t.DayOrder, t.TransferGroupId, t.TransferAccountId, t.Lines.Select(l => new LineResponse(l.Id, l.CategoryId, l.Amount)).ToList(), t.Review, t.BankName, t.Ignored, t.IsPending);
+            t.DayOrder, t.TransferGroupId, t.TransferAccountId, t.Lines.Select(l => new LineResponse(l.Id, l.CategoryId, l.Amount, l.TagIds)).ToList(), t.Review, t.BankName, t.Ignored, t.IsPending);
 }
 
 public sealed record CreateTransactionRequest(
@@ -43,6 +43,15 @@ public sealed record ReviewResponse(List<PreviousReview> Previous);
 
 public sealed record PreviousReview(ReviewStatus Status, List<Guid> Ids);
 
+/// <summary>Tags to put on every part of the transactions</summary>
+public sealed record AddTagsRequest(List<Guid> Ids, List<Guid> TagIds);
+
+/// <summary>The lines that gained one tag</summary>
+public sealed record TaggedLines(Guid TagId, List<Guid> LineIds);
+
+/// <summary>What adding tags changed, sent back as it is to undo it</summary>
+public sealed record TagsAdded(List<TaggedLines> Added);
+
 public static class TransactionEndpoints
 {
     private const int MaxReview = 20_000;
@@ -54,6 +63,8 @@ public static class TransactionEndpoints
         transactions.MapGet("/{id:guid}", GetTransaction).WithName("GetTransaction");
         transactions.MapPost("", CreateTransaction).WithName("CreateTransaction");
         transactions.MapPost("/review", ReviewTransactions).WithName("ReviewTransactions");
+        transactions.MapPost("/tags", AddTags).WithName("AddTransactionTags");
+        transactions.MapPost("/tags/undo", UndoAddTags).WithName("UndoAddTransactionTags");
         transactions.MapPut("/{id:guid}", UpdateTransaction).WithName("UpdateTransaction");
         transactions.MapDelete("/{id:guid}", DeleteTransaction).WithName("DeleteTransaction");
         transactions.MapPost("/{id:guid}/restore", RestoreTransaction).WithName("RestoreTransaction");
@@ -88,6 +99,7 @@ public static class TransactionEndpoints
         if (await ClientIds.FindExistingAsync(db.Set<Transaction>(), request.Id) is { } existing)
             return TypedResults.Ok(TransactionResponse.From((await LedgerQueries.FindTransactionAsync(db, existing.Id))!));
 
+        await RefuseUnknownTagsAsync(db, request.Lines, []);
         var details = await DetailsAsync(db, request.AccountId, request.Date, request.Amount, request.PayeeId, request.Notes,
             request.OriginalAmount, request.OriginalCurrency, request.Lines);
         var transaction = Transaction.CreateCategorized(request.Id, details, await LedgerQueries.CategoriesAsync(db),
@@ -104,6 +116,7 @@ public static class TransactionEndpoints
         if (await LedgerQueries.FindTransactionAsync(db, id) is not { } transaction)
             return TypedResults.NotFound();
 
+        await RefuseUnknownTagsAsync(db, request.Lines, transaction.Lines.SelectMany(l => l.TagIds));
         var details = await DetailsAsync(db, request.AccountId, request.Date, request.Amount, request.PayeeId, request.Notes,
             request.OriginalAmount, request.OriginalCurrency, request.Lines);
         var currentAccount = await db.Set<Account>().SingleAsync(a => a.Id == transaction.AccountId);
@@ -136,6 +149,40 @@ public static class TransactionEndpoints
         await db.SaveChangesAsync();
         return TypedResults.Ok(new ReviewResponse(previous));
     }
+
+    /// <summary>Adds the tags to every part of those that are charges; returns what each tag was added to</summary>
+    private static async Task<Ok<TagsAdded>> AddTags(AddTagsRequest request, AppDbContext db)
+    {
+        if (request.Ids is not { Count: > 0 and <= MaxReview } ids)
+            throw new LedgerRuleException("ids", $"Choose 1 to {MaxReview} transactions");
+        if (request.TagIds is not { Count: > 0 })
+            throw new LedgerRuleException("tagIds", "Pick a tag");
+        await LedgerQueries.RefuseUnknownTagsAsync(db, request.TagIds, []);
+
+        var lines = (await LedgerQueries.Charges(db).Include(t => t.AllLines).Where(t => ids.Contains(t.Id)).ToListAsync())
+            .SelectMany(t => t.Lines).ToList();
+        var added = request.TagIds.Distinct().Select(tag => new TaggedLines(tag, lines.Where(l => !l.TagIds.Contains(tag)).Select(l => l.Id).ToList())).ToList();
+        foreach (var line in lines)
+            line.SetTags(line.TagIds.Union(request.TagIds));
+        await db.SaveChangesAsync();
+        return TypedResults.Ok(new TagsAdded(added));
+    }
+
+    /// <summary>Takes each tag off exactly the lines that gained it</summary>
+    private static async Task<NoContent> UndoAddTags(TagsAdded request, AppDbContext db)
+    {
+        var ids = (request.Added ?? []).SelectMany(a => a.LineIds ?? []).Distinct().ToList();
+        if (ids.Count is 0 or > MaxReview * Transaction.MaxLines)
+            throw new LedgerRuleException("added", "Send what was added");
+
+        foreach (var line in await db.Set<TransactionLine>().Where(l => ids.Contains(l.Id)).ToListAsync())
+            line.SetTags(line.TagIds.Except(request.Added!.Where(a => a.LineIds.Contains(line.Id)).Select(a => a.TagId)));
+        await db.SaveChangesAsync();
+        return TypedResults.NoContent();
+    }
+
+    private static Task RefuseUnknownTagsAsync(AppDbContext db, List<LineInput>? lines, IEnumerable<Guid> already) =>
+        LedgerQueries.RefuseUnknownTagsAsync(db, lines?.SelectMany(l => l?.TagIds ?? []), already);
 
     private static async Task<Results<NoContent, NotFound>> DeleteTransaction(Guid id, AppDbContext db, TimeProvider clock)
     {

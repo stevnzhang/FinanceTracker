@@ -40,6 +40,9 @@ export const TAG_DASHED = TAG + ' border-dashed border-border-control text-text-
 /** A bank's name for a payee, as it appears on statements, such as "UBER *TRIP" */
 export const BANK_NAME_CHIP = 'rounded-sm bg-surface-subtle px-1.5 py-0.5 font-mono text-caption text-text-secondary'
 
+/** A tag's pill: its colored dot and name */
+export const TAG_CHIP = 'inline-flex max-w-full items-center gap-1.5 rounded-full border border-border pl-2 text-label font-medium whitespace-nowrap'
+
 /** A key as printed on the keyboard, in the list of shortcuts */
 export const KEY_CHIP =
   'inline-flex h-6 min-w-6 items-center justify-center rounded-sm border border-border-control bg-surface-subtle px-1.5 font-mono text-caption'

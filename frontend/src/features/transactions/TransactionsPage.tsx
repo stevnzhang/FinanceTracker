@@ -90,6 +90,11 @@ export function TransactionsPage() {
     if (await edits.review([...ticked], status, `Marked ${ticked.size.toLocaleString('en-US')} ${what}`)) setTicked([])
     setMarking(false)
   }
+  const addTags = async (tagIds: string[]) => {
+    setMarking(true)
+    if (await edits.addTags([...ticked], tagIds)) setTicked([])
+    setMarking(false)
+  }
   const detailsKey = opened?.key ?? null
   const openDetails = (t: Transaction, startSplit = false) =>
     setOpened((was) => {
@@ -135,7 +140,7 @@ export function TransactionsPage() {
   const amountSort = sort === 'high' ? 'desc' : sort === 'low' ? 'asc' : null
   const accountChosen = filters.account !== null
 
-  const clear = () => set({ month: null, type: null, account: null, category: null, review: null })
+  const clear = () => set({ month: null, type: null, account: null, category: null, tag: null, review: null })
   const onSearch = (q: string) => set({ q }, true)
   const ready = list.data && names
   const blank = ready && !list.isPlaceholderData && items.length === 0 && !narrowed && !filters.q.trim()
@@ -350,7 +355,7 @@ export function TransactionsPage() {
         )}
       </div>
       {ruleForm}
-      {ticked.size > 0 && <ReviewBar count={ticked.size} busy={marking} onMark={(status) => void mark(status)} onClear={() => setTicked([])} />}
+      {ticked.size > 0 && <ReviewBar count={ticked.size} busy={marking} onMark={(status) => void mark(status)} onAddTags={(tagIds) => void addTags(tagIds)} onClear={() => setTicked([])} />}
       <p aria-live="assertive" className="sr-only">
         {status}
       </p>

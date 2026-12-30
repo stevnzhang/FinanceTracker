@@ -57,11 +57,14 @@ export function DetailsPanel({ transaction: t, names, edits, onClose, onAddRule,
   const [busy, setBusy] = useState(false)
   // Untouched, the lines and amount follow the row like the other fields
   const [draft, setDraft] = useState<SplitLine[] | null>(() =>
-    splitting && t.lines.length === 1 ? startSplit(t.lines[0].categoryId, Math.abs(t.amount).toFixed(2)) : null,
+    splitting && t.lines.length === 1 ? startSplit(t.lines[0].categoryId, Math.abs(t.amount).toFixed(2), t.lines[0].tagIds) : null,
   )
   const [typed, setTyped] = useState<string | null>(null)
+  // Tags of an unsplit charge; once there is a draft they live in its lines
+  const [tags, setTags] = useState<string[] | null>(null)
 
-  const lines = draft ?? linesOf(t)
+  const saved = linesOf(t)
+  const lines = draft ?? (tags && saved.length === 1 ? [{ ...saved[0], tagIds: tags }] : saved)
   const amount = typed ?? Math.abs(t.amount).toFixed(2)
   const total = toCents(amount)
   const direction = t.amount < 0 ? -1 : 1
@@ -85,7 +88,7 @@ export function DetailsPanel({ transaction: t, names, edits, onClose, onAddRule,
     if (shown.fromId !== sides.fromAccountId) move.fromAccountId = shown.fromId
     if (shown.toId !== sides.toAccountId) move.toAccountId = shown.toId
   } else if (shown.accountId !== t.accountId) entry.accountId = shown.accountId
-  if (!sides && (draft || typed !== null)) {
+  if (!sides && (draft || typed !== null || tags)) {
     const next = requestLines(lines, total, direction)
     const signed = (direction * total) / 100
     if (signed !== t.amount || !sameLines(t, next)) {
@@ -133,11 +136,12 @@ export function DetailsPanel({ transaction: t, names, edits, onClose, onAddRule,
   // Changes are saved first, so the rule never meets an unsaved edit
   const addRule = async () => {
     if (changed && !(await commit())) return
-    onAddRule({ ...ruleFrom(t, names), amount: total / 100, accountId: shown.accountId, categoryId: split ? null : (lines[0]?.categoryId ?? null) })
+    onAddRule({ ...ruleFrom(t, names), amount: total / 100, accountId: shown.accountId, categoryId: split ? null : (lines[0]?.categoryId ?? null), tagIds: split ? [] : lines[0].tagIds })
     if (changed) return onClose()
     // A field set back to what it was must follow the row again, or the next Save would undo the rule
     setIgnore(null)
     setDraft(null)
+    setTags(null)
   }
 
   const remove = async () => {
@@ -229,7 +233,8 @@ export function DetailsPanel({ transaction: t, names, edits, onClose, onAddRule,
               ? undefined
               : {
                   onCreateRule: busy || (changed && !valid) ? undefined : () => void addRule(),
-                  onSplit: () => setDraft(startSplit(lines[0].categoryId, amount)),
+                  tags: split ? undefined : { value: lines[0].tagIds, onChange: (tagIds) => (draft ? setDraft([{ ...draft[0], tagIds }]) : setTags(tagIds)) },
+                  onSplit: () => setDraft(startSplit(lines[0].categoryId, amount, lines[0].tagIds)),
                   splitEditor: split && <SplitEditor transaction={t} lines={lines} total={total} direction={direction} onChange={setDraft} />,
                   splitStarted: split && t.lines.length === 1,
                   ignored,

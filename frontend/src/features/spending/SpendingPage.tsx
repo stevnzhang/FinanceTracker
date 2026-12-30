@@ -23,6 +23,8 @@ import { useAccounts, useCategories, usePayees, useToday } from '../ledger/useLe
 import type { Category } from '../quick-add/useQuickAddData'
 import { RuleDialog } from '../rules/RuleDialog'
 import type { RuleBody } from '../rules/useRules'
+import { TagDot } from '../tags/TagChip'
+import { useTags, type Tag } from '../tags/useTags'
 import { FrequentList, FrequentRows } from './FrequentSpend'
 import { NeedsCategory } from './NeedsCategory'
 import { PeriodStrip } from './PeriodStrip'
@@ -34,6 +36,11 @@ const KINDS: { value: Shown; label: string }[] = [
   { value: 'Month', label: 'Month' },
   { value: 'Year', label: 'Year' },
   { value: 'Custom', label: 'Custom' },
+]
+
+const VIEWS: { value: 'categories' | 'tags'; label: string }[] = [
+  { value: 'categories', label: 'Categories' },
+  { value: 'tags', label: 'Tags' },
 ]
 
 const SHOWN = 5
@@ -58,6 +65,8 @@ function amountOf(drill: Drill, data: SpendingReport): number | null {
       return null
     case 'category':
       return data.categories.find((c) => c.categoryId === drill.id)?.amount ?? 0
+    case 'tag':
+      return data.tags.find((x) => x.tagId === drill.id)?.amount ?? 0
     case 'purchases':
       return data.frequent.find((f) => f.payeeId === drill.id)?.total ?? null
   }
@@ -77,15 +86,16 @@ export function SpendingPage() {
   const accounts = useAccounts()
   const categories = useCategories()
   const payees = usePayees()
-  const { list, frequentOpen, payeeId, openList, openFrequent, openPayee, closeList, closePayee } = useOpenList()
+  const tags = useTags()
+  const { list, frequentOpen, payeeId, openList, openFrequent, openPayee, closeList, closePayee } = useOpenList(period.includeBills)
   const [spendOpen, setSpendOpen] = useState(false)
   const [ruleFor, setRuleFor] = useState<Partial<RuleBody> | null>(null)
 
-  const queries = [periods, report, accounts, categories, payees]
+  const queries = [periods, report, accounts, categories, payees, tags]
   const title = desktop && <h1 className="text-title font-semibold">Spending</h1>
   if (queries.some((q) => q.isError && !q.data))
     return <LoadError busy={queries.some((q) => q.isFetching)} onRetry={() => queries.forEach((q) => q.isError && void q.refetch())} />
-  if (!report.data || !accounts.data || !categories.data || !payees.data)
+  if (!report.data || !accounts.data || !categories.data || !payees.data || !tags.data)
     return (
       <div className="flex flex-col gap-4 py-1 md:py-0">
         {title}
@@ -182,7 +192,14 @@ export function SpendingPage() {
             </label>
           </div>
 
-          <Categories data={data} names={names} previous={by === 'Custom' ? null : previousLabel(by, from, today)} open={open} />
+          <div className="md:max-w-md">
+            <SegmentedControl label="Breakdown by" options={VIEWS} value={period.view} onChange={(view) => period.show({ view })} />
+          </div>
+          {period.view === 'tags' ? (
+            <Tags data={data} tags={tags.data} bills={period.includeBills} open={open} />
+          ) : (
+            <Categories data={data} names={names} previous={by === 'Custom' ? null : previousLabel(by, from, today)} open={open} />
+          )}
         </div>
 
         <div className="flex min-w-0 flex-col gap-4">
@@ -271,7 +288,7 @@ export function SpendingPage() {
       <DrillDown
         drill={list}
         onClose={closeList}
-        title={list?.kind === 'fixed' ? 'Bills' : list?.kind === 'flexible' ? 'Spending' : undefined}
+        title={list?.kind === 'fixed' ? 'Bills' : list?.kind === 'flexible' ? 'Spending' : list?.kind === 'tag' ? tags.data.find((t) => t.id === list.id)?.name : undefined}
         amount={list && amountOf(list, data)}
         subtitle={label}
         link={list ? transactionsLink(list, listPeriod) : ''}
@@ -364,6 +381,36 @@ function Categories({ data, names, previous, open }: CategoriesProps) {
         <button type="button" aria-expanded={all} onClick={() => setAll(!all)} className={MORE_ROW}>
           {all ? 'See less' : 'See more'}
         </button>
+      )}
+    </div>
+  )
+}
+
+type TagsProps = { data: SpendingReport; tags: Tag[]; bills: boolean; open: CategoriesProps['open'] }
+
+/** Each tag's spending, largest first; a charge with two counts under both, so there is no total */
+function Tags({ data, tags, bills, open }: TagsProps) {
+  const rows = data.tags.flatMap((r) => {
+    const tag = tags.find((t) => t.id === r.tagId)
+    return tag ? [{ ...r, tag }] : []
+  })
+  if (rows.length === 0) return <p className={LIST_CARD + ' px-4 py-6 text-center text-body text-text-muted'}>No tagged spending in this period</p>
+  return (
+    <div className={LIST_CARD + ' divide-y divide-divider'}>
+      {rows.map(({ tag, amount, count }) =>
+        open(
+          { kind: 'tag', id: tag.id, bills },
+          <>
+            <TagDot color={tag.color} />
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span className="truncate text-body font-medium">{tag.name}</span>
+              <span className="text-caption text-text-muted">{countOf(count)}</span>
+            </span>
+            <Money amount={amount < 0 ? -amount : amount} signed={amount < 0} className="text-body font-semibold" />
+            <Chevron />
+          </>,
+          tag.id,
+        ),
       )}
     </div>
   )

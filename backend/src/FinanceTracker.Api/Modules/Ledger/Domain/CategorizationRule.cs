@@ -10,7 +10,7 @@ public enum AmountMatch { Equal, Between, Less, Greater }
 
 public enum MoneyDirection { Any, Out, In }
 
-/// <summary>Files charges like one you picked: every condition must hold, and it sets a category, a payee or an ignore level</summary>
+/// <summary>Files charges like one you picked: every condition must hold, and it sets a category, a payee, an ignore level or tags</summary>
 public sealed class CategorizationRule : Record
 {
     public const int MaxKeywordLength = 100;
@@ -36,6 +36,7 @@ public sealed class CategorizationRule : Record
     public Guid? CategoryId { get; private set; }
     public Guid? PayeeId { get; private set; }
     public IgnoredFrom Ignore { get; private set; }
+    public Guid[] TagIds { get; private set; } = [];
 
     private CategorizationRule() { }
 
@@ -72,16 +73,18 @@ public sealed class CategorizationRule : Record
     }
 
     /// <summary>A category it already has may stay even if archived since, but a new one must be active</summary>
-    public void SetEffects(Category? category, Payee? payee, IgnoredFrom ignore)
+    public void SetEffects(Category? category, Payee? payee, IgnoredFrom ignore, IEnumerable<Guid>? tagIds = null)
     {
+        var tags = Tag.Replaced(TagIds, tagIds ?? []);
         if (category is not null && category.Id != CategoryId && (category.IsBuiltIn || category.IsArchived))
             throw new LedgerRuleException("categoryId", "Pick an active category");
-        if (category is null && payee is null && ignore == IgnoredFrom.None)
-            throw new LedgerRuleException("categoryId", "Pick a category, a name or an ignore level");
+        if (category is null && payee is null && ignore == IgnoredFrom.None && tags.Length == 0)
+            throw new LedgerRuleException("categoryId", "Pick a category, a name, an ignore level or a tag");
 
         CategoryId = category?.Id;
         PayeeId = payee?.Id;
         Ignore = ignore;
+        TagIds = tags;
     }
 
     /// <summary>For a charge that is arriving; past ones are found by the same conditions in the database</summary>

@@ -2,6 +2,7 @@ using FinanceTracker.Api.Modules.Ledger.Features.ManageAccounts;
 using FinanceTracker.Api.Modules.Ledger.Features.ManageCategories;
 using FinanceTracker.Api.Modules.Ledger.Features.ManagePayees;
 using FinanceTracker.Api.Modules.Ledger.Features.ManageRules;
+using FinanceTracker.Api.Modules.Ledger.Features.ManageTags;
 using FinanceTracker.Api.Modules.Ledger.Features.ManageTransactions;
 using FinanceTracker.Api.Modules.Ledger.Features.ManageTransfers;
 using FinanceTracker.Api.Modules.Ledger.Features.SearchTransactions;
@@ -22,6 +23,7 @@ public static class LedgerModule
         ledger.MapCategoryEndpoints();
         ledger.MapPayeeEndpoints();
         ledger.MapRuleEndpoints();
+        ledger.MapTagEndpoints();
         ledger.MapSearchTransactionsEndpoints();
         ledger.MapNoteworthyEndpoint();
         ledger.MapTransactionEndpoints();

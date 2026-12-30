@@ -4,7 +4,7 @@ using FinanceTracker.Api.Platform.Database;
 namespace FinanceTracker.Api.Modules.Ledger.Domain;
 
 /// <summary>One line as entered; a transaction you enter always has a category, only a bank's own charge may have none</summary>
-public sealed record LineInput(Guid? CategoryId, decimal Amount);
+public sealed record LineInput(Guid? CategoryId, decimal Amount, IReadOnlyList<Guid>? TagIds = null);
 
 /// <summary>A foreign purchase's amount in its own currency, kept for reference only</summary>
 public sealed record OriginalAmount(decimal Amount, string Currency)
@@ -31,6 +31,9 @@ public sealed class TransactionLine : Record
     public Guid? CategoryId { get; private set; }
     public decimal Amount { get; private set; }
 
+    /// <summary>In the order added; replaced, never mutated</summary>
+    public Guid[] TagIds { get; private set; } = [];
+
     private TransactionLine() { }
 
     internal TransactionLine(Guid transactionId, int position)
@@ -45,6 +48,8 @@ public sealed class TransactionLine : Record
         CategoryId = categoryId;
         Amount = amount;
     }
+
+    public void SetTags(IEnumerable<Guid> tagIds) => TagIds = Tag.Replaced(TagIds, tagIds);
 
     /// <summary>Used when its category is merged into another</summary>
     public void MoveToCategory(Category into) => CategoryId = into.Id;
@@ -172,9 +177,15 @@ public sealed partial class Transaction : Record
     }
 
     /// <summary>Sets what a rule decides, keeping a split's lines and the review status; true when anything changed</summary>
-    public bool ApplyRule(Category? category, Payee? payee, IgnoredFrom ignore)
+    public bool ApplyRule(Category? category, Payee? payee, IgnoredFrom ignore, IReadOnlyList<Guid>? tagIds = null)
     {
         var changed = false;
+        foreach (var line in Lines)
+        {
+            var had = line.TagIds;
+            line.SetTags(had.Union(tagIds ?? []));
+            changed |= line.TagIds != had;
+        }
         if (category is not null && Lines.Count() == 1 && Lines.Single().CategoryId != category.Id)
         {
             Lines.Single().Set(category.Id, Amount);
@@ -250,12 +261,21 @@ public sealed partial class Transaction : Record
         {
             var line = i < current.Count ? current[i] : AddLine();
             line.Set(lines[i].CategoryId, lines[i].Amount);
+            // A new part starts with the first part's tags; otherwise leaving them out keeps them
+            if ((lines[i].TagIds ?? (i < current.Count ? null : Lines.First().TagIds)) is { } tagIds)
+                line.SetTags(tagIds);
         }
         foreach (var leftover in current.Skip(lines.Count))
             leftover.DeletedAt = now;
     }
 
-    private void SetSingleLine(Guid categoryId) => (Lines.SingleOrDefault() ?? AddLine()).Set(categoryId, Amount);
+    // Only a transfer's side is made this way, and a transfer has no tags
+    private void SetSingleLine(Guid categoryId)
+    {
+        var line = Lines.SingleOrDefault() ?? AddLine();
+        line.Set(categoryId, Amount);
+        line.SetTags([]);
+    }
 
     private TransactionLine AddLine()
     {

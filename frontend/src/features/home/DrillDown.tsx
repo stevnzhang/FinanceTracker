@@ -41,7 +41,7 @@ type DrillDownProps = {
 /** The transactions a figure on Home or Spending adds up, over the page: a drawer on desktop, a screen on the phone; a row opens to be edited */
 export function DrillDown({ drill, onClose, title, amount, subtitle, link, today, categories, ...range }: DrillDownProps) {
   const desktop = useIsDesktop()
-  const heading = !drill ? '' : drill.kind === 'category' ? (categories.get(drill.id)?.name ?? 'Category') : drill.kind === 'purchases' ? drill.name : (title ?? TITLES[drill.kind])
+  const heading = !drill ? '' : drill.kind === 'category' ? (categories.get(drill.id)?.name ?? 'Category') : drill.kind === 'purchases' ? drill.name : (title ?? (drill.kind === 'tag' ? 'Tag' : TITLES[drill.kind]))
   const rows = drill && <Rows drill={drill} {...range} today={today} categories={categories} />
 
   if (!desktop)
@@ -115,7 +115,7 @@ function Rows({ drill, from, to, today, categories }: { drill: Drill; from: stri
     .flatMap((p) => p.items)
     // The figure leaves these out, so its list does too
     .filter((t) => drill.kind === 'ignored' || t.ignored !== 'Everything')
-    .flatMap((t) => t.lines.filter((l) => counts(drill, l.categoryId, categories)).map((line) => ({ t, line })))
+    .flatMap((t) => t.lines.filter((l) => counts(drill, l, categories)).map((line) => ({ t, line })))
   return (
     <div className="flex flex-col divide-y divide-divider border-t border-divider">
       {edits.problem && !editing && <ProblemLine problem={edits.problem} onDismiss={edits.dismiss} />}
@@ -160,13 +160,14 @@ function Rows({ drill, from, to, today, categories }: { drill: Drill; from: stri
   )
 }
 
-function counts(drill: Drill, categoryId: string | null, categories: Map<string, Category>) {
+function counts(drill: Drill, { categoryId, tagIds }: Transaction['lines'][number], categories: Map<string, Category>) {
   if (drill.kind === 'category') return categoryId === drill.id
   if (drill.kind === 'uncategorized') return categoryId === null
   const category = categories.get(categoryId ?? '')
   if (drill.kind === 'income') return category?.kind === 'Income'
   if (drill.kind === 'transfers') return category?.kind === 'Transfer'
   const spending = !category || category.kind === 'Expense'
+  if (drill.kind === 'tag') return spending && tagIds.includes(drill.id) && (drill.bills || !category?.isFixed)
   if (drill.kind === 'purchases') return spending && (drill.bills || !category?.isFixed)
   return spending && (drill.kind === 'total' || drill.kind === 'ignored' || (category?.isFixed ?? false) === (drill.kind === 'fixed'))
 }

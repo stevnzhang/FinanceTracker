@@ -25,6 +25,7 @@ export type Filters = {
   type: TypeFilter | null
   account: string | null
   category: string | null
+  tag: string | null
   review: ReviewFilter | null
   q: string
 }
@@ -64,6 +65,7 @@ export function useTransactionFilters() {
     account: id('account'),
     // "none" stands for what still needs a category
     category: params.get('category') === 'none' ? 'none' : id('category'),
+    tag: id('tag'),
     review: pick('review', ['unreviewed', 'reviewed', 'skipped'] as const),
     q: params.get('q') ?? '',
   }
@@ -87,7 +89,7 @@ export function useTransactionFilters() {
       { replace },
     )
   }
-  const narrowed = filters.month !== null || filters.from !== null || filters.to !== null || filters.type !== null || filters.account !== null || filters.category !== null || filters.review !== null
+  const narrowed = filters.month !== null || filters.from !== null || filters.to !== null || filters.type !== null || filters.account !== null || filters.category !== null || filters.tag !== null || filters.review !== null
 
   return { filters, sort, set, narrowed }
 }
@@ -101,6 +103,7 @@ function asQuery(f: Filters): SearchQuery {
     categoryId: f.category && f.category !== 'none' ? f.category : undefined,
     uncategorized: f.category === 'none' || undefined,
     type: f.type ? TYPES[f.type] : undefined,
+    tagId: f.tag ?? undefined,
     isFixed: f.type === 'fixed' ? true : f.type === 'flexible' ? false : undefined,
     ignored: f.type === 'ignored' || undefined,
     review: f.review ? REVIEWS[f.review] : undefined,

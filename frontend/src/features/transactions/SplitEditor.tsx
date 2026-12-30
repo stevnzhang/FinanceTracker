@@ -9,7 +9,10 @@ import { DROPDOWN_BUTTON } from '../../design/Menu'
 import { useIsDesktop } from '../../design/useIsDesktop'
 import { useCategories } from '../ledger/useLedger'
 import { CategoryGrid } from '../quick-add/CategoryGrid'
-import { addLine, resolve, splitProblem, type SplitLine } from './split'
+import { TagChip } from '../tags/TagChip'
+import { TagPicker } from '../tags/TagPicker'
+import { useTags } from '../tags/useTags'
+import { addLine, removeLine, resolve, setAmount, splitProblem, type SplitLine } from './split'
 import type { Transaction } from './useTransactions'
 
 type SplitEditorProps = {
@@ -27,6 +30,7 @@ export function SplitEditor({ transaction: t, lines, total, direction, onChange 
   const desktop = useIsDesktop()
   const all = useCategories().data ?? []
   const [picking, setPicking] = useState<string | null>(null)
+  const allTags = useTags().data ?? []
   const { cents } = resolve(lines, total)
   const problem = splitProblem(lines, total)
 
@@ -51,6 +55,7 @@ export function SplitEditor({ transaction: t, lines, total, direction, onChange 
         const open = picking === line.key
         const shown = line.amount ?? (cents[i] > 0 ? (cents[i] / 100).toFixed(2) : '')
         const name = category?.name ?? 'Category'
+        const tags = line.tagIds.flatMap((id) => allTags.find((x) => x.id === id) ?? [])
         return (
           <div key={line.key} className="flex flex-col gap-2">
             <div className="flex items-center gap-1.5">
@@ -84,8 +89,8 @@ export function SplitEditor({ transaction: t, lines, total, direction, onChange 
                 size="field"
                 aria-label={`Line ${i + 1} amount`}
                 value={shown}
-                // Leaving the box reports the same text, which must not stop the last line taking what is left
-                onChange={(amount) => amount !== shown && set(line.key, { amount })}
+                // Leaving the box reports the same text, which must not change the line that takes what is left
+                onChange={(amount) => amount !== shown && onChange(setAmount(lines, line.key, amount))}
                 onFocus={(e) => e.currentTarget.select()}
                 sign={line.opposite ? (direction < 0 ? '+' : '−') : ''}
                 className="w-28 shrink-0 md:w-24"
@@ -95,7 +100,7 @@ export function SplitEditor({ transaction: t, lines, total, direction, onChange 
                 aria-label={`Remove line ${i + 1}`}
                 onClick={() => {
                   setPicking(null)
-                  onChange(lines.filter((l) => l.key !== line.key))
+                  onChange(removeLine(lines, line.key))
                 }}
                 className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-md text-title leading-none text-text-muted hover:bg-surface-subtle hover:text-text md:size-7"
               >
@@ -103,6 +108,24 @@ export function SplitEditor({ transaction: t, lines, total, direction, onChange 
               </button>
             </div>
             {open && !desktop && <CategoryGrid hideLabel groups={groups} value={line.categoryId} onChange={(id) => pick(line.key, id)} />}
+            <TagPicker value={line.tagIds} onChange={(tagIds) => set(line.key, { tagIds })} className="self-start">
+              {(trigger) => (
+                <span className="flex max-w-full flex-wrap items-center gap-1.5">
+                  {tags.map((x) => (
+                    <TagChip key={x.id} name={x.name} color={x.color} onRemove={() => set(line.key, { tagIds: line.tagIds.filter((id) => id !== x.id) })} />
+                  ))}
+                  <button
+                    type="button"
+                    aria-label={`Line ${i + 1}: add tags`}
+                    {...trigger}
+                    className="flex min-h-11 cursor-pointer items-center gap-1.5 rounded-md px-1 text-label text-text-muted hover:bg-surface-subtle md:min-h-7"
+                  >
+                    <Icon name="tag" size={16} />
+                    Add tags
+                  </button>
+                </span>
+              )}
+            </TagPicker>
           </div>
         )
       })}

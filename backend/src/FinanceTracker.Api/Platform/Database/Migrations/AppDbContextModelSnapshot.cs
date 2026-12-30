@@ -532,6 +532,12 @@ namespace FinanceTracker.Api.Platform.Database.Migrations
                     b.Property<Guid?>("PayeeId")
                         .HasColumnType("uuid");
 
+                    b.PrimitiveCollection<Guid[]>("TagIds")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid[]")
+                        .HasDefaultValueSql("'{}'");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -559,7 +565,7 @@ namespace FinanceTracker.Api.Platform.Database.Migrations
 
                             t.HasCheckConstraint("CK_CategorizationRules_NameOrAmount", "\"Keyword\" IS NOT NULL OR \"Amount\" IS NOT NULL");
 
-                            t.HasCheckConstraint("CK_CategorizationRules_SetsSomething", "\"CategoryId\" IS NOT NULL OR \"PayeeId\" IS NOT NULL OR \"Ignore\" <> 'None'");
+                            t.HasCheckConstraint("CK_CategorizationRules_SetsSomething", "\"CategoryId\" IS NOT NULL OR \"PayeeId\" IS NOT NULL OR \"Ignore\" <> 'None' OR cardinality(\"TagIds\") > 0");
                         });
                 });
 
@@ -700,6 +706,36 @@ namespace FinanceTracker.Api.Platform.Database.Migrations
                     b.ToTable("PayeeBankNames", (string)null);
                 });
 
+            modelBuilder.Entity("FinanceTracker.Api.Modules.Ledger.Domain.Tag", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Color")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Tags", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Tags_Color", "\"Color\" BETWEEN 1 AND 16");
+                        });
+                });
+
             modelBuilder.Entity("FinanceTracker.Api.Modules.Ledger.Domain.Transaction", b =>
                 {
                     b.Property<Guid>("Id")
@@ -832,6 +868,12 @@ namespace FinanceTracker.Api.Platform.Database.Migrations
 
                     b.Property<int>("Position")
                         .HasColumnType("integer");
+
+                    b.PrimitiveCollection<Guid[]>("TagIds")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid[]")
+                        .HasDefaultValueSql("'{}'");
 
                     b.Property<Guid>("TransactionId")
                         .HasColumnType("uuid");

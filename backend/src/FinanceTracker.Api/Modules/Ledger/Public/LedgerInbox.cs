@@ -22,7 +22,7 @@ public sealed record TransactionSummary(
 
 /// <summary>One import being reviewed, with a category or with an account it is a transfer to or from; the bank name is what the payee learns, unless the line teaches nothing</summary>
 public sealed record ConfirmLine(Guid TransactionId, string PayeeName, Guid? CategoryId, string BankName, Guid? TransferAccountId = null, bool Teaches = true, string? Notes = null,
-    IgnoredFrom Ignore = IgnoredFrom.None);
+    IgnoredFrom Ignore = IgnoredFrom.None, IReadOnlyList<Guid>? TagIds = null);
 
 public sealed record UsualChange(Guid PayeeId, Guid? PreviousCategoryId, Guid? PreviousTransferAccountId = null);
 

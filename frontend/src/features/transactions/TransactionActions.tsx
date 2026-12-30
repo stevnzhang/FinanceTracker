@@ -6,6 +6,9 @@ import { FORM_ROWS } from '../../design/patterns'
 import { Switch } from '../../design/Switch'
 import { IgnorePicker } from '../rules/IgnorePicker'
 import type { IgnoreLevel } from '../rules/useRules'
+import { TagChip } from '../tags/TagChip'
+import { TagPicker } from '../tags/TagPicker'
+import { useTagged } from '../tags/useTags'
 import type { ReviewStatus } from './useTransactions'
 
 const ROW = 'flex min-h-14 w-full items-center gap-3 px-3.5 text-left text-body md:min-h-12'
@@ -17,6 +20,8 @@ type TransactionActionsProps = {
   onNote: (note: string) => void
   /** What only a charge has; a transfer has a note and Reviewed alone */
   charge?: {
+    /** Absent on a split, whose parts each have their own */
+    tags?: { value: string[]; onChange: (ids: string[]) => void }
     /** Undefined while there are changes that can't be saved */
     onCreateRule: (() => void) | undefined
     onSplit: () => void
@@ -42,6 +47,7 @@ export function TransactionActions({ note, onNote, charge, status, reviewed, onR
 
   return (
     <div className={FORM_ROWS}>
+      {charge?.tags && <TagsRow {...charge.tags} />}
       <label className={ROW}>
         <RowIcon name="note" />
         <Input quiet aria-label="Note" value={note} onChange={(e) => onNote(e.target.value)} placeholder="Add note" className="-mx-3.5 min-w-0 flex-1" />
@@ -88,5 +94,34 @@ export function TransactionActions({ note, onNote, charge, status, reviewed, onR
         <Switch checked={reviewed} onChange={onReviewed} />
       </label>
     </div>
+  )
+}
+
+function TagsRow({ value, onChange }: { value: string[]; onChange: (ids: string[]) => void }) {
+  const tags = useTagged(value)
+  return (
+    <TagPicker value={value} onChange={onChange}>
+      {(trigger) => (
+        tags.length === 0 ? (
+          <button type="button" {...trigger} className={ROW + ' cursor-pointer'}>
+            <RowIcon name="tag" />
+            <span className="flex-1">Add tags</span>
+            <Icon name="plus" size={18} className="text-chevron" />
+          </button>
+        ) : (
+          <div className={ROW + ' py-1.5'}>
+            <RowIcon name="tag" />
+            <span className="flex min-w-0 flex-1 flex-wrap gap-1.5">
+              {tags.map((t) => (
+                <TagChip key={t.id} name={t.name} color={t.color} onRemove={() => onChange(value.filter((id) => id !== t.id))} />
+              ))}
+            </span>
+            <button type="button" aria-label="Add tags" {...trigger} className="-mr-3.5 flex size-11 shrink-0 cursor-pointer items-center justify-center">
+              <Icon name="plus" size={18} className="text-chevron" />
+            </button>
+          </div>
+        )
+      )}
+    </TagPicker>
   )
 }

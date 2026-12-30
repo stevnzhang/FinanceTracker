@@ -1,4 +1,6 @@
 import { useToday } from '../../features/ledger/useLedger'
+import { ColorSwatches } from '../../features/tags/ColorSwatches'
+import { TagChip, TagDot } from '../../features/tags/TagChip'
 import { Button } from '../Button'
 import { CategoryIcon } from '../CategoryIcon'
 import { Checkbox } from '../Checkbox'
@@ -22,6 +24,7 @@ export function ChoicesSection() {
   const [tab, setTab] = useState<'activity' | 'settings'>('activity')
   const [account, setAccount] = useState<'chk' | 'visa'>('chk')
   const [day, setDay] = useState(today)
+  const [color, setColor] = useState(1)
   const [on, setOn] = useState(true)
   const [off, setOff] = useState(false)
   const accounts = [
@@ -37,6 +40,16 @@ export function ChoicesSection() {
       note="Never the browser's select or date box: dropdowns are Picker and dates DatePicker, a panel on desktop and a bottom sheet on phone."
     >
       <div className="grid gap-5 md:grid-cols-2">
+        <Labelled label="TagChip and TagDot · a tag in a form row and in a list; TagPicker ticks any number of them">
+          <div className="flex flex-wrap items-center gap-2">
+            <TagChip name="Trip" color={1} />
+            <TagChip name="Birthday" color={5} onRemove={() => {}} />
+            <TagDot color={3} />
+          </div>
+        </Labelled>
+        <Labelled label="ColorSwatches · the sixteen tag colors" stretch>
+          <ColorSwatches value={color} onChange={setColor} />
+        </Labelled>
         <Labelled label="SegmentedControl · two or three choices" stretch>
           <SegmentedControl
             label="Kind"
