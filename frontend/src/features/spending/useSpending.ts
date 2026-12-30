@@ -25,9 +25,10 @@ export function usePeriod(today: string) {
   const day = custom ? first : isDay(asked) && asked < today ? asked : today
   const to = custom ? last : undefined
   const includeBills = params.get('bills') !== '0'
+  const view: 'categories' | 'tags' = params.get('view') === 'tags' ? 'tags' : 'categories'
 
-  const show = (next: { by?: Shown; day?: string; to?: string; bills?: boolean }) => {
-    const { by: kind, day: on, to: end, bills } = { by, day, to, bills: includeBills, ...next }
+  const show = (next: { by?: Shown; day?: string; to?: string; bills?: boolean; view?: 'categories' | 'tags' }) => {
+    const { by: kind, day: on, to: end, bills, view: list } = { by, day, to, bills: includeBills, view, ...next }
     const address = new URLSearchParams()
     if (kind === 'Custom') {
       address.set('from', on)
@@ -37,9 +38,10 @@ export function usePeriod(today: string) {
       if (on < today) address.set('day', on)
     }
     if (!bills) address.set('bills', '0')
+    if (list === 'tags') address.set('view', 'tags')
     setParams(address, { replace: true })
   }
-  return { by, day, to, includeBills, show }
+  return { by, day, to, includeBills, view, show }
 }
 
 const LISTS = ['income', 'fixed', 'flexible', 'uncategorized', 'ignored', 'transfers'] as const
@@ -47,13 +49,14 @@ const LISTS = ['income', 'fixed', 'flexible', 'uncategorized', 'ignored', 'trans
 const isId = (value: string | null): value is string => value !== null && /^[0-9a-f-]{36}$/i.test(value)
 
 /** The list open over Spending and a payee's purchases over that, each its own step in the address, so Back closes one and leaves what is under it where it was */
-export function useOpenList() {
+export function useOpenList(includeBills: boolean) {
   const [params, setParams] = useSearchParams()
   const location = useLocation()
   const navigate = useNavigate()
   const asked = params.get('list')
   const kind = LISTS.find((k) => k === asked)
-  const list: Drill | null = kind ? { kind } : isId(asked) ? { kind: 'category', id: asked } : null
+  const tag = asked?.startsWith('tag-') ? asked.slice(4) : null
+  const list: Drill | null = kind ? { kind } : isId(asked) ? { kind: 'category', id: asked } : isId(tag) ? { kind: 'tag', id: tag, bills: includeBills } : null
   const payee = params.get('payee')
 
   const push = (key: 'list' | 'payee', value: string) => {
@@ -76,7 +79,7 @@ export function useOpenList() {
     list,
     frequentOpen: asked === 'frequent',
     payeeId: isId(payee) ? payee : null,
-    openList: (drill: Drill) => push('list', drill.kind === 'category' ? drill.id : drill.kind),
+    openList: (drill: Drill) => push('list', drill.kind === 'category' ? drill.id : drill.kind === 'tag' ? `tag-${drill.id}` : drill.kind),
     openFrequent: () => push('list', 'frequent'),
     openPayee: (id: string) => push('payee', id),
     closeList: () => close('list'),

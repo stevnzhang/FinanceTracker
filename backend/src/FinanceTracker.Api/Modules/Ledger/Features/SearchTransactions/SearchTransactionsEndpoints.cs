@@ -10,14 +10,14 @@ namespace FinanceTracker.Api.Modules.Ledger.Features.SearchTransactions;
 
 public enum TransactionSort { Newest, Oldest, AmountHighToLow, AmountLowToHigh }
 
-/// <summary>From and to are inclusive; isFixed keeps only fixed (true) or flexible (false) spending; q matches a payee's name, the notes or an exact amount; uncategorized keeps what still needs a category; ignored keeps what is ignored from everything; purchasesFrom keeps a payee's purchases, so money out that isn't ignored from everything</summary>
+/// <summary>From and to are inclusive; isFixed keeps only fixed (true) or flexible (false) spending; q matches a payee's name, the notes or an exact amount; uncategorized keeps what still needs a category; ignored keeps what is ignored from everything; purchasesFrom keeps a payee's purchases, so money out that isn't ignored from everything; tagId keeps what has a part with the tag, and that part is the one the category, type and isFixed filters must hold for</summary>
 public sealed record TransactionFilter(
     [FromQuery(Name = "from")] DateOnly? From, [FromQuery(Name = "to")] DateOnly? To,
     [FromQuery(Name = "accountId")] Guid? AccountId, [FromQuery(Name = "categoryId")] Guid? CategoryId,
     [FromQuery(Name = "type")] TransactionType? Type, [FromQuery(Name = "isFixed")] bool? IsFixed,
     [FromQuery(Name = "review")] ReviewStatus? Review, [FromQuery(Name = "q")] string? Q,
     [FromQuery(Name = "uncategorized")] bool? Uncategorized = null, [FromQuery(Name = "ignored")] bool? Ignored = null,
-    [FromQuery(Name = "purchasesFrom")] Guid? PurchasesFrom = null);
+    [FromQuery(Name = "purchasesFrom")] Guid? PurchasesFrom = null, [FromQuery(Name = "tagId")] Guid? TagId = null);
 
 /// <summary>One page of the list; next is the offset of the following page, empty after the last</summary>
 public sealed record TransactionPage(List<TransactionResponse> Items, int? Next);
@@ -72,6 +72,8 @@ public static class SearchTransactionsEndpoints
         var shown = await ShownAsync(db, filter);
         var lines = db.Set<TransactionLine>()
             .Where(l => shown.Where(t => t.Ignored != IgnoredFrom.Everything).Select(t => t.Id).Contains(l.TransactionId));
+        if (filter.TagId is { } tagId)
+            lines = lines.Where(l => l.TagIds.Contains(tagId));
         if (filter.CategoryId is { } categoryId)
             lines = lines.Where(l => l.CategoryId == categoryId);
         if (filter.Uncategorized == true)
@@ -132,6 +134,20 @@ public static class SearchTransactionsEndpoints
             // A refund adds up to more than nothing
             shown = shown.Where(t => t.PayeeId == payeeId && t.Ignored != IgnoredFrom.Everything
                 && spending.Where(l => l.TransactionId == t.Id && l.DeletedAt == null).Sum(l => l.Amount) < 0);
+        }
+        if (filter.TagId is { } tagId)
+        {
+            var tagged = db.Set<TransactionLine>().Where(l => l.TagIds.Contains(tagId));
+            var categories = (await LedgerQueries.CategoriesAsync(db)).Values;
+            if (filter.CategoryId is { } category)
+                tagged = tagged.Where(l => l.CategoryId == category);
+            if (filter.Uncategorized == true)
+                tagged = tagged.Where(l => l.CategoryId == null);
+            if (filter.Type is { } ofType)
+                tagged = OfType(tagged, categories, ofType);
+            if (filter.IsFixed is { } fixedOnly)
+                tagged = Spending(tagged, categories, fixedOnly);
+            shown = shown.Where(t => tagged.Any(l => l.TransactionId == t.Id && l.DeletedAt == null));
         }
         if (!string.IsNullOrWhiteSpace(filter.Q))
             shown = Matching(db, shown, filter.Q.Trim());

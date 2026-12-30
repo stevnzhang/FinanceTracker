@@ -18,6 +18,9 @@ public sealed record LargestPurchase(Guid TransactionId, DateOnly Date, Guid? Pa
 /// <summary>A payee with several purchases in the period, how many, and what they come to on average and together</summary>
 public sealed record FrequentPayee(Guid PayeeId, int Count, decimal Average, decimal Total);
 
+/// <summary>Net spending of the parts carrying a tag, and how many transactions those are in</summary>
+public sealed record SpendingTag(Guid TagId, decimal Amount, int Count);
+
 /// <summary>A week, month or year with its income and all its spending, bills included</summary>
 public sealed record SpendingPeriod(DateOnly From, DateOnly To, decimal Income, decimal Spending);
 
@@ -27,7 +30,8 @@ public sealed record SpendingPeriod(DateOnly From, DateOnly To, decimal Income, 
 public sealed record SpendingReportResponse(
     DateOnly From, DateOnly To, decimal Income, decimal Bills, decimal Spending, decimal Saved, decimal Total, decimal? TotalChange,
     List<SpendingCategory> Categories, int UncategorizedCount, decimal UncategorizedAmount,
-    int IgnoredCount, decimal IgnoredAmount, int TransferCount, List<LargestPurchase> Largest, List<FrequentPayee> Frequent);
+    int IgnoredCount, decimal IgnoredAmount, int TransferCount, List<LargestPurchase> Largest, List<FrequentPayee> Frequent,
+    List<SpendingTag> Tags);
 
 public static class SpendingReportEndpoint
 {
@@ -83,7 +87,7 @@ public static class SpendingReportEndpoint
         return TypedResults.Ok(new SpendingReportResponse(from, end, totals.Income, totals.FixedSpending, totals.FlexibleSpending,
             totals.Saved, total, Usual.Change(total, before.Values.Sum()), categories, counts.UncategorizedCount, counts.UncategorizedAmount,
             counts.IgnoredCount, counts.IgnoredAmount, counts.TransferCount,
-            await LargestAsync(db, from, end, includeBills), await FrequentAsync(db, from, end, includeBills)));
+            await LargestAsync(db, from, end, includeBills), await FrequentAsync(db, from, end, includeBills), await TagsAsync(db, from, end, includeBills)));
     }
 
     // What needs a category, and what is left out of spending
@@ -114,6 +118,16 @@ public static class SpendingReportEndpoint
              GROUP BY "PayeeId"
             HAVING count(*) >= {{FrequentFrom}}
              ORDER BY "Count" DESC, "Total" DESC, "PayeeId"
+            """, new NpgsqlParameter("from", from), new NpgsqlParameter("to", to), new NpgsqlParameter("bills", includeBills)).ToListAsync();
+
+    // A part with two tags counts in full under each, so these don't add up to a total
+    private static Task<List<SpendingTag>> TagsAsync(AppDbContext db, DateOnly from, DateOnly to, bool includeBills) =>
+        db.Database.SqlQueryRaw<SpendingTag>($$"""
+            SELECT tag AS "TagId", -sum("Amount") AS "Amount", count(DISTINCT "TransactionId")::int AS "Count"
+              FROM {{LedgerReportLines.View}} CROSS JOIN unnest("TagIds") AS tag
+             WHERE "Date" BETWEEN @from AND @to AND "Kind" = 'Expense' AND (@bills OR NOT "IsFixed") AND {{LedgerReportLines.Counted}}
+             GROUP BY tag
+             ORDER BY "Amount" DESC, tag
             """, new NpgsqlParameter("from", from), new NpgsqlParameter("to", to), new NpgsqlParameter("bills", includeBills)).ToListAsync();
 
     /// <summary>Every period from the ledger's first to the one still running, oldest first; empty before the first transaction</summary>

@@ -14,6 +14,24 @@ internal static class LedgerQueries
     public static Task<Category> BuiltInCategoryAsync(AppDbContext db, CategoryRole role) =>
         db.Set<Category>().SingleAsync(c => c.Role == role);
 
+    /// <summary>What rules and bulk changes may touch: not a transfer, opening balance, adjustment, waiting import or anything in an archived account</summary>
+    public static IQueryable<Transaction> Charges(AppDbContext db)
+    {
+        var builtIn = db.Set<Category>().Where(c => c.Role != null).Select(c => (Guid?)c.Id);
+        var open = db.Set<Account>().Where(a => a.ArchivedAt == null).Select(a => a.Id);
+        return db.Set<Transaction>()
+            .Where(t => !t.IsWaiting && t.TransferGroupId == null && open.Contains(t.AccountId))
+            .Where(t => !t.AllLines.Any(l => builtIn.Contains(l.CategoryId)));
+    }
+
+    /// <summary>Each tag must be one that isn't deleted, or one the record already has</summary>
+    public static async Task RefuseUnknownTagsAsync(AppDbContext db, IEnumerable<Guid>? wanted, IEnumerable<Guid> already)
+    {
+        var added = (wanted ?? []).Except(already).ToList();
+        if (added.Count > 0 && await db.Set<Tag>().CountAsync(t => added.Contains(t.Id)) != added.Count)
+            throw new LedgerRuleException("tagIds", "That tag doesn't exist");
+    }
+
     /// <summary>For undoing something done earlier: an account archived since keeps its transactions, and so its zero balance</summary>
     public static async Task RefuseArchivedAsync(AppDbContext db, IEnumerable<Transaction> transactions, CancellationToken ct)
     {

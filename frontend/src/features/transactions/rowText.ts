@@ -82,12 +82,16 @@ export function describe(t: Transaction, names: RowNames): RowText {
   }
 }
 
-/** A new rule starts from the charge's name, amount, account and category */
+/** A transaction's tags, those of every part of a split */
+export const tagsOf = (t: Transaction) => [...new Set(t.lines.flatMap((l) => l.tagIds))]
+
+/** A new rule starts from the charge's name, amount, account, category and tags */
 export const ruleFrom = (t: Transaction, names: RowNames) => ({
   keyword: (t.payeeId && names.payees.get(t.payeeId)?.name) || t.bankName || '',
   amount: Math.abs(t.amount),
   accountId: t.accountId,
   categoryId: t.lines.length === 1 ? t.lines[0].categoryId : null,
+  tagIds: t.lines.length === 1 ? t.lines[0].tagIds : [],
 })
 
 /** What the list says a row is, for messages such as "Moved Bistro" */

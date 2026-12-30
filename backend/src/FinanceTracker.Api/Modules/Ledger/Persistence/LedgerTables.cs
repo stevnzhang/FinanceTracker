@@ -115,6 +115,16 @@ internal sealed class TransactionTable : IEntityTypeConfiguration<Transaction>
     }
 }
 
+internal sealed class TagTable : IEntityTypeConfiguration<Tag>
+{
+    public void Configure(EntityTypeBuilder<Tag> tag)
+    {
+        tag.ToTable("Tags", table => table.HasCheckConstraint("CK_Tags_Color", $"\"Color\" BETWEEN 1 AND {Tag.Colors}"));
+        tag.ConfigureRecord();
+        tag.Property(t => t.Name).HasMaxLength(Tag.MaxNameLength);
+    }
+}
+
 internal sealed class CategorizationRuleTable : IEntityTypeConfiguration<CategorizationRule>
 {
     public void Configure(EntityTypeBuilder<CategorizationRule> rule)
@@ -124,12 +134,13 @@ internal sealed class CategorizationRuleTable : IEntityTypeConfiguration<Categor
             table.HasCheckConstraint("CK_CategorizationRules_Amount", "\"Amount\" >= 0 AND \"Amount\" = round(\"Amount\", 2)");
             table.HasCheckConstraint("CK_CategorizationRules_AmountTo", "(\"AmountMatch\" = 'Between') = (\"AmountTo\" IS NOT NULL) AND \"AmountTo\" >= \"Amount\" AND \"AmountTo\" = round(\"AmountTo\", 2)");
             table.HasCheckConstraint("CK_CategorizationRules_NameOrAmount", "\"Keyword\" IS NOT NULL OR \"Amount\" IS NOT NULL");
-            table.HasCheckConstraint("CK_CategorizationRules_SetsSomething", "\"CategoryId\" IS NOT NULL OR \"PayeeId\" IS NOT NULL OR \"Ignore\" <> 'None'");
+            table.HasCheckConstraint("CK_CategorizationRules_SetsSomething", "\"CategoryId\" IS NOT NULL OR \"PayeeId\" IS NOT NULL OR \"Ignore\" <> 'None' OR cardinality(\"TagIds\") > 0");
         });
         rule.ConfigureRecord();
         rule.Property(r => r.Keyword).HasMaxLength(CategorizationRule.MaxKeywordLength);
         rule.Property(r => r.Amount).HasPrecision(19, 4);
         rule.Property(r => r.AmountTo).HasPrecision(19, 4);
+        rule.Property(r => r.TagIds).HasDefaultValueSql("'{}'");
         rule.StoreAsName(r => r.NameMatch, nameof(CategorizationRule.NameMatch));
         rule.StoreAsName(r => r.AmountMatch, nameof(CategorizationRule.AmountMatch));
         rule.StoreAsName(r => r.Direction, nameof(CategorizationRule.Direction));
@@ -148,6 +159,7 @@ internal sealed class TransactionLineTable : IEntityTypeConfiguration<Transactio
             table.HasCheckConstraint("CK_TransactionLines_AmountInCents", "\"Amount\" = round(\"Amount\", 2)"));
         line.ConfigureRecord();
         line.Property(l => l.Amount).HasPrecision(19, 4);
+        line.Property(l => l.TagIds).HasDefaultValueSql("'{}'");
         line.HasOne<Category>().WithMany().HasForeignKey(l => l.CategoryId).OnDelete(DeleteBehavior.Restrict);
     }
 }

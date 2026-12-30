@@ -10,7 +10,7 @@ export type TrendMonth = components['schemas']['TrendMonth']
 export type TrendCategory = components['schemas']['TrendCategory']
 
 /** What a figure on Home or Spending adds up, which its drawer lists */
-export type Drill = { kind: 'flexible' | 'fixed' | 'total' | 'income' | 'uncategorized' | 'ignored' | 'transfers' } | { kind: 'category'; id: string } | { kind: 'purchases'; id: string; name: string; bills: boolean }
+export type Drill = { kind: 'flexible' | 'fixed' | 'total' | 'income' | 'uncategorized' | 'ignored' | 'transfers' } | { kind: 'category'; id: string } | { kind: 'tag'; id: string; bills: boolean } | { kind: 'purchases'; id: string; name: string; bills: boolean }
 
 /** The month on show, kept in the address so Back returns to the one before; a month after this one is ignored */
 export function useMonth(today: string) {
@@ -50,6 +50,7 @@ const DRILL_TYPES: Partial<Record<Drill['kind'], components['schemas']['Transact
   income: 'Income',
   ignored: 'Spending',
   transfers: 'Transfer',
+  tag: 'Spending',
 }
 
 /** The transactions behind a figure, a page at a time as the drawer scrolls */
@@ -58,8 +59,9 @@ export function useDrill(drill: Drill, from: string, to: string) {
     from,
     to,
     categoryId: drill.kind === 'category' ? drill.id : undefined,
+    tagId: drill.kind === 'tag' ? drill.id : undefined,
     type: DRILL_TYPES[drill.kind],
-    isFixed: drill.kind === 'fixed' ? true : drill.kind === 'flexible' || (drill.kind === 'purchases' && !drill.bills) ? false : undefined,
+    isFixed: drill.kind === 'fixed' ? true : drill.kind === 'flexible' || ((drill.kind === 'purchases' || drill.kind === 'tag') && !drill.bills) ? false : undefined,
     uncategorized: drill.kind === 'uncategorized' || undefined,
     ignored: drill.kind === 'ignored' || undefined,
     purchasesFrom: drill.kind === 'purchases' ? drill.id : undefined,
@@ -78,6 +80,10 @@ export function transactionsLink(drill: Drill, period: string | { from: string; 
   const params = new URLSearchParams(typeof period === 'string' ? { month: period } : period)
   if (drill.kind === 'category') params.set('category', drill.id)
   else if (drill.kind === 'uncategorized') params.set('category', 'none')
+  else if (drill.kind === 'tag') {
+    params.set('tag', drill.id)
+    params.set('type', drill.bills ? 'spending' : 'flexible')
+  }
   else if (drill.kind === 'purchases') {
     params.set('q', drill.name)
     params.set('type', drill.bills ? 'spending' : 'flexible')

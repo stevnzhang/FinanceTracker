@@ -500,6 +500,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListTags"];
+        put?: never;
+        post: operations["CreateTag"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tags/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["UpdateTag"];
+        post?: never;
+        delete: operations["DeleteTag"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tags/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RestoreTag"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/transactions/search": {
         parameters: {
             query?: never;
@@ -622,6 +670,38 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["ReviewTransactions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/transactions/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AddTransactionTags"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/transactions/tags/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["UndoAddTransactionTags"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1557,6 +1637,10 @@ export interface components {
         };
         /** @enum {unknown} */
         AccountType: "Checking" | "Savings" | "CreditCard" | "Cash" | "PaymentApp" | "Brokerage" | "Retirement" | "Loan" | "Other";
+        AddTagsRequest: {
+            ids: string[];
+            tagIds: string[];
+        };
         AdjustBalanceRequest: {
             /** Format: uuid */
             id: string;
@@ -1835,6 +1919,13 @@ export interface components {
             id: string;
             rule: components["schemas"]["RuleRequest"];
         };
+        CreateTagRequest: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: int32 */
+            color: number;
+        };
         CreateTransactionRequest: {
             /** Format: uuid */
             id: string;
@@ -1914,7 +2005,7 @@ export interface components {
             lines?: null | components["schemas"]["HistoryLine"][];
         };
         /** @enum {unknown} */
-        HistoryChangeKind: "Added" | "Deleted" | "Restored" | "Date" | "Amount" | "Payee" | "Category" | "Account" | "From" | "To" | "Notes" | "Split" | "Ignored";
+        HistoryChangeKind: "Added" | "Deleted" | "Restored" | "Date" | "Amount" | "Payee" | "Category" | "Account" | "From" | "To" | "Notes" | "Split" | "Ignored" | "Tags";
         HistoryEntry: {
             /** Format: date-time */
             changedAt: string;
@@ -1925,6 +2016,7 @@ export interface components {
             category: null | string;
             /** Format: double */
             amount: number;
+            tags?: null | string[];
         };
         HttpValidationProblemDetails: {
             type?: null | string;
@@ -2102,6 +2194,7 @@ export interface components {
             categoryId: null | string;
             /** Format: double */
             amount: number;
+            tagIds?: null | string[];
         };
         LineResponse: {
             /** Format: uuid */
@@ -2110,6 +2203,7 @@ export interface components {
             categoryId: null | string;
             /** Format: double */
             amount: number;
+            tagIds: string[];
         };
         LinkTokenResponse: {
             linkToken: string;
@@ -2381,6 +2475,7 @@ export interface components {
             /** Format: double */
             amountTo?: null | number;
             direction?: components["schemas"]["MoneyDirection"];
+            tagIds?: null | string[];
         };
         RuleResponse: {
             /** Format: uuid */
@@ -2403,6 +2498,7 @@ export interface components {
             payeeId: null | string;
             payeeName: null | string;
             ignore: components["schemas"]["IgnoredFrom"];
+            tagIds: string[];
         };
         SessionResponse: {
             signedIn: boolean;
@@ -2478,9 +2574,35 @@ export interface components {
             transferCount: number;
             largest: components["schemas"]["LargestPurchase"][];
             frequent: components["schemas"]["FrequentPayee"][];
+            tags: components["schemas"]["SpendingTag"][];
+        };
+        SpendingTag: {
+            /** Format: uuid */
+            tagId: string;
+            /** Format: double */
+            amount: number;
+            /** Format: int32 */
+            count: number;
         };
         /** @enum {unknown} */
         SuggestionReason: "UsualForPayee" | "FromBank" | "NewPayee" | "None" | "Rule";
+        TaggedLines: {
+            /** Format: uuid */
+            tagId: string;
+            lineIds: string[];
+        };
+        TagResponse: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: int32 */
+            color: number;
+            /** Format: int32 */
+            count: number;
+        };
+        TagsAdded: {
+            added: components["schemas"]["TaggedLines"][];
+        };
         /** @enum {unknown} */
         TrackedBy: "Transactions" | "Balance";
         TransactionPage: {
@@ -2627,6 +2749,11 @@ export interface components {
             name: string;
             /** Format: uuid */
             defaultCategoryId: null | string;
+        };
+        UpdateTagRequest: {
+            name: string;
+            /** Format: int32 */
+            color: number;
         };
         UpdateTransactionRequest: {
             /** Format: uuid */
@@ -3843,6 +3970,7 @@ export interface operations {
                 amountMatch?: components["schemas"]["AmountMatch"];
                 amountTo?: number;
                 direction?: components["schemas"]["MoneyDirection"];
+                tagIds?: string[];
             };
             header?: never;
             path?: never;
@@ -3984,6 +4112,191 @@ export interface operations {
             };
         };
     };
+    ListTags: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagResponse"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateTag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateTagRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagResponse"];
+                };
+            };
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateTag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateTagRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DeleteTag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    RestoreTag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     SearchTransactions: {
         parameters: {
             query?: {
@@ -3998,6 +4311,7 @@ export interface operations {
                 uncategorized?: boolean;
                 ignored?: boolean;
                 purchasesFrom?: string;
+                tagId?: string;
                 sort?: components["schemas"]["TransactionSort"];
                 offset?: number;
                 limit?: number;
@@ -4042,6 +4356,7 @@ export interface operations {
                 uncategorized?: boolean;
                 ignored?: boolean;
                 purchasesFrom?: string;
+                tagId?: string;
             };
             header?: never;
             path?: never;
@@ -4083,6 +4398,7 @@ export interface operations {
                 uncategorized?: boolean;
                 ignored?: boolean;
                 purchasesFrom?: string;
+                tagId?: string;
             };
             header?: never;
             path?: never;
@@ -4391,6 +4707,70 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ReviewResponse"];
                 };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    AddTransactionTags: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddTagsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagsAdded"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    UndoAddTransactionTags: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TagsAdded"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Bad Request */
             400: {

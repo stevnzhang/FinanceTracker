@@ -112,7 +112,7 @@ export function useQuickAddActions() {
         void queryClient.invalidateQueries({ queryKey: ledgerKeys.payees })
       }
       const id = ids.entry
-      const lines = [{ categoryId: e.categoryId, amount: e.amount }]
+      const lines = [{ categoryId: e.categoryId, amount: e.amount, tagIds: [] }]
       const body = { id, accountId: e.accountId, date: e.date, amount: e.amount, payeeId, notes: e.notes, originalAmount: null, originalCurrency: null, lines }
       checked(await api.POST('/api/transactions', { body }))
       await refresh()

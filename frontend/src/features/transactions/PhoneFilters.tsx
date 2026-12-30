@@ -7,6 +7,7 @@ import { Icon } from '../../design/Icon'
 import { SHEET_FOOTER } from '../../design/patterns'
 import { Picker } from '../../design/Picker'
 import { CategoryGrid } from '../quick-add/CategoryGrid'
+import { TagDot } from '../tags/TagChip'
 import type { Category } from '../quick-add/useQuickAddData'
 import { REVIEW_OPTIONS, TYPE_OPTIONS, useFilterChoices, type SetFilters } from './useFilterChoices'
 import { useTransactionMonths, useTransactionTotals, type Filters, type SortOrder } from './useTransactions'
@@ -24,7 +25,7 @@ type PhoneFilterBarProps = { filters: Filters; sort: SortOrder; set: SetFilters;
 export function PhoneFilterBar({ filters, sort, set, today }: PhoneFilterBarProps) {
   const months = useTransactionMonths(today)
   const [filtering, setFiltering] = useState(false)
-  const chosen = [filters.type, filters.account, filters.category, filters.review].filter((f) => f !== null).length
+  const chosen = [filters.type, filters.account, filters.category, filters.tag, filters.review].filter((f) => f !== null).length
   const sortRow = SORTS.find((s) => s.value === sort) ?? SORTS[0]
   // A range of days, as from Spending, shows as one more choice
   const range = filters.from || filters.to ? rangeLabel((filters.from ?? filters.to)!, (filters.to ?? filters.from)!, today) : null
@@ -87,7 +88,7 @@ function FilterSheet({ open, onClose, filters, set, chosen }: FilterSheetProps) 
       fullHeight
       action={
         chosen > 0 && (
-          <Button variant="quiet" onClick={() => set({ type: null, account: null, category: null, review: null })}>
+          <Button variant="quiet" onClick={() => set({ type: null, account: null, category: null, tag: null, review: null })}>
             Clear
           </Button>
         )
@@ -124,6 +125,19 @@ function FilterSheet({ open, onClose, filters, set, chosen }: FilterSheetProps) 
             </FilterPill>
           ))}
         </Section>
+        {(choices.tags.length > 0 || filters.tag) && (
+          <Section label="Tag">
+            <FilterPill on={filters.tag === null} aria-pressed={filters.tag === null} onClick={() => set({ tag: null })}>
+              All
+            </FilterPill>
+            {choices.tags.map((t) => (
+              <FilterPill key={t.id} on={filters.tag === t.id} aria-pressed={filters.tag === t.id} onClick={() => set({ tag: t.id })}>
+                <TagDot color={t.color} />
+                {t.name}
+              </FilterPill>
+            ))}
+          </Section>
+        )}
         <CategoryGrid
           groups={[
             { categories: [ALL] },

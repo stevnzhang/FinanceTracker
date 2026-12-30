@@ -59,6 +59,16 @@ export function FilterBar({ filters, today, set, narrowed, onClear }: FilterBarP
         value={filters.category}
         onChange={(category) => set({ category })}
       />
+      {(choices.tags.length > 0 || filters.tag) && (
+        <FilterChip
+          label="Tag"
+          allLabel="All tags"
+          allShort="All"
+          groups={[{ options: choices.tags.map((t) => ({ value: t.id, label: t.name })) }]}
+          value={filters.tag}
+          onChange={(tag) => set({ tag })}
+        />
+      )}
       <FilterChip
         label="Review"
         allLabel="All"

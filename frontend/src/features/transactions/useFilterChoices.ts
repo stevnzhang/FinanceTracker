@@ -1,5 +1,6 @@
 import type { Category } from '../quick-add/useQuickAddData'
 import { useAccounts, useCategories } from '../ledger/useLedger'
+import { useTags } from '../tags/useTags'
 import type { Filters, ReviewFilter, TypeFilter, useTransactionFilters } from './useTransactions'
 
 /** Whether a category can hold transactions of this type */
@@ -33,6 +34,7 @@ export const REVIEW_OPTIONS: { value: ReviewFilter; label: string }[] = [
 export function useFilterChoices(filters: Filters, set: SetFilters) {
   const accounts = useAccounts().data ?? []
   const categories = useCategories().data ?? []
+  const tags = useTags().data ?? []
   // Archived and merged ones are left out unless one is already chosen, as from an old link
   const usable = categories.filter((c) => (c.role === null && !c.archived && !c.mergedIntoId) || c.id === filters.category)
   if (filters.category === UNCATEGORIZED.id) usable.unshift(UNCATEGORIZED)
@@ -44,6 +46,7 @@ export function useFilterChoices(filters: Filters, set: SetFilters) {
   }
 
   return {
+    tags,
     accounts: accounts.filter((a) => !a.archived || a.id === filters.account),
     spending: of('Expense'),
     income: of('Income'),

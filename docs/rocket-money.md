@@ -94,6 +94,8 @@ Premium can rearrange the Dashboard [HC 2677184]. A Watchlist of categories, mer
 
 ### Tags, notes, splits
 - Tags cut across categories (a trip, for example) and are totalled in Spending. Each has a name and color [HC 12461821]. Tax Deductible is built in [HC 4839084].
+- Tags in the phone app [the owner, 2026-12-29, with made-up manual charges]: a charge with two tags counts in full under each; Spending › Tags is a plain list without a donut or total; a rule adds its tag and keeps those already there; a split's parts keep the charge's tags.
+- Tags on the website [its code and generic labels, 2026-12-29; nothing personal seen or changed]: a name of at most 20 characters, a swatch or custom color and a maximum number of tags; deleting one can't be undone and leaves its transactions. It can't tag a transaction, add a tag in a rule or show spending by tag; its server can tag many transactions at once.
 - Split by amount, equally or by percent. Each part has its own category, note and ignore. Removing the split restores the original and drops its notes [HC 4363893].
 
 ### Manual transactions
@@ -152,13 +154,13 @@ Canceling subscriptions, bill negotiation, its savings accounts, credit score, t
 | Disconnecting a bank | Deletes its history | Keeps it | Decided: keep ours (R53) |
 | Money paid back by friends | Same category as the expense, or Reimbursements | Same category as the expense (R06) | Built (D308) |
 | Ignore | Two levels | Two levels, from transaction details or a rule, with an Ignored filter | Built (D303, R60) |
-| Rules | Name and/or amount, five actions | One screen instead of two steps (D318): name, amount, direction, account, date after; category, rename or ignore; learning from fixes kept | Built (D305, R61–R64); no tags, bills or tax deductible |
-| Tags | Yes | None (F-TAG-01) | Open. Suggest: copy |
+| Rules | Name and/or amount, five actions | One screen instead of two steps (D318): name, amount, direction, account, date after; category, rename or ignore; learning from fixes kept | Built (D305, R61–R64), tags included (D361); no bills or tax deductible |
+| Tags | Yes, Tax Deductible built in | The same, with Undo after a delete; no built-in tag or custom colors (R76, R77) | Built (D359–D365) |
 | Transfers | A category on each side | Two linked transactions (R07) | Decided: keep ours |
 | Budgets | From income, with bills and Everything Else; 15% kept for savings; new budgets come out of Everything Else | Built the same (R67–R69, R75); income and bills are plain 6-month averages; nothing rolls over | Decided: copy (D306, D334–D336) |
 | Default categories | Fixed | All editable | Decided: keep ours |
 | Safe to spend | Yes | None | Open |
-| Spending | Week to year or custom, donut, tags, frequent merchants | Month or custom range, bars, frequent spend, no tags (R65, R66, R74) | Built (D307, D320) |
+| Spending | Week to year or custom, donut, tags, frequent merchants | Month or custom range, bars, frequent spend, tags as a list (R65, R66, R74, R77) | Built (D307, D320, D360) |
 | Recurring | Detected | Detected from your transactions (R70–R73); no adding by hand, alerts or cancelling; a card payment shows the last amount, and the next date keeps the usual day of the month | Decided: copy (D309); built |
 | Net worth | Switches for checking and home | Every account counts (R35) | Open |
 

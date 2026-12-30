@@ -112,11 +112,11 @@ public sealed class LedgerImports(AppDbContext db)
             .Where(t => transactionIds.Contains(t.Id) && t.IsPending && !t.IsWaiting && t.TransferGroupId == null && t.Review == ReviewStatus.Unreviewed)
             .Select(t => new FiledPending(t.Id, t.AccountId, t.Date, t.Amount, t.Ignored)).ToListAsync(ct);
 
-    /// <summary>Puts filed charges back to waiting, so the sync files them again</summary>
-    public async Task ArriveAgainAsync(IReadOnlyCollection<Guid> transactionIds, CancellationToken ct)
+    /// <summary>Puts filed charges back to waiting without the tags their rules gave them, so the sync files them again</summary>
+    public async Task ArriveAgainAsync(IReadOnlyDictionary<Guid, IReadOnlyList<Guid>> ruleTags, CancellationToken ct)
     {
-        foreach (var transaction in await db.Set<Transaction>().Include(t => t.AllLines).Where(t => transactionIds.Contains(t.Id)).ToListAsync(ct))
-            transaction.ArriveAgain();
+        foreach (var transaction in await db.Set<Transaction>().Include(t => t.AllLines).Where(t => ruleTags.Keys.Contains(t.Id)).ToListAsync(ct))
+            transaction.ArriveAgain(ruleTags[transaction.Id]);
     }
 
     private static ImportTarget ToTarget(Account account, Dictionary<Guid, string> labels) =>

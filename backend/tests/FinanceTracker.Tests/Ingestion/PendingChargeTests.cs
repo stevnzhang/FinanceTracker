@@ -3,6 +3,7 @@ using FinanceTracker.Api.Modules.Ingestion.Features.BankConnections;
 using FinanceTracker.Api.Modules.Ingestion.Features.Inbox;
 using FinanceTracker.Api.Modules.Ledger.Domain;
 using FinanceTracker.Api.Modules.Ledger.Features.ManageRules;
+using FinanceTracker.Api.Modules.Ledger.Features.ManageTags;
 using FinanceTracker.Api.Modules.Ledger.Features.ManageTransactions;
 using FinanceTracker.Tests.Ledger;
 using FinanceTracker.Tests.Platform;
@@ -104,6 +105,34 @@ public class PendingChargeTests(ApiFixture fixture) : BankConnectionTestBase(fix
         await s.Browser.SendOkAsync<TransactionResponse>(HttpMethod.Put, $"/api/transactions/{hold.Id}", hold.ToUpdate() with { Ignored = IgnoredFrom.Budget });
 
         Assert.Equal(IgnoredFrom.Budget, (await PostHoldAsync(s)).Ignored);
+    }
+
+    [Fact]
+    public async Task R64_a_tag_you_added_stays_and_a_tag_from_a_rule_that_no_longer_fits_goes()
+    {
+        TagResponse? small = null;
+        var s = await HoldAsync(async x => (await SmallOnesIgnoredAsync(x)) with { TagIds = [(small = await x.Browser.CreateTagAsync()).Id] });
+        await using var _ = s.App;
+        var (hold, trip) = (await ChargeOfAsync(s, -1m), await s.Browser.CreateTagAsync());
+        Assert.Equal([small!.Id], hold.Lines.Single().TagIds);
+        await s.Browser.AddTagsAsync([hold.Id], trip.Id);
+
+        var posted = await PostHoldAsync(s);
+
+        Assert.Equal([trip.Id], posted.Lines.Single().TagIds);
+        Assert.Equal((IgnoredFrom.None, 60m), (posted.Ignored, await SpentInJanuaryAsync(s)));
+    }
+
+    [Fact]
+    public async Task R64_a_tag_you_took_off_stays_off_when_the_rule_fits_both_amounts()
+    {
+        var s = await HoldAsync(async x => new RuleRequest("shell", null, null, null, null, null, IgnoredFrom.None, TagIds: [(await x.Browser.CreateTagAsync()).Id]));
+        await using var _ = s.App;
+        var hold = await ChargeOfAsync(s, -1m);
+        Assert.Single(hold.Lines.Single().TagIds);
+        await s.Browser.TagAsync(hold);
+
+        Assert.Empty((await PostHoldAsync(s)).Lines.Single().TagIds);
     }
 
     [Fact]

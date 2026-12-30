@@ -94,6 +94,7 @@ function ChangeText({ change: c, transfer, today }: { change: Change; transfer: 
             <Fragment key={i}>
               {i > 0 && ', '}
               {l.category ?? 'Uncategorized'} <Money amount={l.amount} signed />
+              {l.tags && l.tags.length > 0 && ` (${l.tags.join(', ')})`}
             </Fragment>
           ))}
         </>

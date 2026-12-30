@@ -16,6 +16,9 @@ import { iconKind } from '../ledger/iconKind'
 import { useCategories, usePayees, useToday } from '../ledger/useLedger'
 import { CategoryGrid } from '../quick-add/CategoryGrid'
 import { useAccountChoices, type Category } from '../quick-add/useQuickAddData'
+import { TagDot } from '../tags/TagChip'
+import { TagPicker } from '../tags/TagPicker'
+import { useTagged } from '../tags/useTags'
 import { useAttempt } from '../settings/useCategorySettings'
 import { AMOUNT_LABELS, IGNORE_LABELS, NAME_LABELS, useRuleActions, useRulePreview, type Rule, type RuleBody } from './useRules'
 
@@ -53,6 +56,7 @@ export function RuleDialog({ rule, initial, onClose, onSaved, onDelete }: RuleDi
     category: !!rule?.categoryId,
     rename: !!rule?.payeeName,
     ignore: !!rule && rule.ignore !== 'None',
+    tags: !!rule?.tagIds.length,
   })
   const [keyword, setKeyword] = useState(start.keyword ?? '')
   const [nameMatch, setNameMatch] = useState(start.nameMatch ?? 'Contains')
@@ -65,6 +69,9 @@ export function RuleDialog({ rule, initial, onClose, onSaved, onDelete }: RuleDi
   const [categoryId, setCategoryId] = useState(start.categoryId ?? '')
   const [payeeName, setPayeeName] = useState(start.payeeName ?? '')
   const [ignore, setIgnore] = useState<'Budget' | 'Everything'>(start.ignore === 'Everything' ? 'Everything' : 'Budget')
+  const [tagIds, setTagIds] = useState<string[]>(start.tagIds ?? [])
+  // Deleted tags stay on a saved rule, but don't count and are left off a new one
+  const tags = useTagged(tagIds)
   const [picking, setPicking] = useState(false)
   const [listing, setListing] = useState(false)
 
@@ -81,6 +88,7 @@ export function RuleDialog({ rule, initial, onClose, onSaved, onDelete }: RuleDi
     categoryId: on.category ? categoryId || null : null,
     payeeName: on.rename ? payeeName.trim() || null : null,
     ignore: on.ignore ? ignore : 'None',
+    tagIds: !on.tags ? [] : rule ? tagIds : tags.map((t) => t.id),
   }
   // A row left empty would silently match more, so it has to be filled or removed
   const amountDone = !on.amount || (body.amount != null && (!between || body.amountTo != null))
@@ -95,7 +103,7 @@ export function RuleDialog({ rule, initial, onClose, onSaved, onDelete }: RuleDi
   const names = new Map((payees.data ?? []).map((p) => [p.id, p.name]))
 
   const matched = !!found && (!!rule || found.matches > 0)
-  const sets = (on.category || on.rename || on.ignore) && (!on.category || !!categoryId) && (!on.rename || !!body.payeeName)
+  const sets = (on.category || on.rename || on.ignore || on.tags) && (!on.category || !!categoryId) && (!on.rename || !!body.payeeName) && (!on.tags || tags.length > 0)
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -111,7 +119,7 @@ export function RuleDialog({ rule, initial, onClose, onSaved, onDelete }: RuleDi
   const remove = (key: keyof typeof on) => () => setOn({ ...on, [key]: false })
   const many = (n: number) => `${n.toLocaleString('en-US')} ${n === 1 ? 'transaction' : 'transactions'}`
   const matches = !found ? '' : found.matches === 0 ? 'No transaction matches' : `${many(found.matches)} ${found.matches === 1 ? 'matches' : 'match'}`
-  const empty = !filled || (on.category && !categoryId) || (on.rename && !body.payeeName)
+  const empty = !filled || (on.category && !categoryId) || (on.rename && !body.payeeName) || (on.tags && tags.length === 0)
   const count = !on.name && !on.amount ? 'Add a name or an amount' : empty ? 'Fill in or remove the empty row' : matched && sets ? `Changes ${many(found.changes)}` : desktop ? matches : ''
   const error = problem ?? (preview.isError && filled ? preview.error.message : null)
   const shown = filled ? (preview.data?.first ?? []) : []
@@ -190,7 +198,7 @@ export function RuleDialog({ rule, initial, onClose, onSaved, onDelete }: RuleDi
           <Part
             title="Then"
             addLabel="Add change"
-            left={left({ category: 'Category', rename: 'Rename', ignore: 'Ignore' })}
+            left={left({ category: 'Category', tags: 'Tags', rename: 'Rename', ignore: 'Ignore' })}
             onAdd={add}
           >
             {on.category && (
@@ -222,6 +230,20 @@ export function RuleDialog({ rule, initial, onClose, onSaved, onDelete }: RuleDi
                   </div>
                 )}
               </>
+            )}
+            {on.tags && (
+              <Row label="Tags" onRemove={remove('tags')}>
+                <TagPicker value={tagIds} onChange={setTagIds}>
+                  {(trigger) => (
+                    <Value
+                      {...trigger}
+                      label="Tags"
+                      text={tags.map((t) => t.name).join(', ') || 'Pick tags'}
+                      icon={tags.map((t) => <TagDot key={t.id} color={t.color} />)}
+                    />
+                  )}
+                </TagPicker>
+              </Row>
             )}
             {on.rename && (
               <Row label="Rename" onRemove={remove('rename')}>

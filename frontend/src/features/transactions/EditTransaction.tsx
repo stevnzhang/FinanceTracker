@@ -25,6 +25,7 @@ import { payeeNamed, useAccountChoices } from '../quick-add/useQuickAddData'
 import { rowLabel, ruleFrom } from './rowText'
 import { linesOf, requestLines, sameLines, splitProblem, startSplit, toCents, type SplitLine } from './split'
 import type { RuleBody } from '../rules/useRules'
+import { sameTags } from '../tags/useTags'
 import { SplitEditor } from './SplitEditor'
 import { TransactionActions } from './TransactionActions'
 import { TransactionHistory } from './TransactionHistory'
@@ -62,6 +63,8 @@ export function EditTransaction({ transaction: t, names, edits, onClose, onAddRu
   const [categoryId, setCategoryId] = useState(current)
   const [lines, setLines] = useState<SplitLine[] | null>(() => (wasSplit ? linesOf(t) : null))
   const [accountId, setAccountId] = useState(t.accountId)
+  // Tags of an unsplit charge; a split's are on its lines
+  const [tags, setTags] = useState<string[]>(t.lines[0]?.tagIds ?? [])
   const [fromId, setFromId] = useState(sides?.fromAccountId ?? '')
   const [toId, setToId] = useState(sides?.toAccountId ?? '')
   const [date, setDate] = useState(t.date)
@@ -120,8 +123,8 @@ export function EditTransaction({ transaction: t, names, edits, onClose, onAddRu
       const name = payee.name.trim()
       const payeeId = payee.id ?? payeeNamed(payees.data ?? [], name)?.id ?? null
       if (payeeId !== t.payeeId || (payeeId === null && name !== '')) change.payee = { id: payeeId, name }
-      if (lines || wasSplit) {
-        const next = lines ? requestLines(lines, total, direction) : [{ categoryId, amount: signed }]
+      if (lines || wasSplit || !sameTags(tags, t.lines[0]?.tagIds)) {
+        const next = lines ? requestLines(lines, total, direction) : [{ categoryId, amount: signed, tagIds: tags }]
         if (signed !== t.amount || !sameLines(t, next)) {
           change.amount = signed
           change.lines = next
@@ -161,7 +164,7 @@ export function EditTransaction({ transaction: t, names, edits, onClose, onAddRu
   const addRule = async () => {
     if (dirty && !(await commit())) return
     const from = ruleFrom(t, names)
-    onAddRule({ keyword: payee.name.trim() || from.keyword, amount: value, accountId, categoryId: lines ? null : categoryId })
+    onAddRule({ keyword: payee.name.trim() || from.keyword, amount: value, accountId, categoryId: lines ? null : categoryId, tagIds: lines ? [] : tags })
     if (dirty) onClose()
   }
 
@@ -321,8 +324,9 @@ export function EditTransaction({ transaction: t, names, edits, onClose, onAddRu
             ? undefined
             : {
                 onCreateRule: busy || (dirty && !canSave) ? undefined : () => void addRule(),
+                tags: lines ? undefined : { value: tags, onChange: setTags },
                 onSplit: () => {
-                  setLines(startSplit(categoryId, amount))
+                  setLines(startSplit(categoryId, amount, tags))
                   setPicking(false)
                 },
                 splitEditor: lines && (
@@ -334,6 +338,7 @@ export function EditTransaction({ transaction: t, names, edits, onClose, onAddRu
                     onChange={(next) => {
                       if (next.length > 1) return setLines(next)
                       setCategoryId(next[0].categoryId)
+                      setTags(next[0].tagIds)
                       setLines(null)
                       setPicking(false)
                     }}

@@ -76,8 +76,8 @@ public sealed partial class LedgerInbox
                 else
                     transaction.Confirm(payee, category);
                 transaction.SetReviewNotes(line.Notes);
-                if (arriving && line.Ignore != IgnoredFrom.None)
-                    transaction.Ignore(line.Ignore);
+                if (arriving)
+                    transaction.ApplyRule(null, null, line.Ignore, line.TagIds);
             }
             else if (isPaired)
                 AddPairedNotes(transaction, line.Notes, transactions.Values);

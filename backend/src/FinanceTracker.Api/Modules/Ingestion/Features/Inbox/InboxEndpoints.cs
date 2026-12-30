@@ -152,7 +152,7 @@ public static partial class InboxEndpoints
             var keptPayee = rule.PayeeName != null && string.Equals(rule.PayeeName, i.PayeeName?.Trim(), StringComparison.OrdinalIgnoreCase);
             return new ConfirmLine(i.TransactionId, i.PayeeName!, i.CategoryId,
                 keptPayee ? "" : Descriptions.LearnedName(records[i.TransactionId].CleanedDescription),
-                i.TransferAccountId, i.Teaches && !keptCategory, i.Notes, rule.Ignore);
+                i.TransferAccountId, i.Teaches && !keptCategory, i.Notes, rule.Ignore, rule.TagIds);
         }).ToList();
         var receipt = await ledger.ConfirmAsync(lines, clock.GetUtcNow(), ct);
         await db.SaveChangesAsync(ct);

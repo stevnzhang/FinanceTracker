@@ -8,7 +8,9 @@ import { Money } from '../../design/Money'
 import { moneyText } from '../../design/moneyText'
 import { SortHeader } from '../../design/SortHeader'
 import { AccountCell, AmountCell, CategoryCell, DateCell, PayeeCell, TransferCell, type RowEditor } from './EditCells'
-import { describe, type RowNames, type RowText } from './rowText'
+import { describe, tagsOf, type RowNames, type RowText } from './rowText'
+import { TagChip, TagDots } from '../tags/TagChip'
+import { useTagged } from '../tags/useTags'
 import { IGNORE_LABELS } from '../rules/useRules'
 import type { Transaction } from './useTransactions'
 
@@ -135,6 +137,7 @@ export function TransactionTableRow({ transaction: t, names, accountChosen, date
             <Icon name="note" size={16} />
           </span>
         )}
+        <TagDots ids={tagsOf(t)} />
         {isIgnored(t) && <IgnoredMark transaction={t} />}
         {t.isPending && <span className="shrink-0 text-caption text-text-muted">Pending</span>}
         {edit && !text.locked && <DateCell transaction={t} editor={edit} label={text.payee} />}
@@ -202,11 +205,12 @@ const columns = (dated: boolean, narrow: boolean) =>
       ? 'grid-cols-transactions-narrow'
       : 'grid-cols-transactions'
 
-/** Phone list row: icon, payee over category and account, amount; the date leads the second line when sorted by amount. A row that can be changed opens with a tap and ends in › */
+/** Phone list row: icon, payee over category and account, then its tags, and the amount; the date leads the second line when sorted by amount. A row that can be changed opens with a tap and ends in › */
 type ListRowProps = RowProps & { date?: string; onOpen?: (t: Transaction) => void; press?: PressHandlers }
 
 export function TransactionListRow({ transaction: t, names, accountChosen, date, onOpen, press, dragKey, lifted, hidden }: ListRowProps) {
   const text = describe(t, names)
+  const tags = useTagged(tagsOf(t))
   const opens = !!onOpen && text.editable
   const moves = !!press && text.editable
   const look =
@@ -225,6 +229,13 @@ export function TransactionListRow({ transaction: t, names, accountChosen, date,
           {t.isPending && 'Pending · '}
           {text.transfer ? text.account : `${text.category} · ${text.account}`}
         </span>
+        {tags.length > 0 && (
+          <span className="flex w-full flex-wrap gap-1 pt-1 text-text">
+            {tags.map((x) => (
+              <TagChip key={x.id} name={x.name} color={x.color} />
+            ))}
+          </span>
+        )}
       </span>
       {isIgnored(t) && <IgnoredMark transaction={t} className="-mr-1.5" />}
       <Amount transaction={t} text={text} accountChosen={accountChosen} />

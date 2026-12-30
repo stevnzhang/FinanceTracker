@@ -322,7 +322,7 @@ internal sealed partial class BankSync(
             var lines = step.Where(x => !joined.Contains(x.Charge.Id))
                 .Select(x => new ConfirmLine(x.Charge.Id, x.Guess.PayeeName, x.Guess.CategoryId,
                     Descriptions.LearnedName(x.Record.CleanedDescription), x.Guess.TransferAccountId,
-                    Teaches: x.Rule.CategoryId == null && x.Rule.PayeeName == null, Notes: x.Charge.Notes, Ignore: x.Rule.Ignore))
+                    Teaches: x.Rule.CategoryId == null && x.Rule.PayeeName == null, Notes: x.Charge.Notes, Ignore: x.Rule.Ignore, TagIds: x.Rule.TagIds))
                 .ToList();
             var receipt = await inbox.ConfirmAsync(lines, clock.GetUtcNow(), ct, automatic: true);
             joined.UnionWith(receipt.Transfers.Select(t => t.OtherTransactionId).OfType<Guid>());
@@ -343,15 +343,17 @@ internal sealed partial class BankSync(
         var categories = await inbox.CategoriesAsync(ct);
         var open = await inbox.ActiveAccountIdsAsync(ct);
         var book = await ledgerRules.LoadAsync(ct);
-        var again = charges.Where(c =>
+        var again = new Dictionary<Guid, IReadOnlyList<Guid>>();
+        foreach (var c in charges)
         {
             var (record, before) = changed[c.Id];
             var guess = Matching.Suggest(record.CleanedDescription, record.BankCategory, payees, categories, c.AccountId, open, record.MerchantName);
             RuleDecision Decide(decimal amount) =>
                 Matching.WithRules(guess, book, Descriptions.LearnedName(record.CleanedDescription), amount, c.AccountId, c.Date, payees, categories).Rule;
             var was = Decide(before);
-            return c.Ignored == was.Ignore && was != Decide(c.Amount);
-        }).Select(c => c.Id).ToList();
+            if (c.Ignored == was.Ignore && !was.SameAs(Decide(c.Amount)))
+                again[c.Id] = was.TagIds ?? [];
+        }
         await ledger.ArriveAgainAsync(again, ct);
         await db.SaveChangesAsync(ct);
     }

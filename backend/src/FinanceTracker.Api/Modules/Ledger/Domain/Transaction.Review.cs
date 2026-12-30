@@ -41,11 +41,13 @@ public sealed partial class Transaction
         IsWaiting = false;
     }
 
-    /// <summary>Forgets what the app filed it as, so it is filed again as if it had just come from the bank</summary>
-    internal void ArriveAgain()
+    /// <summary>Forgets what the app filed it as, the tags of its rules included, so it is filed again as if it had just come from the bank</summary>
+    internal void ArriveAgain(IReadOnlyList<Guid> ruleTags)
     {
         PayeeId = null;
-        Lines.Single().Set(null, Amount);
+        var line = Lines.Single();
+        line.Set(null, Amount);
+        line.SetTags(line.TagIds.Except(ruleTags));
         Ignored = IgnoredFrom.None;
         IsWaiting = true;
     }
@@ -66,9 +68,12 @@ public sealed partial class Transaction
         PayeeId = null;
         Lines.Single().Set(null, Amount);
         IsWaiting = !IsSynced;
-        // Only a rule can have ignored an import that goes back to waiting
+        // Only a rule can have ignored or tagged an import that goes back to waiting
         if (IsWaiting)
+        {
             Ignored = IgnoredFrom.None;
+            Lines.Single().SetTags([]);
+        }
         Review = ReviewStatus.Unreviewed;
     }
 
@@ -98,6 +103,7 @@ public sealed partial class Transaction
         Ignored = IgnoredFrom.None;
         PayeeId = null;
         Lines.Single().Set(transfer.Id, Amount);
+        Lines.Single().SetTags([]);
         IsWaiting = false;
     }
 
